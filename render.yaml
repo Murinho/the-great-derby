@@ -1,0 +1,21 @@
+# Illustrative only. Verify plans, capacity, region and pricing before approval.
+services:
+  - type: web
+    name: gran-derby
+    runtime: docker
+    plan: starter
+    region: oregon
+    autoDeployTrigger: off
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # private URL with restricted runtime role, not DB owner
+# Migration owner credentials stay outside runtime. Apply migrations manually
+# once per release from a controlled environment before starting the new app.
+databases:
+  - name: gran-derby-db
+    plan: basic-1gb
+    region: oregon
+    ipAllowList: []

@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797365357700,
+      "tag": "0000_hard_calypso",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797365358112,
+      "tag": "0001_scope_foreign_keys",
+      "breakpoints": true
+    }
+  ]
+}
