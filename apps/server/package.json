@@ -1,0 +1,22 @@
+{
+  "name": "@derby/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@derby/contracts": "workspace:*",
+    "@fastify/static": "11.0.0",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^5.2.6",
+    "drizzle-orm": "0.45.4",
+    "fastify": "^5.12.10",
+    "fastify-type-provider-zod": "^6.1.0",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,83 @@
+import pg from "pg";
+import { afterEach, expect, test } from "vitest";
+import { buildApp } from "../../apps/server/src/app.js";
+import { parseConfig } from "../../apps/server/src/config.js";
+
+const apps: ReturnType<typeof buildApp>[] = [];
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.close()));
+});
+const config = parseConfig({
+  NODE_ENV: "test",
+  DATABASE_URL: "postgres://private-secret/db",
+});
+test("live is independent, readiness fails safely and times out", async () => {
+  for (const check of [
+    async () => {
+      throw new Error("private-secret SQL");
+    },
+    () => new Promise<void>(() => {}),
+  ]) {
+    const app = buildApp(config, check);
+    apps.push(app);
+    expect((await app.inject("/health/live")).statusCode).toBe(200);
+    const ready = await app.inject("/health/ready");
+    expect(ready.statusCode).toBe(503);
+    expect(ready.body).not.toContain("private-secret");
+  }
+});
+test("real PostgreSQL readiness, SPA deep links, assets and 404 boundaries", async () => {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const app = buildApp(
+    config,
+    async () => {
+      await pool.query("select 1");
+    },
+    async () => pool.end(),
+  );
+  apps.push(app);
+  expect((await app.inject("/health/ready")).statusCode).toBe(200);
+  for (const path of ["/", "/admin", "/tv", "/admin?refresh=1"]) {
+    const r = await app.inject(path);
+    expect(r.statusCode).toBe(200);
+    expect(r.headers["content-type"]).toContain("text/html");
+  }
+  const html = (await app.inject("/")).body;
+  const asset = html.match(/src="([^"]+\.js)"/);
+  expect(asset).not.toBeNull();
+  expect((await app.inject(asset?.[1] ?? "")).statusCode).toBe(200);
+  for (const path of [
+    "/api/missing",
+    "/api",
+    "/health/missing",
+    "/assets/missing.js",
+    "/missing.png",
+  ]) {
+    const r = await app.inject(path);
+    expect(r.statusCode).toBe(404);
+    expect(r.headers["content-type"]).toContain("application/json");
+  }
+  await app.ready();
+  expect(Object.keys(app.swagger().paths ?? {}).sort()).toEqual([
+    "/health/live",
+    "/health/ready",
+  ]);
+  expect((await app.inject("/docs")).statusCode).toBe(404);
+});
+
+test("real refused PostgreSQL connection returns 503 while liveness remains 200", async () => {
+  const pool = new pg.Pool({
+    connectionString: "postgres://fixture:fixture@127.0.0.1:1/fixture",
+    connectionTimeoutMillis: 200,
+  });
+  const app = buildApp(
+    config,
+    async () => {
+      await pool.query("select 1");
+    },
+    async () => pool.end(),
+  );
+  apps.push(app);
+  expect((await app.inject("/health/ready")).statusCode).toBe(503);
+  expect((await app.inject("/health/live")).statusCode).toBe(200);
+});

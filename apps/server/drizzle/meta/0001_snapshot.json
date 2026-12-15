@@ -1,0 +1,2900 @@
+{
+  "id": "7ce1aac3-5aa2-4605-9f35-d73476e313d6",
+  "prevId": "f3b61a5e-a433-4f23-a66b-cab30a37fdba",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.accounts": {
+      "name": "accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "accounts_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_code_digest": {
+          "name": "access_code_digest",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pin_hash": {
+          "name": "pin_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "account_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'player'"
+        },
+        "credential_version": {
+          "name": "credential_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "failed_login_attempts": {
+          "name": "failed_login_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_accounts_participant_id": {
+          "name": "fk_accounts_participant_id",
+          "tableFrom": "accounts",
+          "columnsFrom": [
+            "participant_id"
+          ],
+          "tableTo": "participants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_accounts": {
+          "name": "pk_accounts",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_accounts_participant_id": {
+          "name": "uq_accounts_participant_id",
+          "columns": [
+            "participant_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_accounts_access_code_digest": {
+          "name": "uq_accounts_access_code_digest",
+          "columns": [
+            "access_code_digest"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_accounts_player": {
+          "name": "ck_accounts_player",
+          "value": "role <> 'player' OR participant_id IS NOT NULL"
+        },
+        "ck_accounts_counters": {
+          "name": "ck_accounts_counters",
+          "value": "credential_version > 0 AND failed_login_attempts >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.audit_logs": {
+      "name": "audit_logs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "audit_logs_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_account_id": {
+          "name": "actor_account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ix_audit_logs_edition_id_created_at_id": {
+          "name": "ix_audit_logs_edition_id_created_at_id",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_audit_logs_edition_id": {
+          "name": "fk_audit_logs_edition_id",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "edition_id"
+          ],
+          "tableTo": "editions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_audit_logs_actor_account_id": {
+          "name": "fk_audit_logs_actor_account_id",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "actor_account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_audit_logs_operation_id": {
+          "name": "fk_audit_logs_operation_id",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "tableTo": "idempotency_records",
+          "columnsTo": [
+            "operation_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_audit_logs": {
+          "name": "pk_audit_logs",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bets": {
+      "name": "bets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "bets_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "selected_participant_id": {
+          "name": "selected_participant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_account_id": {
+          "name": "actor_account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "bet_origin",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delegated_consent": {
+          "name": "delegated_consent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "power_factor": {
+          "name": "power_factor",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "status": {
+          "name": "status",
+          "type": "bet_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'confirmed'"
+        },
+        "settlement_revision_id": {
+          "name": "settlement_revision_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_bets_single_power_use": {
+          "name": "ux_bets_single_power_use",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "power_factor",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "power_factor IN (2,3) AND status <> 'voided'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_bets_edition_id_match_id": {
+          "name": "fk_bets_edition_id_match_id",
+          "tableFrom": "bets",
+          "columnsFrom": [
+            "edition_id",
+            "match_id"
+          ],
+          "tableTo": "matches",
+          "columnsTo": [
+            "edition_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_bets_edition_id_owner_id": {
+          "name": "fk_bets_edition_id_owner_id",
+          "tableFrom": "bets",
+          "columnsFrom": [
+            "edition_id",
+            "owner_id"
+          ],
+          "tableTo": "wallets",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_bets_actor_account_id": {
+          "name": "fk_bets_actor_account_id",
+          "tableFrom": "bets",
+          "columnsFrom": [
+            "actor_account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_bets_edition_id_match_id_settlement_revision_id": {
+          "name": "fk_bets_edition_id_match_id_settlement_revision_id",
+          "tableFrom": "bets",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "settlement_revision_id"
+          ],
+          "tableTo": "settlement_revisions",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_bets_edition_id_selected_participant_id": {
+          "name": "fk_bets_edition_id_selected_participant_id",
+          "tableFrom": "bets",
+          "columnsFrom": [
+            "edition_id",
+            "selected_participant_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_bets": {
+          "name": "pk_bets",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_bets_edition_id_match_id_owner_id": {
+          "name": "uq_bets_edition_id_match_id_owner_id",
+          "columns": [
+            "edition_id",
+            "match_id",
+            "owner_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_bets_edition_id_match_id_owner_id_id": {
+          "name": "uq_bets_edition_id_match_id_owner_id_id",
+          "columns": [
+            "edition_id",
+            "match_id",
+            "owner_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_bets_amount": {
+          "name": "ck_bets_amount",
+          "value": "amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(amount) = 0 AND amount > 0"
+        },
+        "ck_bets_power": {
+          "name": "ck_bets_power",
+          "value": "power_factor IN (1,2,3)"
+        },
+        "ck_bets_consent": {
+          "name": "ck_bets_consent",
+          "value": "origin <> 'delegated' OR delegated_consent"
+        },
+        "ck_bets_revision": {
+          "name": "ck_bets_revision",
+          "value": "(status = 'confirmed' AND settlement_revision_id IS NULL) OR (status <> 'confirmed' AND settlement_revision_id IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.broadcast_state": {
+      "name": "broadcast_state",
+      "schema": "",
+      "columns": {
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scene": {
+          "name": "scene",
+          "type": "broadcast_scene",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'welcome'"
+        },
+        "scene_version": {
+          "name": "scene_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "settlement_revision_id": {
+          "name": "settlement_revision_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "featured_participant_id": {
+          "name": "featured_participant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scene_started_at": {
+          "name": "scene_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_broadcast_state_edition_id": {
+          "name": "fk_broadcast_state_edition_id",
+          "tableFrom": "broadcast_state",
+          "columnsFrom": [
+            "edition_id"
+          ],
+          "tableTo": "editions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_broadcast_state_edition_id_match_id": {
+          "name": "fk_broadcast_state_edition_id_match_id",
+          "tableFrom": "broadcast_state",
+          "columnsFrom": [
+            "edition_id",
+            "match_id"
+          ],
+          "tableTo": "matches",
+          "columnsTo": [
+            "edition_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_broadcast_state_edition_id_match_id_attempt_id": {
+          "name": "fk_broadcast_state_edition_id_match_id_attempt_id",
+          "tableFrom": "broadcast_state",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "attempt_id"
+          ],
+          "tableTo": "race_attempts",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_broadcast_state_edition_id_match_id_settlement_revision_id": {
+          "name": "fk_broadcast_state_edition_id_match_id_settlement_revision_id",
+          "tableFrom": "broadcast_state",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "settlement_revision_id"
+          ],
+          "tableTo": "settlement_revisions",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_broadcast_state_edition_id_featured_participant_id": {
+          "name": "fk_broadcast_state_edition_id_featured_participant_id",
+          "tableFrom": "broadcast_state",
+          "columnsFrom": [
+            "edition_id",
+            "featured_participant_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_broadcast_state": {
+          "name": "pk_broadcast_state",
+          "columns": [
+            "edition_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_broadcast_state_scene_version": {
+          "name": "ck_broadcast_state_scene_version",
+          "value": "scene_version >= 0"
+        },
+        "ck_broadcast_state_scope": {
+          "name": "ck_broadcast_state_scope",
+          "value": "(attempt_id IS NULL AND settlement_revision_id IS NULL) OR match_id IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.edition_participants": {
+      "name": "edition_participants",
+      "schema": "",
+      "columns": {
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nickname": {
+          "name": "nickname",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "character": {
+          "name": "character",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "can_race": {
+          "name": "can_race",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "can_bet": {
+          "name": "can_bet",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "initial_rating": {
+          "name": "initial_rating",
+          "type": "numeric(20, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_rating": {
+          "name": "current_rating",
+          "type": "numeric(20, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rating_source": {
+          "name": "rating_source",
+          "type": "rating_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rating_source_edition_id": {
+          "name": "rating_source_edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ix_edition_participants_participant_id_edition_id": {
+          "name": "ix_edition_participants_participant_id_edition_id",
+          "columns": [
+            {
+              "expression": "participant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_edition_participants_edition_id": {
+          "name": "fk_edition_participants_edition_id",
+          "tableFrom": "edition_participants",
+          "columnsFrom": [
+            "edition_id"
+          ],
+          "tableTo": "editions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_edition_participants_participant_id": {
+          "name": "fk_edition_participants_participant_id",
+          "tableFrom": "edition_participants",
+          "columnsFrom": [
+            "participant_id"
+          ],
+          "tableTo": "participants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_edition_participants_rating_source_edition_id_participant_id": {
+          "name": "fk_edition_participants_rating_source_edition_id_participant_id",
+          "tableFrom": "edition_participants",
+          "columnsFrom": [
+            "rating_source_edition_id",
+            "participant_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_edition_participants": {
+          "name": "pk_edition_participants",
+          "columns": [
+            "edition_id",
+            "participant_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_edition_participants_initial_rating": {
+          "name": "ck_edition_participants_initial_rating",
+          "value": "initial_rating NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND initial_rating BETWEEN 100 AND 4000"
+        },
+        "ck_edition_participants_current_rating": {
+          "name": "ck_edition_participants_current_rating",
+          "value": "current_rating NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.editions": {
+      "name": "editions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "editions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "edition_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "rules_version": {
+          "name": "rules_version",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "initial_coins": {
+          "name": "initial_coins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1000
+        },
+        "elo_k": {
+          "name": "elo_k",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 32
+        },
+        "elo_scale": {
+          "name": "elo_scale",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 400
+        },
+        "race_duration_seconds": {
+          "name": "race_duration_seconds",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 120
+        },
+        "countdown_seconds": {
+          "name": "countdown_seconds",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "state_version": {
+          "name": "state_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "bracket_confirmed_at": {
+          "name": "bracket_confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_at": {
+          "name": "paused_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "initial_leaderboard": {
+          "name": "initial_leaderboard",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "final_snapshot": {
+          "name": "final_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_editions_one_running": {
+          "name": "ux_editions_one_running",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "status = 'in_progress'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "pk_editions": {
+          "name": "pk_editions",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_editions_year": {
+          "name": "uq_editions_year",
+          "columns": [
+            "year"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_editions_state_version": {
+          "name": "ck_editions_state_version",
+          "value": "state_version >= 0"
+        },
+        "ck_editions_positive": {
+          "name": "ck_editions_positive",
+          "value": "year > 0 AND initial_coins > 0 AND elo_k > 0 AND elo_scale > 0 AND race_duration_seconds > 0 AND countdown_seconds > 0"
+        },
+        "ck_editions_final": {
+          "name": "ck_editions_final",
+          "value": "status <> 'completed' OR (closed_at IS NOT NULL AND final_snapshot IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.idempotency_records": {
+      "name": "idempotency_records",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_account_id": {
+          "name": "actor_account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operation_type": {
+          "name": "operation_type",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_fingerprint": {
+          "name": "payload_fingerprint",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_status": {
+          "name": "response_status",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body": {
+          "name": "response_body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resulting_version": {
+          "name": "resulting_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_idempotency_records_actor_account_id": {
+          "name": "fk_idempotency_records_actor_account_id",
+          "tableFrom": "idempotency_records",
+          "columnsFrom": [
+            "actor_account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_idempotency_records_edition_id": {
+          "name": "fk_idempotency_records_edition_id",
+          "tableFrom": "idempotency_records",
+          "columnsFrom": [
+            "edition_id"
+          ],
+          "tableTo": "editions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_idempotency_records": {
+          "name": "pk_idempotency_records",
+          "columns": [
+            "operation_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_idempotency_records_edition_id_operation_id": {
+          "name": "uq_idempotency_records_edition_id_operation_id",
+          "columns": [
+            "edition_id",
+            "operation_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_idempotency_records_resulting_version": {
+          "name": "ck_idempotency_records_resulting_version",
+          "value": "resulting_version >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.matches": {
+      "name": "matches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "matches_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round_number": {
+          "name": "round_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bracket_position": {
+          "name": "bracket_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "execution_order": {
+          "name": "execution_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participant_a_id": {
+          "name": "participant_a_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "participant_b_id": {
+          "name": "participant_b_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_match_id": {
+          "name": "next_match_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_match_slot": {
+          "name": "next_match_slot",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "match_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "rating_a_before": {
+          "name": "rating_a_before",
+          "type": "numeric(20, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rating_b_before": {
+          "name": "rating_b_before",
+          "type": "numeric(20, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "probability_a": {
+          "name": "probability_a",
+          "type": "numeric(31, 30)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "multiplier_a_cents": {
+          "name": "multiplier_a_cents",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "multiplier_b_cents": {
+          "name": "multiplier_b_cents",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_a_snapshot": {
+          "name": "profile_a_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_b_snapshot": {
+          "name": "profile_b_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "betting_opened_at": {
+          "name": "betting_opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "betting_closed_at": {
+          "name": "betting_closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provisional_winner_id": {
+          "name": "provisional_winner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provisional_attempt_id": {
+          "name": "provisional_attempt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provisional_result_kind": {
+          "name": "provisional_result_kind",
+          "type": "result_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provisional_finish_ms": {
+          "name": "provisional_finish_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provisional_timing_method": {
+          "name": "provisional_timing_method",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_matches_one_active": {
+          "name": "ux_matches_one_active",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "status IN ('presented','betting_open','betting_closed','attempt_active','repeat','provisional','voided_pending_resolution')",
+          "concurrently": false
+        },
+        "ux_matches_one_reversible": {
+          "name": "ux_matches_one_reversible",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "status = 'settled'",
+          "concurrently": false
+        },
+        "ux_matches_destination": {
+          "name": "ux_matches_destination",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_match_slot",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "next_match_id IS NOT NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_matches_edition_id": {
+          "name": "fk_matches_edition_id",
+          "tableFrom": "matches",
+          "columnsFrom": [
+            "edition_id"
+          ],
+          "tableTo": "editions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_matches_edition_id_next_match_id": {
+          "name": "fk_matches_edition_id_next_match_id",
+          "tableFrom": "matches",
+          "columnsFrom": [
+            "edition_id",
+            "next_match_id"
+          ],
+          "tableTo": "matches",
+          "columnsTo": [
+            "edition_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_matches_edition_id_id_provisional_attempt_id": {
+          "name": "fk_matches_edition_id_id_provisional_attempt_id",
+          "tableFrom": "matches",
+          "columnsFrom": [
+            "edition_id",
+            "id",
+            "provisional_attempt_id"
+          ],
+          "tableTo": "race_attempts",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_matches_edition_id_participant_a_id": {
+          "name": "fk_matches_edition_id_participant_a_id",
+          "tableFrom": "matches",
+          "columnsFrom": [
+            "edition_id",
+            "participant_a_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_matches_edition_id_participant_b_id": {
+          "name": "fk_matches_edition_id_participant_b_id",
+          "tableFrom": "matches",
+          "columnsFrom": [
+            "edition_id",
+            "participant_b_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_matches_edition_id_provisional_winner_id": {
+          "name": "fk_matches_edition_id_provisional_winner_id",
+          "tableFrom": "matches",
+          "columnsFrom": [
+            "edition_id",
+            "provisional_winner_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_matches": {
+          "name": "pk_matches",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_matches_edition_id_id": {
+          "name": "uq_matches_edition_id_id",
+          "columns": [
+            "edition_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_matches_edition_id_round_number_bracket_position": {
+          "name": "uq_matches_edition_id_round_number_bracket_position",
+          "columns": [
+            "edition_id",
+            "round_number",
+            "bracket_position"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_matches_edition_id_round_number_execution_order": {
+          "name": "uq_matches_edition_id_round_number_execution_order",
+          "columns": [
+            "edition_id",
+            "round_number",
+            "execution_order"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_matches_rating_a_before": {
+          "name": "ck_matches_rating_a_before",
+          "value": "rating_a_before NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)"
+        },
+        "ck_matches_rating_b_before": {
+          "name": "ck_matches_rating_b_before",
+          "value": "rating_b_before NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)"
+        },
+        "ck_matches_probability_a": {
+          "name": "ck_matches_probability_a",
+          "value": "probability_a NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND probability_a > 0 AND probability_a < 1"
+        },
+        "ck_matches_multiplier_a_cents": {
+          "name": "ck_matches_multiplier_a_cents",
+          "value": "multiplier_a_cents NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(multiplier_a_cents) = 0 AND multiplier_a_cents >= 100"
+        },
+        "ck_matches_multiplier_b_cents": {
+          "name": "ck_matches_multiplier_b_cents",
+          "value": "multiplier_b_cents NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(multiplier_b_cents) = 0 AND multiplier_b_cents >= 100"
+        },
+        "ck_matches_position": {
+          "name": "ck_matches_position",
+          "value": "round_number > 0 AND bracket_position > 0 AND execution_order > 0"
+        },
+        "ck_matches_distinct": {
+          "name": "ck_matches_distinct",
+          "value": "participant_a_id <> participant_b_id"
+        },
+        "ck_matches_destination": {
+          "name": "ck_matches_destination",
+          "value": "(next_match_id IS NULL AND next_match_slot IS NULL) OR (next_match_id IS NOT NULL AND next_match_slot IS NOT NULL AND next_match_slot IN (1,2) AND next_match_id <> id)"
+        },
+        "ck_matches_winner": {
+          "name": "ck_matches_winner",
+          "value": "provisional_winner_id IS NULL OR ((participant_a_id IS NOT NULL AND provisional_winner_id = participant_a_id) OR (participant_b_id IS NOT NULL AND provisional_winner_id = participant_b_id))"
+        },
+        "ck_matches_timing": {
+          "name": "ck_matches_timing",
+          "value": "(provisional_finish_ms IS NULL AND provisional_timing_method IS NULL) OR (provisional_finish_ms IS NOT NULL AND provisional_timing_method IS NOT NULL AND provisional_finish_ms BETWEEN 0 AND 120000)"
+        },
+        "ck_matches_opening": {
+          "name": "ck_matches_opening",
+          "value": "betting_opened_at IS NULL OR (participant_a_id IS NOT NULL AND participant_b_id IS NOT NULL AND rating_a_before IS NOT NULL AND rating_b_before IS NOT NULL AND probability_a IS NOT NULL AND multiplier_a_cents IS NOT NULL AND multiplier_b_cents IS NOT NULL AND profile_a_snapshot IS NOT NULL AND profile_b_snapshot IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.participants": {
+      "name": "participants",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "participants_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "default_display_name": {
+          "name": "default_display_name",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "default_nickname": {
+          "name": "default_nickname",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_character": {
+          "name": "default_character",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "pk_participants": {
+          "name": "pk_participants",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_participants_name": {
+          "name": "ck_participants_name",
+          "value": "length(trim(default_display_name)) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.race_attempts": {
+      "name": "race_attempts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "race_attempts_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_number": {
+          "name": "attempt_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "attempt_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "countdown_started_at": {
+          "name": "countdown_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline_at": {
+          "name": "deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "termination_reason": {
+          "name": "termination_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_account_id": {
+          "name": "created_by_account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_attempts_one_active": {
+          "name": "ux_attempts_one_active",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "status = 'active'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_race_attempts_edition_id_match_id": {
+          "name": "fk_race_attempts_edition_id_match_id",
+          "tableFrom": "race_attempts",
+          "columnsFrom": [
+            "edition_id",
+            "match_id"
+          ],
+          "tableTo": "matches",
+          "columnsTo": [
+            "edition_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_race_attempts_created_by_account_id": {
+          "name": "fk_race_attempts_created_by_account_id",
+          "tableFrom": "race_attempts",
+          "columnsFrom": [
+            "created_by_account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_race_attempts": {
+          "name": "pk_race_attempts",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_race_attempts_edition_id_match_id_attempt_number": {
+          "name": "uq_race_attempts_edition_id_match_id_attempt_number",
+          "columns": [
+            "edition_id",
+            "match_id",
+            "attempt_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_race_attempts_edition_id_match_id_id": {
+          "name": "uq_race_attempts_edition_id_match_id_id",
+          "columns": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_race_attempts_number": {
+          "name": "ck_race_attempts_number",
+          "value": "attempt_number > 0"
+        },
+        "ck_race_attempts_time": {
+          "name": "ck_race_attempts_time",
+          "value": "countdown_started_at < starts_at AND starts_at < deadline_at"
+        },
+        "ck_race_attempts_ended": {
+          "name": "ck_race_attempts_ended",
+          "value": "(status = 'active' AND ended_at IS NULL) OR (status <> 'active' AND ended_at IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "sessions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "session_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credential_version": {
+          "name": "credential_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_sessions_account_id": {
+          "name": "ix_sessions_account_id",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "ix_sessions_expires_at": {
+          "name": "ix_sessions_expires_at",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_sessions_account_id": {
+          "name": "fk_sessions_account_id",
+          "tableFrom": "sessions",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_sessions_edition_id": {
+          "name": "fk_sessions_edition_id",
+          "tableFrom": "sessions",
+          "columnsFrom": [
+            "edition_id"
+          ],
+          "tableTo": "editions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_sessions": {
+          "name": "pk_sessions",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_sessions_token_hash": {
+          "name": "uq_sessions_token_hash",
+          "columns": [
+            "token_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_sessions_kind": {
+          "name": "ck_sessions_kind",
+          "value": "(kind = 'account' AND account_id IS NOT NULL AND credential_version IS NOT NULL AND credential_version > 0) OR (kind = 'family_viewer' AND edition_id IS NOT NULL AND account_id IS NULL AND credential_version IS NULL)"
+        },
+        "ck_sessions_expiry": {
+          "name": "ck_sessions_expiry",
+          "value": "expires_at > created_at"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.settlement_revisions": {
+      "name": "settlement_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "settlement_revisions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_number": {
+          "name": "revision_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "settlement_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_effective": {
+          "name": "is_effective",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "winner_id": {
+          "name": "winner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elo_a_after": {
+          "name": "elo_a_after",
+          "type": "numeric(20, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elo_b_after": {
+          "name": "elo_b_after",
+          "type": "numeric(20, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_finish_ms": {
+          "name": "observed_finish_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "timing_method": {
+          "name": "timing_method",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "leaderboard_before": {
+          "name": "leaderboard_before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leaderboard_after": {
+          "name": "leaderboard_after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reverses_revision_id": {
+          "name": "reverses_revision_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_settlement_effective_result": {
+          "name": "ux_settlement_effective_result",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "is_effective AND kind IN ('physical','forfeit')",
+          "concurrently": false
+        },
+        "ux_revision_reversed_once": {
+          "name": "ux_revision_reversed_once",
+          "columns": [
+            {
+              "expression": "reverses_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "reverses_revision_id IS NOT NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_settlement_revisions_edition_id_match_id": {
+          "name": "fk_settlement_revisions_edition_id_match_id",
+          "tableFrom": "settlement_revisions",
+          "columnsFrom": [
+            "edition_id",
+            "match_id"
+          ],
+          "tableTo": "matches",
+          "columnsTo": [
+            "edition_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_settlement_revisions_edition_id_match_id_attempt_id": {
+          "name": "fk_settlement_revisions_edition_id_match_id_attempt_id",
+          "tableFrom": "settlement_revisions",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "attempt_id"
+          ],
+          "tableTo": "race_attempts",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_settlement_revisions_edition_id_match_id_reverses_revision_id": {
+          "name": "fk_settlement_revisions_edition_id_match_id_reverses_revision_id",
+          "tableFrom": "settlement_revisions",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "reverses_revision_id"
+          ],
+          "tableTo": "settlement_revisions",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_settlement_revisions_edition_id_operation_id": {
+          "name": "fk_settlement_revisions_edition_id_operation_id",
+          "tableFrom": "settlement_revisions",
+          "columnsFrom": [
+            "edition_id",
+            "operation_id"
+          ],
+          "tableTo": "idempotency_records",
+          "columnsTo": [
+            "edition_id",
+            "operation_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_settlement_revisions_edition_id_winner_id": {
+          "name": "fk_settlement_revisions_edition_id_winner_id",
+          "tableFrom": "settlement_revisions",
+          "columnsFrom": [
+            "edition_id",
+            "winner_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_settlement_revisions": {
+          "name": "pk_settlement_revisions",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_settlement_revisions_edition_id_match_id_revision_number": {
+          "name": "uq_settlement_revisions_edition_id_match_id_revision_number",
+          "columns": [
+            "edition_id",
+            "match_id",
+            "revision_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_settlement_revisions_edition_id_match_id_id": {
+          "name": "uq_settlement_revisions_edition_id_match_id_id",
+          "columns": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "uq_settlement_revisions_operation_id": {
+          "name": "uq_settlement_revisions_operation_id",
+          "columns": [
+            "operation_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_settlement_revisions_elo_a_after": {
+          "name": "ck_settlement_revisions_elo_a_after",
+          "value": "elo_a_after NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)"
+        },
+        "ck_settlement_revisions_elo_b_after": {
+          "name": "ck_settlement_revisions_elo_b_after",
+          "value": "elo_b_after NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)"
+        },
+        "ck_settlement_revisions_number": {
+          "name": "ck_settlement_revisions_number",
+          "value": "revision_number > 0"
+        },
+        "ck_settlement_revisions_timing": {
+          "name": "ck_settlement_revisions_timing",
+          "value": "(observed_finish_ms IS NULL AND timing_method IS NULL) OR (observed_finish_ms IS NOT NULL AND timing_method IS NOT NULL AND observed_finish_ms BETWEEN 0 AND 120000)"
+        },
+        "ck_settlement_revisions_kind": {
+          "name": "ck_settlement_revisions_kind",
+          "value": "(kind = 'physical' AND winner_id IS NOT NULL AND attempt_id IS NOT NULL AND elo_a_after IS NOT NULL AND elo_b_after IS NOT NULL AND reverses_revision_id IS NULL) OR (kind = 'forfeit' AND winner_id IS NOT NULL AND elo_a_after IS NULL AND elo_b_after IS NULL AND reverses_revision_id IS NULL AND reason IS NOT NULL AND length(trim(reason)) > 0) OR (kind = 'void' AND winner_id IS NULL AND NOT is_effective AND elo_a_after IS NULL AND elo_b_after IS NULL AND reverses_revision_id IS NULL AND reason IS NOT NULL AND length(trim(reason)) > 0) OR (kind = 'reversal' AND winner_id IS NULL AND NOT is_effective AND elo_a_after IS NULL AND elo_b_after IS NULL AND reverses_revision_id IS NOT NULL AND reverses_revision_id <> id AND reason IS NOT NULL AND length(trim(reason)) > 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wallet_transactions": {
+      "name": "wallet_transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "name": "wallet_transactions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "wallet_transaction_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available_delta": {
+          "name": "available_delta",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "committed_delta": {
+          "name": "committed_delta",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bet_id": {
+          "name": "bet_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "settlement_revision_id": {
+          "name": "settlement_revision_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "compensates_transaction_id": {
+          "name": "compensates_transaction_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_ledger_initial": {
+          "name": "ux_ledger_initial",
+          "columns": [
+            {
+              "expression": "edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "participant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "kind = 'initial_credit'",
+          "concurrently": false
+        },
+        "ux_ledger_reservation": {
+          "name": "ux_ledger_reservation",
+          "columns": [
+            {
+              "expression": "bet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "kind = 'bet_reserved'",
+          "concurrently": false
+        },
+        "ux_ledger_revision_bet": {
+          "name": "ux_ledger_revision_bet",
+          "columns": [
+            {
+              "expression": "settlement_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "settlement_revision_id IS NOT NULL",
+          "concurrently": false
+        },
+        "ux_ledger_compensate_once": {
+          "name": "ux_ledger_compensate_once",
+          "columns": [
+            {
+              "expression": "compensates_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "compensates_transaction_id IS NOT NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "fk_wallet_transactions_edition_id_participant_id": {
+          "name": "fk_wallet_transactions_edition_id_participant_id",
+          "tableFrom": "wallet_transactions",
+          "columnsFrom": [
+            "edition_id",
+            "participant_id"
+          ],
+          "tableTo": "wallets",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_wallet_transactions_edition_id_match_id": {
+          "name": "fk_wallet_transactions_edition_id_match_id",
+          "tableFrom": "wallet_transactions",
+          "columnsFrom": [
+            "edition_id",
+            "match_id"
+          ],
+          "tableTo": "matches",
+          "columnsTo": [
+            "edition_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_wallet_transactions_edition_id_match_id_participant_id_bet_id": {
+          "name": "fk_wallet_transactions_edition_id_match_id_participant_id_bet_id",
+          "tableFrom": "wallet_transactions",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "participant_id",
+            "bet_id"
+          ],
+          "tableTo": "bets",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "owner_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_wallet_transactions_edition_id_match_id_settlement_revision_id": {
+          "name": "fk_wallet_transactions_edition_id_match_id_settlement_revision_id",
+          "tableFrom": "wallet_transactions",
+          "columnsFrom": [
+            "edition_id",
+            "match_id",
+            "settlement_revision_id"
+          ],
+          "tableTo": "settlement_revisions",
+          "columnsTo": [
+            "edition_id",
+            "match_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_wallet_transactions_edition_id_participant_id_compensates_transaction_id": {
+          "name": "fk_wallet_transactions_edition_id_participant_id_compensates_transaction_id",
+          "tableFrom": "wallet_transactions",
+          "columnsFrom": [
+            "edition_id",
+            "participant_id",
+            "compensates_transaction_id"
+          ],
+          "tableTo": "wallet_transactions",
+          "columnsTo": [
+            "edition_id",
+            "participant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "fk_wallet_transactions_edition_id_operation_id": {
+          "name": "fk_wallet_transactions_edition_id_operation_id",
+          "tableFrom": "wallet_transactions",
+          "columnsFrom": [
+            "edition_id",
+            "operation_id"
+          ],
+          "tableTo": "idempotency_records",
+          "columnsTo": [
+            "edition_id",
+            "operation_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_wallet_transactions": {
+          "name": "pk_wallet_transactions",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_wallet_transactions_edition_id_participant_id_id": {
+          "name": "uq_wallet_transactions_edition_id_participant_id_id",
+          "columns": [
+            "edition_id",
+            "participant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_wallet_transactions_available_delta": {
+          "name": "ck_wallet_transactions_available_delta",
+          "value": "available_delta NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(available_delta) = 0"
+        },
+        "ck_wallet_transactions_committed_delta": {
+          "name": "ck_wallet_transactions_committed_delta",
+          "value": "committed_delta NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(committed_delta) = 0"
+        },
+        "ck_wallet_transactions_shape": {
+          "name": "ck_wallet_transactions_shape",
+          "value": "(kind = 'initial_credit' AND match_id IS NULL AND bet_id IS NULL AND settlement_revision_id IS NULL AND compensates_transaction_id IS NULL) OR (kind = 'bet_reserved' AND match_id IS NOT NULL AND bet_id IS NOT NULL AND settlement_revision_id IS NULL AND compensates_transaction_id IS NULL) OR (kind IN ('bet_won','bet_lost','bet_refunded') AND match_id IS NOT NULL AND bet_id IS NOT NULL AND settlement_revision_id IS NOT NULL AND compensates_transaction_id IS NULL) OR (kind = 'settlement_reversed' AND match_id IS NOT NULL AND bet_id IS NOT NULL AND settlement_revision_id IS NOT NULL AND compensates_transaction_id IS NOT NULL AND compensates_transaction_id <> id)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wallets": {
+      "name": "wallets",
+      "schema": "",
+      "columns": {
+        "edition_id": {
+          "name": "edition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available_balance": {
+          "name": "available_balance",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "committed_balance": {
+          "name": "committed_balance",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "initialized_at": {
+          "name": "initialized_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_wallets_edition_id_participant_id": {
+          "name": "fk_wallets_edition_id_participant_id",
+          "tableFrom": "wallets",
+          "columnsFrom": [
+            "edition_id",
+            "participant_id"
+          ],
+          "tableTo": "edition_participants",
+          "columnsTo": [
+            "edition_id",
+            "participant_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pk_wallets": {
+          "name": "pk_wallets",
+          "columns": [
+            "edition_id",
+            "participant_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_wallets_available_balance": {
+          "name": "ck_wallets_available_balance",
+          "value": "available_balance NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(available_balance) = 0 AND available_balance >= 0"
+        },
+        "ck_wallets_committed_balance": {
+          "name": "ck_wallets_committed_balance",
+          "value": "committed_balance NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric) AND scale(committed_balance) = 0 AND committed_balance >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.account_role": {
+      "name": "account_role",
+      "schema": "public",
+      "values": [
+        "player",
+        "admin"
+      ]
+    },
+    "public.attempt_status": {
+      "name": "attempt_status",
+      "schema": "public",
+      "values": [
+        "active",
+        "cancelled_before_start",
+        "repeated",
+        "completed",
+        "abandoned"
+      ]
+    },
+    "public.bet_origin": {
+      "name": "bet_origin",
+      "schema": "public",
+      "values": [
+        "self",
+        "delegated"
+      ]
+    },
+    "public.bet_status": {
+      "name": "bet_status",
+      "schema": "public",
+      "values": [
+        "confirmed",
+        "won",
+        "lost",
+        "voided"
+      ]
+    },
+    "public.broadcast_scene": {
+      "name": "broadcast_scene",
+      "schema": "public",
+      "values": [
+        "welcome",
+        "participant_intro",
+        "draw",
+        "bracket",
+        "versus",
+        "betting_open",
+        "betting_closed",
+        "countdown",
+        "racing",
+        "repeat",
+        "victory",
+        "upset",
+        "leaderboard",
+        "grand_final",
+        "race_champion",
+        "coin_champion",
+        "awards",
+        "closing",
+        "intermission",
+        "correction"
+      ]
+    },
+    "public.edition_status": {
+      "name": "edition_status",
+      "schema": "public",
+      "values": [
+        "draft",
+        "prepared",
+        "in_progress",
+        "completed"
+      ]
+    },
+    "public.match_status": {
+      "name": "match_status",
+      "schema": "public",
+      "values": [
+        "scheduled",
+        "presented",
+        "betting_open",
+        "betting_closed",
+        "attempt_active",
+        "repeat",
+        "provisional",
+        "settled",
+        "locked",
+        "voided_pending_resolution"
+      ]
+    },
+    "public.rating_source": {
+      "name": "rating_source",
+      "schema": "public",
+      "values": [
+        "new_default",
+        "historical_manual",
+        "carried_forward",
+        "custom"
+      ]
+    },
+    "public.result_kind": {
+      "name": "result_kind",
+      "schema": "public",
+      "values": [
+        "physical",
+        "forfeit"
+      ]
+    },
+    "public.session_kind": {
+      "name": "session_kind",
+      "schema": "public",
+      "values": [
+        "account",
+        "family_viewer"
+      ]
+    },
+    "public.settlement_kind": {
+      "name": "settlement_kind",
+      "schema": "public",
+      "values": [
+        "physical",
+        "forfeit",
+        "void",
+        "reversal"
+      ]
+    },
+    "public.wallet_transaction_kind": {
+      "name": "wallet_transaction_kind",
+      "schema": "public",
+      "values": [
+        "initial_credit",
+        "bet_reserved",
+        "bet_won",
+        "bet_lost",
+        "bet_refunded",
+        "settlement_reversed"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

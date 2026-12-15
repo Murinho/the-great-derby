@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@theme {
+  --color-derby-green: #183d2c;
+  --color-derby-burgundy: #8e2d38;
+  --color-derby-gold: #d4af67;
+  --color-derby-cream: #f5ebd7;
+}
+:root {
+  font-family: system-ui, sans-serif;
+  color: var(--color-derby-cream);
+  background: var(--color-derby-green);
+}
+body {
+  margin: 0;
+}
+header,
+main,
+footer {
+  max-width: 70rem;
+  margin: auto;
+  padding: 2rem;
+}
+header {
+  border-bottom: 1px solid var(--color-derby-gold);
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 4rem);
+}
+h2 {
+  font-size: 2rem;
+}
+nav {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+a {
+  color: var(--color-derby-gold);
+  padding: 0.5rem 0;
+}
+a[aria-current="page"] {
+  text-decoration: underline;
+}
+section {
+  padding: clamp(1rem, 4vw, 3rem);
+  background: var(--color-derby-cream);
+  color: var(--color-derby-green);
+  border-top: 0.4rem solid var(--color-derby-burgundy);
+  border-radius: 0.5rem;
+}
+.eyebrow {
+  letter-spacing: 0.15em;
+  font-size: 0.75rem;
+}
+footer {
+  font-size: 0.85rem;
+}
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+}
