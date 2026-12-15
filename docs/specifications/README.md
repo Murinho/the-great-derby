@@ -33,3 +33,14 @@ consultarlas antes de implementar sus funcionalidades en próximos milestones.
 - [06.4 — Real-Time & API Integration](43754992a5b081d68bbfdd336c1cde52.md)
 - [15 — Testing Strategy](43754992a5b081df8d88ef5ede238f05.md)
 - [16 — Acceptance Criteria & Testing](43754992a5b081f3a196db560805e61b.md)
+
+## Fuentes adicionales consultadas para M02 (2026-12-15)
+
+- [M02 — Authentication & Account Management](43754992a5b081348567facd364e84b9.md)
+- [02 — User Roles & Permissions](43754992a5b08152b420eb1668fb58c3.md)
+- [03 — Accounts & Character Customization](43754992a5b081e4a289d25e562979a3.md)
+- [09 — Authentication & Security](43754992a5b08171ada8e48656892e4b.md)
+- [03 — Character Design System](43654992a5b08175a7f6dfa5610ad8d8.md)
+- [04 — Public Web Experience](43654992a5b081bb819dd5e7fa1ba9f7.md)
+- [05 — Administrative Experience](43654992a5b08180bf65fafabeeb3b25.md)
+- [06 — TV & Broadcast Experience](43654992a5b081cc835bda4d10302f0b.md)
