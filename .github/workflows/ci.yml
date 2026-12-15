@@ -37,4 +37,16 @@ jobs:
       - run: pnpm test:e2e
       - run: docker build -t derby:ci .
       - run: docker run -d --name derby -p 3200:3000 -e DATABASE_URL=postgres://unused:unused@localhost:1/unused derby:ci
-      - run: curl --retry 20 --retry-connrefused --retry-delay 1 --fail http://localhost:3200/health/live
+      - name: Wait for container liveness
+        run: >-
+          curl --retry 20 --retry-all-errors --retry-delay 1
+          --retry-max-time 60 --connect-timeout 2 --max-time 5
+          --fail --show-error http://localhost:3200/health/live
+      - name: Container diagnostics on failure
+        if: failure()
+        run: |
+          docker ps -a --filter name=derby
+          docker logs derby
+      - name: Remove smoke test container
+        if: always()
+        run: docker rm -f derby || true
