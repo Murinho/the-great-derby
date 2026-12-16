@@ -1,8 +1,9 @@
 # Gran Derby Navideño 2026
 
-Base M01 del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
-sin valor monetario. Solo health endpoints y shells participante, admin y TV;
-ninguna funcionalidad competitiva ni autenticación todavía.
+Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
+sin valor monetario. M01 y M02 implementados y validados localmente: acceso,
+sesiones y administración de cuentas. Evidencia en docs/runbooks/m02-report.md;
+validación cloud separada, aún no autorizada.
 
 ## Requisitos y stack
 
@@ -19,6 +20,7 @@ nvm install
 npm install --global pnpm@10.34.10
 pnpm install --frozen-lockfile
 cp .env.example .env
+# Completar APP_ORIGIN y los tres secretos independientes según la sección M02.
 docker compose up -d --wait
 pnpm db:migrate
 # Solo credenciales ficticias locales; producción requiere secret propio.
@@ -31,8 +33,9 @@ pnpm dev
 Web Vite en http://localhost:5173; backend en http://localhost:3000.
 Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
-Los únicos endpoints funcionales son GET `/health/live` (200 sin BD) y
-GET `/health/ready` (200 con BD, 503 al fallar o vencer timeout).
+GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
+503 al fallar o vencer timeout. M02 añade las once rutas aprobadas de auth y
+administración de cuentas; requieren configurar las variables descritas abajo.
 
 ## Variables
 
@@ -137,3 +140,72 @@ sin lógica futura. `tests`: unit/integration/e2e. `scripts`: migrador y permiso
 - SPA sin assets: ejecutar `pnpm build` antes de start/integración.
 - E2E sin navegador: `pnpm exec playwright install chromium`.
 - No editar lockfile manualmente; usar la versión pnpm fijada.
+
+## M02 — Acceso y cuentas
+
+Implementación y verificación local en `docs/runbooks/m02-report.md`.
+Configurar APP_ORIGIN exacto, AUTH_HMAC_KEY y AUTH_PEPPER independientes (mínimo
+32 caracteres cada uno), FAMILY_ACCESS_KEY (mínimo 16). Generarlos con un gestor
+de secretos o `openssl rand -base64 32`, uno por variable; conservarlos fuera del
+repositorio. Cambiar HMAC o pepper impide verificar credenciales existentes.
+Producción exige APP_ORIGIN HTTPS. Fastify no confía en forwarded headers; el
+proxy TLS debe conservar Origin. El acceso HTTP remoto no es compatible.
+
+En desarrollo usar `http://localhost:5173` con el proxy Vite. Chromium trata
+localhost como contexto confiable y admite cookies Secure; la cookie conserva
+siempre `__Host-`, Secure, HttpOnly, SameSite=Strict y Path=/. Verificar el navegador
+real del dispositivo; para acceso por LAN usar un proxy HTTPS con certificado
+confiable y APP_ORIGIN correspondiente, sin quitar Secure.
+
+Tras migraciones y grants, ejecutar deliberadamente `pnpm auth:bootstrap-admin`
+en una terminal privada interactiva con DATABASE_URL runtime y configuración auth.
+Nombre vacío crea admin sin participante; nombre presente crea ambas identidades
+atómicamente. Un advisory lock evita bootstrap concurrente duplicado. Las
+credenciales se muestran solo después de commit; no guardar la salida en logs.
+No hay bootstrap automático ni endpoint público.
+
+Rotación familiar: detener el único proceso servidor y confirmar que no quedan
+instancias atendiendo; generar una nueva FAMILY_ACCESS_KEY en configuración segura;
+revocar las sesiones familiares con el comando de mantenimiento descrito en el
+reporte; confirmar commit antes de arrancar con la nueva clave. No hay endpoint
+ni seed de edición; hasta M03 el login familiar solo es ensayable con fixture.
+
+Mantenimiento familiar: `pnpm auth:revoke-family --server-stopped` después de
+parar todas las instancias. Si el script informa resultado no confirmado, mantener
+el acceso detenido y verificar en PostgreSQL antes de reiniciar.
+
+E2E ahora migra y reinicializa los schemas de una base descartable `*_test`, con
+cuenta y edición ficticias. Usa TEST_DATABASE_URL o el PostgreSQL de pruebas de
+Compose en puerto 5433. No ejecutar E2E e integración simultáneamente sobre la
+misma base. Las credenciales de fixture son exclusivamente para pruebas locales.
+
+Conciliación: ante respuesta perdida, las escrituras quedan bloqueadas. Alta:
+«Conciliar operación» consulta el código exacto conservado solo en memoria y
+permite verificar identidad antes de la entrega privada. Un 404 no demuestra
+rechazo; se puede reconsultar o repetir explícitamente con el mismo código, cuya
+unicidad impide crear dos cuentas. Reset: el directorio no demuestra que cambió
+el PIN. Tras reconsultar, confirmar deliberadamente otro reset genera credenciales
+nuevas y solo las entrega tras respuesta confirmada; también se puede finalizar
+sin repetir, descartando los secretos anteriores. No se recupera texto plano.
+Si se pierde la pantalla, revisar el directorio antes de crear otra identidad.
+
+El cliente limita cada request a 15 s, rechaza destinos externos y redirects y
+no reintenta mutaciones. La vista privada se limpia al perder/cambiar sesión.
+El editor mínimo permite todas las claves aprobadas del catálogo v1, con preview
+SVG local y fallback; no editor avanzado ni fotografías.
+
+`TEST_DATABASE_URL=... pnpm test:integration`, `pnpm test:e2e` y
+`TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
+en secuencia y exclusivamente sobre bases descartables `*_test`. Integración
+incluye pruebas de terminal con Python 3 (stdlib pty, macOS/Linux). Docker requiere
+haber ejecutado `docker build -t derby:m02 .`; el smoke crea un rol efímero
+restringido, prueba login/reset/familia por HTTP y retira rol/contenedor al terminar.
+Nunca usar estas credenciales ficticias en una base real. CI incorpora el smoke;
+la ejecución remota requiere publicar la rama, lo cual no se hizo desde este chat.
+
+Para usar la aplicación localmente: configurar secretos en .env, migrar/grants
+según bootstrap, construir, ejecutar `pnpm auth:bootstrap-admin` en terminal
+privada y `pnpm dev`; abrir http://localhost:5173/admin. No ejecutar bootstrap
+otra vez si ya existe admin. Entregar credenciales en privado. Family requiere
+una edición existente; no hay creación de ediciones de producción en M02.
+No iniciar M03 ni desplegar hasta su autorización correspondiente.

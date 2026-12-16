@@ -74,3 +74,58 @@ test("strict auth contracts reject role injection and invalid catalog keys", asy
     }).success,
   ).toBe(false);
 });
+
+test("bounded IP windows, identity backoff escalation and recovery", async () => {
+  const { WindowLimiter, IdentityLimiter, backoff } = await import(
+    "../apps/server/src/auth/security.js"
+  );
+  expect([4, 5, 6, 7, 8, 9, 100].map(backoff)).toEqual([
+    0, 60, 120, 240, 480, 900, 900,
+  ]);
+  const window = new WindowLimiter(2, 1000, 1);
+  window.take("ip", 0);
+  window.take("ip", 0);
+  expect(() => window.take("ip", 0)).toThrow();
+  expect(() => window.take("other", 0)).toThrow();
+  expect(() => window.take("other", 1001)).not.toThrow();
+  const identity = new IdentityLimiter();
+  for (let i = 0; i < 5; i++) identity.fail("x", 0);
+  expect(() => identity.check("x", 1000)).toThrow();
+  expect(() => identity.check("x", 60001)).not.toThrow();
+  identity.fail("x", 60001);
+  expect(() => identity.check("x", 60002)).toThrow();
+  expect(() => identity.check("x", 180002)).not.toThrow();
+});
+
+test("native hash rejection releases capacity for subsequent four operations", async () => {
+  const hasher = new CredentialHasher("p".repeat(32));
+  // Exercise a synchronous native argument-validation failure inside the async wrapper.
+  await expect(hasher.hash(undefined as unknown as string)).rejects.toThrow();
+  await expect(
+    Promise.all(Array.from({ length: 4 }, () => hasher.hash("000042"))),
+  ).resolves.toHaveLength(4);
+});
+
+test("asynchronous native callback failure also releases the shared hash capacity", async () => {
+  const { argon2 } = await import("node:crypto");
+  let first = true;
+  const hasher = new CredentialHasher(
+    "p".repeat(32),
+    (algorithm, parameters, callback) => {
+      if (first) {
+        first = false;
+        queueMicrotask(() =>
+          callback(new Error("fixture native failure"), Buffer.alloc(0)),
+        );
+      } else argon2(algorithm, parameters, callback);
+    },
+  );
+  await expect(hasher.hash("000042")).rejects.toThrow(
+    "Credential hashing failed",
+  );
+  const hashes = await Promise.all(
+    Array.from({ length: 4 }, () => hasher.hash("000042")),
+  );
+  expect(hashes).toHaveLength(4);
+  expect(await hasher.verify("000042", hashes[0] ?? "")).toBe(true);
+});

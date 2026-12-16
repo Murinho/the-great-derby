@@ -1,15 +1,20 @@
 import { randomUUID } from "node:crypto";
+import type { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { ErrorEnvelope, LiveResponse, ReadyResponse } from "@derby/contracts";
 import fastifyStatic from "@fastify/static";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
-import Fastify from "fastify";
+import Fastify, { LogController } from "fastify";
 import {
   jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
+import { HashCapacityError } from "./auth/credentials.js";
+import { registerAuth } from "./auth/routes.js";
+import { AuthError } from "./auth/security.js";
+import type { AuthService } from "./auth/service.js";
 import type { Config } from "./config.js";
 
 export function buildApp(
@@ -17,13 +22,19 @@ export function buildApp(
   checkDatabase: () => Promise<void>,
   closeDatabase: () => Promise<void> = async () => {},
   webRoot = fileURLToPath(new URL("../../web/dist/", import.meta.url)),
+  auth?: AuthService,
+  logStream?: Writable,
 ) {
   const app = Fastify({
+    bodyLimit: 8192,
+    trustProxy: false,
+    logController: new LogController({ disableRequestLogging: true }),
     logger:
       config.NODE_ENV === "test"
         ? false
         : {
             level: "info",
+            ...(logStream ? { stream: logStream } : {}),
             redact: ["req.headers.cookie", "req.headers.authorization"],
           },
     genReqId: () => randomUUID(),
@@ -38,12 +49,63 @@ export function buildApp(
     app.setSerializerCompiler(serializerCompiler);
     if (config.NODE_ENV === "development")
       app.register(swaggerUi, { routePrefix: "/docs" });
+    app.addHook("onSend", async (_request, reply) => {
+      if (config.NODE_ENV === "production")
+        reply.header("Strict-Transport-Security", "max-age=31536000");
+      reply
+        .header("X-Content-Type-Options", "nosniff")
+        .header("X-Frame-Options", "DENY")
+        .header("Referrer-Policy", "no-referrer")
+        .header(
+          "Content-Security-Policy",
+          "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        );
+    });
+    if (auth) app.register(async (child) => registerAuth(child, auth));
     app.setErrorHandler((error, request, reply) => {
+      if (error instanceof AuthError) {
+        if (error.retryAfter) reply.header("Retry-After", error.retryAfter);
+        if (
+          error.status === 401 &&
+          !["/api/auth/login", "/api/auth/family-login"].includes(
+            request.routeOptions.url ?? "",
+          )
+        )
+          reply.header(
+            "Set-Cookie",
+            "__Host-derby_session=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0",
+          );
+        return reply.status(error.status).send({
+          code: error.code,
+          message: "No se pudo completar la solicitud",
+          requestId: request.id,
+        });
+      }
+      if (error instanceof HashCapacityError)
+        return reply.header("Retry-After", 1).status(429).send({
+          code: "RATE_LIMITED",
+          message: "Intenta de nuevo más tarde",
+          requestId: request.id,
+        });
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "statusCode" in error &&
+        (error.statusCode === 400 ||
+          error.statusCode === 413 ||
+          error.statusCode === 415)
+      )
+        return reply.status(error.statusCode).send({
+          code:
+            error.statusCode === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION_ERROR",
+          message: "Solicitud no válida",
+          requestId: request.id,
+        });
       const validation =
         typeof error === "object" && error !== null && "validation" in error;
       reply.status(validation ? 400 : 500).send({
         code: validation ? "VALIDATION_ERROR" : "INTERNAL_ERROR",
-        message: validation ? "Invalid request" : "Internal server error",
+        message: validation ? "Solicitud no válida" : "Error interno",
         requestId: request.id,
       });
     });

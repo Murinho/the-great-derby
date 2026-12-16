@@ -63,3 +63,50 @@ a:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 5px;
 }
+label {
+  display: block;
+  margin: 0.8rem 0;
+}
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.65rem;
+  max-width: 100%;
+  border-radius: 0.35rem;
+}
+input:not([type="checkbox"]),
+select {
+  display: block;
+  width: min(100%, 28rem);
+  box-sizing: border-box;
+}
+button {
+  cursor: pointer;
+  margin: 0.3rem;
+  border: 1px solid currentColor;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+form,
+aside {
+  padding: 1rem;
+  margin-block: 1rem;
+  border: 1px solid #bca779;
+  border-radius: 0.5rem;
+}
+fieldset {
+  min-inline-size: 0;
+}
+svg {
+  max-width: 100%;
+  height: auto;
+}
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-derby-burgundy);
+  outline-offset: 3px;
+}

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 for (const [path, title] of [
-  ["/", "Participantes"],
-  ["/admin", "Administración"],
-  ["/tv", "TV y transmisión"],
+  ["/", "Acceso de participantes"],
+  ["/admin", "Acceso de administración"],
+  ["/tv", "Acceso familiar a TV"],
 ])
   test(`shell ${path}`, async ({ page }) => {
     await page.goto(path ?? "/");

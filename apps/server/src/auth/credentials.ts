@@ -19,7 +19,10 @@ export class HashCapacityError extends Error {}
 // Reject overload immediately; secrets must never wait in an unbounded queue.
 export class CredentialHasher {
   private active = 0;
-  constructor(private readonly pepper: string) {
+  constructor(
+    private readonly pepper: string,
+    private readonly deriveKey: typeof argon2 = argon2,
+  ) {
     if (Buffer.byteLength(pepper) < 32)
       throw new Error("Invalid credential configuration");
   }
@@ -29,7 +32,7 @@ export class CredentialHasher {
     this.active++;
     try {
       return await new Promise<Buffer>((resolve, reject) => {
-        argon2(
+        this.deriveKey(
           "argon2id",
           {
             ...ARGON_PARAMETERS,
