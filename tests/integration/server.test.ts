@@ -81,3 +81,24 @@ test("real refused PostgreSQL connection returns 503 while liveness remains 200"
   expect((await app.inject("/health/ready")).statusCode).toBe(503);
   expect((await app.inject("/health/live")).statusCode).toBe(200);
 });
+
+test("startup configuration failure exits safely without secrets or stack traces", async () => {
+  const { execFile } = await import("node:child_process"),
+    { promisify } = await import("node:util");
+  const result = await promisify(execFile)(
+    process.execPath,
+    ["apps/server/dist/main.js"],
+    {
+      env: {
+        ...process.env,
+        DATABASE_URL: "private-startup-fixture",
+        APP_ORIGIN: "invalid-private-origin",
+      },
+      timeout: 5000,
+    },
+  ).catch((error) => error);
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain("No se pudo iniciar el servidor");
+  expect(result.stderr).not.toContain(" at ");
+  expect(result.stderr).not.toContain("private-startup-fixture");
+});

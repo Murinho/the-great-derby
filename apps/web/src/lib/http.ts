@@ -1,14 +1,58 @@
+import { ErrorEnvelope } from "@derby/contracts";
 import type { z } from "zod";
-export async function get<T>(
+export class HttpError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+  ) {
+    super(code);
+  }
+}
+export async function request<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  method = "GET",
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const target = new URL(path, window.location.origin);
+  if (!path.startsWith("/") || target.origin !== window.location.origin)
+    throw new Error("Same-origin request required");
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    mode: "same-origin",
+    redirect: "error",
+    cache: "no-store",
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+      : AbortSignal.timeout(15_000),
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (signal?.aborted) throw new DOMException("Aborted request", "AbortError");
+  if (!response.ok) {
+    if (
+      response.status === 401 &&
+      ![
+        "/api/auth/session",
+        "/api/auth/login",
+        "/api/auth/family-login",
+      ].includes(path)
+    )
+      window.dispatchEvent(new Event("auth-lost"));
+    const error = ErrorEnvelope.safeParse(await response.json());
+    throw new HttpError(
+      response.status,
+      error.success ? error.data.code : "INTERNAL_ERROR",
+    );
+  }
+  return schema.parse(response.status === 204 ? null : await response.json());
+}
+export function get<T>(
   path: string,
   schema: z.ZodType<T>,
   signal?: AbortSignal,
-): Promise<T> {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    cache: "no-store",
-    signal,
-  });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return schema.parse(await response.json());
+) {
+  return request(path, schema, "GET", undefined, signal);
 }

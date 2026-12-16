@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { registerAuthCases } from "./auth-cases.js";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
@@ -242,3 +243,349 @@ test("real constraints reject invalid numeric, scope, duplicates, null bypass an
     c.release();
   }
 });
+
+test("M02 real auth, atomic creation, lifecycle, family scope and privacy", async () => {
+  const { AuthService } = await import("../../apps/server/src/auth/service.js");
+  const { buildApp } = await import("../../apps/server/src/app.js");
+  const { parseConfig } = await import("../../apps/server/src/config.js");
+  const { DEFAULT_CHARACTER } = await import(
+    "../../packages/contracts/src/auth.js"
+  );
+  const authPool = new pg.Pool({ connectionString: url, max: 5 });
+  const service = new AuthService(authPool, {
+    origin: "https://derby.test",
+    hmacKey: "h".repeat(32),
+    pepper: "p".repeat(32),
+    familyKey: "f".repeat(24),
+  });
+  await service.initialize();
+  const app = buildApp(
+    parseConfig({ NODE_ENV: "test", DATABASE_URL: url }),
+    async () => {},
+    async () => {},
+    undefined,
+    service,
+  );
+  const call = (
+    method: "POST" | "PATCH" | "GET",
+    path: string,
+    payload?: Record<string, unknown>,
+    cookie?: string,
+    origin = "https://derby.test",
+  ) =>
+    app.inject({
+      method,
+      url: path,
+      headers: { origin, ...(cookie ? { cookie } : {}) },
+      ...(payload !== undefined ? { payload } : {}),
+    });
+  try {
+    const hash = await service.hasher.hash("fictional-admin-secret-123");
+    await authPool.query(
+      "INSERT INTO accounts(access_code_digest,pin_hash,role) VALUES($1,$2,'admin')",
+      [service.digest("ABCDEFGHJK"), hash],
+    );
+    const login = await call("POST", "/api/auth/login", {
+      accessCode: "ABCDEFGHJK",
+      pin: "fictional-admin-secret-123",
+    });
+    expect(login.statusCode).toBe(200);
+    const cookie = String(login.headers["set-cookie"]).split(";")[0];
+    expect(login.headers["set-cookie"]).toContain(
+      "Secure; HttpOnly; SameSite=Strict",
+    );
+    expect(login.json().participantId).toBeNull();
+    const input = {
+      defaultDisplayName: "Ficción",
+      defaultNickname: null,
+      defaultCharacter: DEFAULT_CHARACTER,
+      accessCode: "BCDEFGHJKL",
+      pin: "000042",
+    };
+    const created = await call(
+      "POST",
+      "/api/admin/participants",
+      input,
+      cookie,
+    );
+    expect(created.statusCode).toBe(201);
+    const participant = created.json(),
+      aid = participant.account.id;
+    expect(created.body).not.toMatch(
+      /000042|BCDEFGHJKL|pinHash|credentialVersion/,
+    );
+    const count = await authPool.query(
+      "SELECT count(*)::int n FROM participants",
+    );
+    expect(
+      (await call("POST", "/api/admin/participants", input, cookie)).statusCode,
+    ).toBe(500);
+    expect(
+      (await authPool.query("SELECT count(*)::int n FROM participants")).rows,
+    ).toEqual(count.rows);
+    const p1 = await call("POST", "/api/auth/login", {
+      accessCode: input.accessCode,
+      pin: input.pin,
+    });
+    const p2 = await call("POST", "/api/auth/login", {
+      accessCode: input.accessCode,
+      pin: input.pin,
+    });
+    const pc1 = String(p1.headers["set-cookie"]).split(";")[0],
+      pc2 = String(p2.headers["set-cookie"]).split(";")[0];
+    expect(
+      (await call("GET", "/api/admin/participants", undefined, pc1)).statusCode,
+    ).toBe(403);
+    expect(
+      (await call("POST", "/api/auth/logout", undefined, pc1)).statusCode,
+    ).toBe(204);
+    expect(
+      (await call("GET", "/api/auth/session", undefined, pc1)).statusCode,
+    ).toBe(401);
+    expect(
+      (await call("GET", "/api/auth/session", undefined, pc2)).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          "POST",
+          `/api/admin/accounts/${aid}/reset-credentials`,
+          { pin: "000043" },
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (await call("GET", "/api/auth/session", undefined, pc2)).statusCode,
+    ).toBe(401);
+    expect(
+      (
+        await call("POST", "/api/auth/login", {
+          accessCode: input.accessCode,
+          pin: input.pin,
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect(
+      (
+        await call(
+          "PATCH",
+          `/api/admin/accounts/${aid}`,
+          { enabled: false },
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call("POST", "/api/auth/login", {
+          accessCode: input.accessCode,
+          pin: "000043",
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect(
+      (
+        await call(
+          "PATCH",
+          `/api/admin/accounts/${aid}`,
+          { enabled: true },
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          "POST",
+          "/api/admin/participants/lookup",
+          { accessCode: input.accessCode },
+          cookie,
+        )
+      ).json().id,
+    ).toBe(participant.id);
+    expect(
+      (
+        await call(
+          "POST",
+          "/api/auth/login",
+          { accessCode: input.accessCode, pin: "000043" },
+          undefined,
+          "https://evil.test",
+        )
+      ).statusCode,
+    ).toBe(403);
+    const edition = (
+      await authPool.query(
+        "INSERT INTO editions(year,title,rules_version) VALUES(2098,'Ficción auth','1') RETURNING id",
+      )
+    ).rows[0].id;
+    const family = await call("POST", "/api/auth/family-login", {
+      editionId: edition,
+      accessKey: "f".repeat(24),
+    });
+    expect(family.statusCode).toBe(200);
+    const fc = String(family.headers["set-cookie"]).split(";")[0];
+    expect(
+      (await call("GET", "/api/admin/participants", undefined, fc)).statusCode,
+    ).toBe(403);
+    expect(family.json()).toMatchObject({
+      kind: "family_viewer",
+      editionId: edition,
+    });
+    expect(family.body).not.toContain("accountId");
+    await authPool.query(
+      "UPDATE sessions SET revoked_at=now() WHERE kind='family_viewer'",
+    );
+    expect(
+      (await call("GET", "/api/auth/session", undefined, fc)).statusCode,
+    ).toBe(401);
+    const fresh = await call("POST", "/api/auth/login", {
+      accessCode: input.accessCode,
+      pin: "000043",
+    });
+    const freshCookie = String(fresh.headers["set-cookie"]).split(";")[0];
+    const restarted = new AuthService(authPool, service.settings);
+    await restarted.initialize();
+    expect(
+      (await restarted.session(String(freshCookie).split("=")[1] ?? "")).kind,
+    ).toBe("account");
+    await authPool.query(
+      "UPDATE sessions SET expires_at=created_at+interval '1 millisecond' WHERE account_id=$1",
+      [aid],
+    );
+    expect(
+      (await call("GET", "/api/auth/session", undefined, freshCookie)).json()
+        .code,
+    ).toBe("SESSION_EXPIRED");
+    expect(
+      (
+        await call(
+          "POST",
+          "/api/admin/participants",
+          { ...input, accessCode: "CDEFGHJKLM" },
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(201);
+    await authPool.query(
+      "INSERT INTO edition_participants(edition_id,participant_id,display_name,character) VALUES($1,$2,'Histórico',$3)",
+      [edition, participant.id, DEFAULT_CHARACTER],
+    );
+    expect(
+      (
+        await call(
+          "PATCH",
+          `/api/admin/participants/${participant.id}`,
+          { defaultDisplayName: "Ficción editada" },
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await authPool.query(
+          "SELECT display_name FROM edition_participants WHERE edition_id=$1 AND participant_id=$2",
+          [edition, participant.id],
+        )
+      ).rows[0].display_name,
+    ).toBe("Histórico");
+    expect(
+      (
+        await call(
+          "POST",
+          `/api/admin/accounts/${aid}/revoke-sessions`,
+          undefined,
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(200);
+    for (let i = 0; i < 5; i++)
+      await expect(
+        service.familyLogin(edition, "wrong-family-secret", "family-ip"),
+      ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
+    await expect(
+      service.familyLogin(edition, "wrong-family-secret", "family-ip"),
+    ).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    const blocker = await authPool.connect();
+    let racing: ReturnType<typeof service.login> | undefined;
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [
+        aid,
+      ]);
+      racing = service.login(input.accessCode, "000043", "race-ip");
+      let waiting = false;
+      for (let i = 0; i < 100; i++) {
+        await blocker.query("SELECT pg_stat_clear_snapshot()");
+        const blocked = await blocker.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE 'SELECT * FROM accounts WHERE id=%' LIMIT 1",
+        );
+        if (blocked.rowCount) {
+          waiting = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
+      await blocker.query(
+        "UPDATE accounts SET credential_version=credential_version+1 WHERE id=$1",
+        [aid],
+      );
+      await blocker.query(
+        "UPDATE sessions SET revoked_at=now() WHERE account_id=$1",
+        [aid],
+      );
+      await blocker.query("COMMIT");
+      await expect(racing).rejects.toMatchObject({
+        code: "INVALID_CREDENTIALS",
+      });
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+      await racing?.catch(() => {});
+    }
+    await authPool.query(
+      "UPDATE accounts SET failed_login_attempts=0,locked_until=NULL WHERE id=$1",
+      [aid],
+    );
+    for (let i = 0; i < 5; i++)
+      expect(
+        (
+          await call("POST", "/api/auth/login", {
+            accessCode: input.accessCode,
+            pin: "999999",
+          })
+        ).statusCode,
+      ).toBe(401);
+    const blocked = await call("POST", "/api/auth/login", {
+      accessCode: input.accessCode,
+      pin: "999999",
+    });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers["retry-after"]).toBeDefined();
+    const audit = await authPool.query(
+      "SELECT action,metadata FROM audit_logs",
+    );
+    expect(JSON.stringify(audit.rows)).not.toMatch(
+      /00004|BCDEFGHJKL|fictional-admin-secret/,
+    );
+    await app.ready();
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(12);
+    expect(
+      Object.values(app.swagger().paths ?? {}).reduce(
+        (total, path) =>
+          total +
+          Object.keys(path ?? {}).filter((method) =>
+            ["get", "post", "patch"].includes(method),
+          ).length,
+        0,
+      ),
+    ).toBe(13);
+  } finally {
+    await app.close();
+    await authPool.end();
+  }
+});
+
+registerAuthCases(url);

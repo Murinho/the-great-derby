@@ -1,0 +1,225 @@
+import { SessionDTO } from "@derby/contracts/auth";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import { HttpError, request } from "./http.js";
+export function useSession() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const clear = () => {
+      void client.cancelQueries();
+      client.clear();
+      client.setQueryData(["session"], null);
+    };
+    window.addEventListener("auth-lost", clear);
+    return () => window.removeEventListener("auth-lost", clear);
+  }, [client]);
+  const result = useQuery({
+    queryKey: ["session"],
+    queryFn: async ({ signal }) => {
+      try {
+        return await request(
+          "/api/auth/session",
+          SessionDTO,
+          "GET",
+          undefined,
+          signal,
+        );
+      } catch (e) {
+        if (e instanceof HttpError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+  const previous = useRef<string | undefined>(undefined);
+  const identity = result.data
+    ? result.data.kind === "account"
+      ? `account:${result.data.accountId}`
+      : `family:${result.data.editionId}`
+    : "anonymous";
+  useEffect(() => {
+    if (
+      previous.current !== undefined &&
+      previous.current !== "anonymous" &&
+      previous.current !== identity
+    ) {
+      void client.cancelQueries({
+        predicate: (q) =>
+          q.queryKey[0] !== "session" && q.queryKey[1] !== identity,
+      });
+      client.removeQueries({
+        predicate: (q) =>
+          q.queryKey[0] !== "session" && q.queryKey[1] !== identity,
+      });
+    }
+    previous.current = identity;
+  }, [client, identity]);
+  return result;
+}
+export function AuthSurface({
+  mode,
+  children,
+}: {
+  mode: "player" | "admin" | "family";
+  children?: ReactNode;
+}) {
+  const session = useSession(),
+    client = useQueryClient();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  async function logout() {
+    setPending(true);
+    try {
+      await request("/api/auth/logout", z.null(), "POST");
+      await client.cancelQueries();
+      client.clear();
+      await session.refetch();
+    } catch {
+      setError("No se pudo confirmar el cierre. Reconsulta tu sesión.");
+    } finally {
+      setPending(false);
+    }
+  }
+  if (session.isPending) return <p>Cargando sesión…</p>;
+  if (session.isError)
+    return (
+      <>
+        <p role="alert">No se pudo consultar tu sesión.</p>
+        <button type="button" onClick={() => session.refetch()}>
+          Reconsultar
+        </button>
+      </>
+    );
+  if (session.data) {
+    const allowed =
+      mode !== "admin" ||
+      (session.data.kind === "account" && session.data.role === "admin");
+    return (
+      <section>
+        <h2>
+          {mode === "admin"
+            ? "Administración"
+            : mode === "family"
+              ? "Bienvenida familiar"
+              : "Acceso de participantes"}
+        </h2>
+        {allowed ? (
+          <div
+            key={
+              session.data.kind === "account"
+                ? `account:${session.data.accountId}`
+                : `family:${session.data.editionId}`
+            }
+          >
+            {children ?? (
+              <p>
+                Sesión activa. Las funciones del torneo estarán disponibles en
+                próximas etapas.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p role="alert">No tienes permiso para administrar cuentas.</p>
+        )}
+        <button type="button" disabled={pending} onClick={logout}>
+          Cerrar sesión
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  }
+  return (
+    <section>
+      <h2>
+        {mode === "admin"
+          ? "Acceso de administración"
+          : mode === "family"
+            ? "Acceso familiar a TV"
+            : "Acceso de participantes"}
+      </h2>
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (pending) return;
+          setPending(true);
+          setError("");
+          const form = event.currentTarget,
+            data = new FormData(form);
+          try {
+            const body =
+              mode === "family"
+                ? {
+                    editionId: Number(data.get("editionId")),
+                    accessKey: String(data.get("secret")),
+                  }
+                : {
+                    accessCode: String(data.get("accessCode")),
+                    pin: String(data.get("secret")),
+                  };
+            const value = await request(
+              mode === "family" ? "/api/auth/family-login" : "/api/auth/login",
+              SessionDTO,
+              "POST",
+              body,
+            );
+            form.reset();
+            await client.cancelQueries();
+            client.clear();
+            client.setQueryData(["session"], value);
+          } catch (e) {
+            setError(
+              e instanceof HttpError
+                ? e.code === "RATE_LIMITED"
+                  ? "Demasiados intentos. Espera antes de volver a intentar."
+                  : "Acceso rechazado. Verifica tus credenciales."
+                : "Resultado desconocido por un problema de red. Reconsulta la sesión antes de repetir.",
+            );
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        {mode === "family" ? (
+          <label>
+            Edición
+            <input name="editionId" type="number" min="1" required />
+          </label>
+        ) : (
+          <label>
+            Código de acceso
+            <input
+              name="accessCode"
+              required
+              minLength={10}
+              maxLength={10}
+              autoComplete="off"
+              autoCapitalize="characters"
+            />
+          </label>
+        )}
+        <label>
+          {mode === "player" ? "PIN" : "Credencial"}
+          <input
+            name="secret"
+            type="password"
+            inputMode={mode === "player" ? "numeric" : "text"}
+            required
+            maxLength={128}
+            autoComplete="off"
+          />
+        </label>
+        <button type="submit" disabled={pending}>
+          {pending ? "Verificando…" : "Entrar"}
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <button type="button" onClick={() => session.refetch()}>
+        Reconsultar sesión
+      </button>
+    </section>
+  );
+}
