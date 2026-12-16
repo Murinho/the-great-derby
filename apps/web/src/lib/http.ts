@@ -14,6 +14,7 @@ export async function request<T>(
   method = "GET",
   body?: unknown,
   signal?: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<T> {
   const target = new URL(path, window.location.origin);
   if (!path.startsWith("/") || target.origin !== window.location.origin)
@@ -27,7 +28,10 @@ export async function request<T>(
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
       : AbortSignal.timeout(15_000),
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...headers,
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (signal?.aborted) throw new DOMException("Aborted request", "AbortError");

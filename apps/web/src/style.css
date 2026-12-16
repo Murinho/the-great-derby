@@ -110,3 +110,61 @@ button:focus-visible {
   outline: 3px solid var(--color-derby-burgundy);
   outline-offset: 3px;
 }
+.tournament {
+  margin-block-end: 3rem;
+}
+.tournament h3 {
+  font-family: Georgia, serif;
+  font-size: 1.4rem;
+  margin-block-start: 1.5rem;
+}
+.bracket {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+}
+.bracket-round {
+  min-width: 0;
+}
+.match {
+  border: 1px solid #bca779;
+  border-inline-start: 0.3rem solid var(--color-derby-burgundy);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.match p {
+  margin-block: 0.5rem;
+}
+.roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+.roster-list li {
+  border: 1px solid #bca779;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.roster-list svg {
+  display: block;
+  max-width: 7rem;
+}
+.setup {
+  border-bottom: 2px solid #bca779;
+  padding-block-end: 1rem;
+}
+@media (max-width: 500px) {
+  header,
+  main,
+  footer {
+    padding: 1rem;
+  }
+  form {
+    padding: 0.5rem;
+  }
+}

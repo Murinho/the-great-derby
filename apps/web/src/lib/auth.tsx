@@ -3,10 +3,21 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { HttpError, request } from "./http.js";
+const originError =
+  "Esta dirección no está autorizada para cambios. Abre la aplicación desde su dirección configurada.";
+function clearIntents() {
+  try {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("derby.intent:")) sessionStorage.removeItem(key);
+  } catch {
+    /* no storage */
+  }
+}
 export function useSession() {
   const client = useQueryClient();
   useEffect(() => {
     const clear = () => {
+      clearIntents();
       void client.cancelQueries();
       client.clear();
       client.setQueryData(["session"], null);
@@ -47,6 +58,7 @@ export function useSession() {
       previous.current !== "anonymous" &&
       previous.current !== identity
     ) {
+      clearIntents();
       void client.cancelQueries({
         predicate: (q) =>
           q.queryKey[0] !== "session" && q.queryKey[1] !== identity,
@@ -73,13 +85,20 @@ export function AuthSurface({
   const [pending, setPending] = useState(false);
   async function logout() {
     setPending(true);
+    setError("");
     try {
       await request("/api/auth/logout", z.null(), "POST");
+      clearIntents();
       await client.cancelQueries();
       client.clear();
       await session.refetch();
-    } catch {
-      setError("No se pudo confirmar el cierre. Reconsulta tu sesión.");
+    } catch (e) {
+      if (!(e instanceof HttpError && e.status === 401))
+        setError(
+          e instanceof HttpError && e.code === "CSRF_REJECTED"
+            ? originError
+            : "No se pudo confirmar el cierre. Reconsulta tu sesión.",
+        );
     } finally {
       setPending(false);
     }
@@ -107,6 +126,7 @@ export function AuthSurface({
               ? "Bienvenida familiar"
               : "Acceso de participantes"}
         </h2>
+        <p>Sesión activa en este navegador.</p>
         {allowed ? (
           <div
             key={
@@ -128,7 +148,21 @@ export function AuthSurface({
         <button type="button" disabled={pending} onClick={logout}>
           Cerrar sesión
         </button>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <>
+            <p role="alert">{error}</p>
+            <button
+              type="button"
+              disabled={pending || session.isFetching}
+              onClick={() => {
+                setError("");
+                void session.refetch();
+              }}
+            >
+              Reconsultar sesión
+            </button>
+          </>
+        )}
       </section>
     );
   }
@@ -167,6 +201,7 @@ export function AuthSurface({
               body,
             );
             form.reset();
+            clearIntents();
             await client.cancelQueries();
             client.clear();
             client.setQueryData(["session"], value);
@@ -175,7 +210,9 @@ export function AuthSurface({
               e instanceof HttpError
                 ? e.code === "RATE_LIMITED"
                   ? "Demasiados intentos. Espera antes de volver a intentar."
-                  : "Acceso rechazado. Verifica tus credenciales."
+                  : e.code === "CSRF_REJECTED"
+                    ? originError
+                    : "Acceso rechazado. Verifica tus credenciales."
                 : "Resultado desconocido por un problema de red. Reconsulta la sesión antes de repetir.",
             );
           } finally {

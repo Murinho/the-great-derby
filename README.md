@@ -1,9 +1,10 @@
 # Gran Derby Navideño 2026
 
 Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
-sin valor monetario. M01 y M02 implementados y validados localmente: acceso,
-sesiones y administración de cuentas. Evidencia en docs/runbooks/m02-report.md;
-validación cloud separada, aún no autorizada.
+sin valor monetario. M01–M03 implementados: acceso, cuentas, preparación de torneo,
+bracket, inicio atómico y SSE básico. Evidencia local en
+[reporte M02](docs/runbooks/m02-report.md) y [reporte M03](docs/runbooks/m03-report.md).
+Validación cloud separada, aún no autorizada.
 
 ## Requisitos y stack
 
@@ -34,8 +35,9 @@ Web Vite en http://localhost:5173; backend en http://localhost:3000.
 Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
-503 al fallar o vencer timeout. M02 añade las once rutas aprobadas de auth y
-administración de cuentas; requieren configurar las variables descritas abajo.
+503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
+variables descritas abajo. OpenAPI incluye 28 métodos sobre 26 paths; no hay
+apuestas, odds ni resultados funcionales.
 
 ## Variables
 
@@ -55,7 +57,7 @@ que deban preservarse. Las contraseñas de ejemplo son exclusivamente locales.
 | Comando                             | Responsabilidad                                      |
 | ----------------------------------- | ---------------------------------------------------- |
 | `pnpm dev`                          | Vite y backend en watch                              |
-| `pnpm build`                        | Contratos, servidor y SPA                            |
+| `pnpm build`                        | Contratos, dominio, servidor y SPA                   |
 | `NODE_ENV=production pnpm start`    | Fastify sirve SPA y API del mismo origen             |
 | `pnpm lint`                         | Biome lint                                           |
 | `pnpm format` / `pnpm format:check` | Formatear / comprobar formato                        |
@@ -77,6 +79,10 @@ pnpm test:e2e
 **Integración elimina los schemas public/drizzle de la base `_test`.** Utilizar
 exclusivamente la base descartable proporcionada; nunca datos reales.
 
+Ejecutar las suites con `pnpm` y TEST_DATABASE_URL explícita, como arriba. El atajo
+`node --env-file=.env --run=...` no propaga las variables del archivo al script en
+el Node utilizado aquí; no usarlo como sustituto para configurar la base de pruebas.
+
 Las 14 tablas están en `apps/server/src/db/schema.ts`; primera migración crea
 columnas/enums/PK/UQ/CHECK/índices y segunda añade todas las FK tras las claves
 candidatas, incluyendo ciclos. Drizzle snapshots representan el esquema completo.
@@ -89,9 +95,10 @@ DDL ni UPDATE/DELETE/TRUNCATE de `wallet_transactions`; no hacerlo miembro del o
 ```sh
 NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
-docker build -t derby:m01 .
-docker run --rm --name derby-m01 -p 3200:3000 \
-  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m01
+docker build -t derby:m03 .
+docker run --rm --name derby-m03 -p 3200:3000 \
+  --env-file .env \
+  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m03
 curl --fail http://localhost:3200/health/live
 curl --fail http://localhost:3200/health/ready
 curl --fail http://localhost:3200/admin
@@ -124,9 +131,10 @@ Ejecución remota requiere publicar rama/PR; no se ha realizado desde este check
 
 ## Estructura y documentación
 
-`apps/server`: configuración/Fastify/DB/migraciones. `apps/web`: shells y cliente
-HTTP. `packages/contracts`: Zod compartido. `packages/domain`: límite puro reservado
-sin lógica futura. `tests`: unit/integration/e2e. `scripts`: migrador y permisos.
+`apps/server`: Fastify/auth/ediciones/DB/migraciones. `apps/web`: administración,
+torneo, personajes, cliente HTTP/queries/SSE. `packages/contracts`: Zod compartido.
+`packages/domain`: generador puro de bracket. `tests`: unit/integration/e2e.
+`scripts`: migrador y permisos.
 `docs/specifications`: snapshots fieles de Notion con origen, fecha y versión.
 `AGENTS.md`: reglas de trabajo e invariantes para próximos milestones.
 `docs/runbooks/m01-report.md`: evidencia y pendientes de esta entrega.
@@ -140,6 +148,14 @@ sin lógica futura. `tests`: unit/integration/e2e. `scripts`: migrador y permiso
 - SPA sin assets: ejecutar `pnpm build` antes de start/integración.
 - E2E sin navegador: `pnpm exec playwright install chromium`.
 - No editar lockfile manualmente; usar la versión pnpm fijada.
+- Admin abre sin pedir credenciales: una sesión válida se conserva en este navegador
+  hasta cerrar, revocar o expirar. Un navegador sin sesión debe mostrar el login.
+- Logout/login rechaza la dirección: comprobar que protocolo, host y puerto de la
+  barra del navegador coincidan exactamente con APP_ORIGIN. Para Vite local es
+  `http://localhost:5173`, no `https://localhost:5173`. Reiniciar el backend tras
+  cambiar `.env`; no quitar CSRF ni atributos Secure/HttpOnly de la cookie.
+  Las lecturas pueden seguir funcionando con una sesión previa aunque se rechacen
+  las escrituras. El error ofrece «Reconsultar sesión» para verificar el estado.
 
 ## M02 — Acceso y cuentas
 
@@ -168,7 +184,7 @@ Rotación familiar: detener el único proceso servidor y confirmar que no quedan
 instancias atendiendo; generar una nueva FAMILY_ACCESS_KEY en configuración segura;
 revocar las sesiones familiares con el comando de mantenimiento descrito en el
 reporte; confirmar commit antes de arrancar con la nueva clave. No hay endpoint
-ni seed de edición; hasta M03 el login familiar solo es ensayable con fixture.
+ni seed de edición. M03 permite crearla desde la consola autorizada.
 
 Mantenimiento familiar: `pnpm auth:revoke-family --server-stopped` después de
 parar todas las instancias. Si el script informa resultado no confirmado, mantener
@@ -198,8 +214,9 @@ SVG local y fallback; no editor avanzado ni fotografías.
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
 en secuencia y exclusivamente sobre bases descartables `*_test`. Integración
 incluye pruebas de terminal con Python 3 (stdlib pty, macOS/Linux). Docker requiere
-haber ejecutado `docker build -t derby:m02 .`; el smoke crea un rol efímero
-restringido, prueba login/reset/familia por HTTP y retira rol/contenedor al terminar.
+haber ejecutado `docker build -t derby:m03 .`; el smoke crea un rol efímero
+restringido, prueba auth y torneo/inicio/recibos por HTTP y retira rol/contenedor
+al terminar.
 Nunca usar estas credenciales ficticias en una base real. CI incorpora el smoke;
 la ejecución remota requiere publicar la rama, lo cual no se hizo desde este chat.
 
@@ -207,5 +224,63 @@ Para usar la aplicación localmente: configurar secretos en .env, migrar/grants
 según bootstrap, construir, ejecutar `pnpm auth:bootstrap-admin` en terminal
 privada y `pnpm dev`; abrir http://localhost:5173/admin. No ejecutar bootstrap
 otra vez si ya existe admin. Entregar credenciales en privado. Family requiere
-una edición existente; no hay creación de ediciones de producción en M02.
-No iniciar M03 ni desplegar hasta su autorización correspondiente.
+una edición existente, que se crea desde /admin en M03.
+No desplegar ni iniciar el siguiente milestone sin su autorización.
+
+## M03 — Preparar e iniciar un torneo
+
+Con sesión admin en `/admin`: crear edición con año único y título; preparar las
+cuentas en el directorio M02; añadir identidades al roster y elegir modalidades.
+Ambas desmarcadas significan espectador. Los nuevos corredores empiezan en 1500;
+se puede asignar rating 100..4000 explícitamente antes de iniciar. El formulario pide
+solo el Elo y maneja su procedencia internamente; no pide IDs históricos. Un Elo
+existente sin cambios conserva su fuente validada; un valor modificado se registra
+como asignación del organizador. La API conserva la validación de fuentes históricas
+anteriores y nunca fabrica historia. Elo se envía como string con 12 decimales.
+El catálogo de personajes es el existente.
+
+Generar bracket con al menos dos corredores, revisar byes y slots «Ganador de Cx»,
+reordenar dentro de ronda, confirmar bracket y confirmar explícitamente el inicio.
+Cambios competitivos del roster invalidan sorteo/confirmación. Retirar inscripción
+requiere estado borrador; no se borra historia. Inicio congela roster/modalidad/rating,
+crea exactamente 1000 DC por pronosticador con ledger, ranking inicial y bienvenida,
+y admite una sola edición en curso (incluida una pausada). No abre pronósticos.
+No hay wallets acreditados durante preparación.
+
+Participantes en `/` ven sus ediciones autorizadas, bracket, estado/ranking básico
+y sus cosméticos. Familia solo accede a su edición y lectura; la TV avanzada es M07.
+Los snapshots no exponen saldos desglosados, apuestas o ledger ajenos. SSE publica
+versiones después del commit; heartbeat de 15 s revalida sesión, sin reservar PG.
+La UI reconsulta al recibir eventos, recuperar conexión o volver al foreground.
+
+Los comandos de edición usan `Idempotency-Key` UUID v4 y versiones decimales string;
+DELETE roster usa `If-Match: "<versión>"` sin body. Ante resultado desconocido,
+consultar el comprobante; un 404 no demuestra fracaso. Repetir únicamente la misma
+intención con su UUID/payload original. La UI conserva esa intención no secreta en
+sessionStorage por actor/edición y la recupera tras refresh; no almacena credenciales
+ni snapshots privados. Un recibo antiguo confirma esa operación, no el estado actual.
+Ver [reporte M03](docs/runbooks/m03-report.md) para evidencia, límites y handoff M04.
+
+### Perfil e inscripción en administración
+
+En «Participantes y cuentas», seleccionar una identidad en la lista completa y usar
+«Guardar perfil» para nombre, apodo y personaje. Antes del inicio, si ya está inscrita
+en la edición seleccionada, se guardan el perfil permanente y el de esa edición
+atómicamente. No es necesario retirar/reinscribir ni regenerar el bracket por cosméticos.
+«Editar inscripción» contiene únicamente modalidades y Elo inicial.
+
+Sin inscripción, el guardado cambia los defaults para futuras altas. Si la edición ya
+inició, el panel lo indica y el editor administrativo solo cambia defaults permanentes;
+la edición iniciada y la historia congelada se conservan. No se sincronizan otros años
+ni se corrigen automáticamente divergencias anteriores al nuevo guardado explícito.
+
+Se retiraron los buscadores rutinarios. La recuperación de un alta con respuesta
+perdida sigue consultando el código exacto internamente desde «Conciliar operación».
+Ante resultado desconocido de un perfil inscrito, usar «Consultar comprobante» y
+reintentar únicamente la misma intención UUID; el recibo nunca sustituye el estado actual.
+Decisión aprobada: [M03-DR-001](docs/decisions/2026-12-16-participant-profiles.md).
+
+Simplificación del Elo: [M03-DR-002](docs/decisions/2026-12-16-enrollment-rating-controls.md).
+Los campos de procedencia se retiraron de la UI; sus datos y validaciones permanecen
+en el backend. Cambiar únicamente la elegibilidad no descarta una fuente histórica
+válida; cambiar explícitamente el Elo lo registra como una nueva asignación manual.

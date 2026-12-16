@@ -47,6 +47,9 @@ importers:
       '@derby/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@derby/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@fastify/static':
         specifier: 11.0.0
         version: 11.0.0

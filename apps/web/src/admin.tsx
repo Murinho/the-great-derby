@@ -16,6 +16,14 @@ import { AuthSurface, useSession } from "./lib/auth.js";
 import { credentials } from "./lib/credentials.js";
 import { HttpError, request } from "./lib/http.js";
 
+import { Tournament, CommandStatus, NewEdition } from "./tournament.js";
+import {
+  useCommand,
+  useEditionSnapshot,
+  useSelectedEdition,
+  type EditionCommandController,
+} from "./lib/tournament.js";
+import type { RosterDTO } from "@derby/contracts/tournament";
 type Intent =
   | { kind: "create"; body: z.infer<typeof CreateParticipantInput> }
   | {
@@ -34,7 +42,17 @@ type Outcome =
   | "found"
   | "absent"
   | "confirmed";
-function Directory() {
+function Directory({
+  editionId,
+  command,
+  onBlockedChange,
+  disabled = false,
+}: {
+  editionId: number;
+  command: EditionCommandController;
+  onBlockedChange: (blocked: boolean) => void;
+  disabled?: boolean;
+}) {
   const client = useQueryClient();
   const mounted = useRef(false),
     lifetime = useRef(new AbortController());
@@ -61,8 +79,7 @@ function Directory() {
     session.data?.kind === "account"
       ? `account:${session.data.accountId}`
       : "anonymous";
-  const [search, setSearch] = useState(""),
-    [selected, setSelected] = useState<Participant | null>(null),
+  const [selectedSeed, setSelected] = useState<Participant | null>(null),
     [secrets, setSecrets] = useState<ReturnType<typeof credentials> | null>(
       null,
     ),
@@ -88,12 +105,32 @@ function Directory() {
       ),
     retry: false,
   });
-  const blocked =
-    outcome === "pending" ||
-    outcome === "unknown" ||
-    outcome === "reconciled" ||
-    outcome === "found" ||
-    outcome === "absent";
+  const selected = selectedSeed
+    ? (list.data?.find((p) => p.id === selectedSeed.id) ?? selectedSeed)
+    : null;
+  const edition = useEditionSnapshot(identity, editionId, true);
+  const entry = edition.data?.admin?.roster.find((p) => p.id === selected?.id);
+  const preparing =
+    edition.data &&
+    ["draft", "prepared"].includes(edition.data.state.edition.status);
+  const profile = selected
+    ? entry && preparing
+      ? permanentProfile(entry)
+      : selected
+    : null;
+  const profileReady = editionId === 0 || (edition.data && !edition.isError);
+  const legacyBlocked = [
+    "pending",
+    "unknown",
+    "reconciled",
+    "found",
+    "absent",
+  ].includes(outcome);
+  const blocked = disabled || legacyBlocked || command.blocked;
+  useEffect(() => {
+    onBlockedChange(legacyBlocked);
+    return () => onBlockedChange(false);
+  }, [legacyBlocked, onBlockedChange]);
   function choose(value: Participant | null) {
     if (blocked) return;
     setSelected(value);
@@ -274,21 +311,9 @@ function Directory() {
       busy.current = false;
     }
   }
-  const noMatch = list.data?.filter((p) =>
-    `${p.defaultDisplayName} ${p.defaultNickname ?? ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
   return (
     <div>
       <h3>Participantes y cuentas</h3>
-      <label>
-        Buscar por nombre o apodo
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </label>
       <button
         type="button"
         disabled={outcome === "pending"}
@@ -296,50 +321,13 @@ function Directory() {
       >
         Reconsultar directorio
       </button>
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (blocked || busy.current) return;
-          busy.current = true;
-          const form = event.currentTarget,
-            code = String(new FormData(form).get("code"));
-          try {
-            const participant = await scopedRequest(
-              "/api/admin/participants/lookup",
-              ParticipantDTO,
-              "POST",
-              { accessCode: code },
-            );
-            choose(participant);
-            form.reset();
-          } catch {
-            setMessage("No se encontró la identidad o no se pudo consultar.");
-          } finally {
-            busy.current = false;
-          }
-        }}
-      >
-        <label>
-          Código exacto privado
-          <input
-            name="code"
-            required
-            minLength={10}
-            maxLength={10}
-            autoComplete="off"
-          />
-        </label>
-        <button type="submit" disabled={blocked}>
-          Buscar código
-        </button>
-      </form>
       {list.isPending ? (
         <p>Cargando directorio…</p>
       ) : list.isError ? (
         <p role="alert">No se pudo cargar el directorio.</p>
       ) : (
         <ul>
-          {noMatch?.map((participant) => (
+          {list.data?.map((participant) => (
             <li key={participant.id}>
               <button
                 type="button"
@@ -358,19 +346,19 @@ function Directory() {
           ))}
         </ul>
       )}
-      {noMatch?.length === 0 && <p>No hay participantes que coincidan.</p>}
+      {list.data?.length === 0 && <p>No hay participantes todavía.</p>}
       <button type="button" disabled={blocked} onClick={() => choose(null)}>
         Nuevo participante
       </button>
       <form
         key={
           selected
-            ? `${selected.id}:${selected.defaultDisplayName}:${selected.defaultNickname}:${JSON.stringify(selected.defaultCharacter)}`
+            ? `${editionId}:${selected.id}:${profile?.defaultDisplayName}:${profile?.defaultNickname}:${JSON.stringify(profile?.defaultCharacter)}`
             : "new"
         }
         onSubmit={(event) => {
           event.preventDefault();
-          if (blocked) return;
+          if (blocked || (selected && !profileReady)) return;
           const data = new FormData(event.currentTarget),
             result = ProfileInput.safeParse({
               defaultDisplayName: String(data.get("name")),
@@ -381,7 +369,22 @@ function Directory() {
             setMessage("Revisa nombre, apodo y personaje.");
             return;
           }
-          if (selected)
+          if (selected && entry && preparing) {
+            setMessage("");
+            setOutcome("idle");
+            setDelivery(null);
+            setSecrets(null);
+            void command.submit(
+              `/api/admin/editions/${editionId}/participants/${selected.id}`,
+              "PATCH",
+              {
+                expectedStateVersion: edition.data.state.stateVersion,
+                displayName: result.data.defaultDisplayName,
+                nickname: result.data.defaultNickname,
+                character: result.data.defaultCharacter,
+              },
+            );
+          } else if (selected)
             void submit({
               kind: "profile",
               target: selected,
@@ -394,15 +397,27 @@ function Directory() {
             });
         }}
       >
-        <fieldset disabled={blocked}>
+        <fieldset disabled={blocked || (!!selected && !profileReady)}>
           <legend>
-            {selected ? "Editar perfil permanente" : "Crear participante"}
+            {selected ? "Perfil del participante" : "Crear participante"}
           </legend>
+          {selected && (
+            <p>
+              {entry && preparing
+                ? `Guardar actualiza el perfil permanente y la edición «${edition.data.state.edition.title}» juntos.`
+                : entry
+                  ? "La edición ya inició. Guardar actualiza solo el perfil permanente para próximas inscripciones."
+                  : "Guardar actualiza el perfil permanente; se copiará al inscribir en una edición."}
+            </p>
+          )}
+          {selected && !profileReady && (
+            <p role="alert">Consulta la edición antes de guardar el perfil.</p>
+          )}
           <label>
             Nombre
             <input
               name="name"
-              defaultValue={selected?.defaultDisplayName ?? ""}
+              defaultValue={profile?.defaultDisplayName ?? ""}
               maxLength={80}
               required
             />
@@ -411,12 +426,12 @@ function Directory() {
             Apodo
             <input
               name="nickname"
-              defaultValue={selected?.defaultNickname ?? ""}
+              defaultValue={profile?.defaultNickname ?? ""}
               maxLength={40}
             />
           </label>
           <CharacterEditor
-            initial={selected?.defaultCharacter ?? DEFAULT_CHARACTER}
+            initial={profile?.defaultCharacter ?? DEFAULT_CHARACTER}
           />
           {!selected && (
             <button
@@ -627,10 +642,101 @@ function Directory() {
     </div>
   );
 }
+function permanentProfile(
+  entry: z.infer<typeof RosterDTO>,
+): z.infer<typeof ProfileInput> {
+  return {
+    defaultDisplayName: entry.displayName,
+    defaultNickname: entry.nickname,
+    defaultCharacter: entry.character,
+  };
+}
+function AdminWorkspace() {
+  const session = useSession();
+  if (session.data?.kind !== "account" || session.data.role !== "admin")
+    return null;
+  return (
+    <AdminSelection
+      key={session.data.accountId}
+      actor={session.data.accountId}
+    />
+  );
+}
+function AdminSelection({ actor }: { actor: number }) {
+  const { id, select, editions } = useSelectedEdition(`account:${actor}`);
+  const [scopeBlocked, setScopeBlocked] = useState(false);
+  const creation = useCommand(actor, 0, (receipt) =>
+    select(receipt.result.editionId),
+  );
+  return (
+    <>
+      <h2>Torneo</h2>
+      <NewEdition
+        command={creation}
+        disabled={scopeBlocked || editions.isPending || editions.isError}
+      />
+      {editions.isPending ? (
+        <p>Cargando ediciones…</p>
+      ) : editions.isError ? (
+        <>
+          <p role="alert">No se pudieron consultar las ediciones.</p>
+          <button type="button" onClick={() => void editions.refetch()}>
+            Actualizar ediciones
+          </button>
+        </>
+      ) : id ? (
+        <AdminEdition
+          key={id}
+          actor={actor}
+          editionId={id}
+          disabled={creation.blocked}
+          onBlockedChange={setScopeBlocked}
+        />
+      ) : (
+        <Directory
+          editionId={0}
+          command={creation}
+          onBlockedChange={setScopeBlocked}
+        />
+      )}
+    </>
+  );
+}
+function AdminEdition({
+  actor,
+  editionId,
+  disabled,
+  onBlockedChange,
+}: {
+  actor: number;
+  editionId: number;
+  disabled: boolean;
+  onBlockedChange: (blocked: boolean) => void;
+}) {
+  const command = useCommand(actor, editionId),
+    [directoryBlocked, setDirectoryBlocked] = useState(false);
+  const blocked = directoryBlocked || command.blocked;
+  useEffect(() => {
+    onBlockedChange(blocked);
+    return () => onBlockedChange(false);
+  }, [blocked, onBlockedChange]);
+  return (
+    <>
+      <Tournament admin command={command} disabled={disabled || blocked} />
+      <CommandStatus command={command} />
+      <Directory
+        editionId={editionId}
+        command={command}
+        disabled={disabled}
+        onBlockedChange={setDirectoryBlocked}
+      />
+    </>
+  );
+}
 export default function Admin() {
   return (
     <AuthSurface mode="admin">
-      <Directory />
+      <AdminWorkspace />
     </AuthSurface>
   );
 }

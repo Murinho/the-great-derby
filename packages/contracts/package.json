@@ -11,6 +11,10 @@
     "./auth": {
       "types": "./src/auth.ts",
       "default": "./dist/auth.js"
+    },
+    "./tournament": {
+      "types": "./src/tournament.ts",
+      "default": "./dist/tournament.js"
     }
   },
   "scripts": {

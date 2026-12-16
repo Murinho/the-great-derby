@@ -8,6 +8,7 @@ import swaggerUi from "@fastify/swagger-ui";
 import Fastify, { LogController } from "fastify";
 import {
   jsonSchemaTransform,
+  jsonSchemaTransformObject,
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
@@ -15,6 +16,7 @@ import { HashCapacityError } from "./auth/credentials.js";
 import { registerAuth } from "./auth/routes.js";
 import { AuthError } from "./auth/security.js";
 import type { AuthService } from "./auth/service.js";
+import { registerEditions } from "./editions/routes.js";
 import type { Config } from "./config.js";
 
 export function buildApp(
@@ -41,15 +43,38 @@ export function buildApp(
     requestIdHeader: false,
   });
   app.register(swagger, {
-    openapi: { info: { title: "Gran Derby Navideño", version: "0.1.0" } },
-    transform: jsonSchemaTransform,
+    openapi: {
+      info: { title: "Gran Derby Navideño", version: "0.3.0" },
+      components: {
+        securitySchemes: {
+          sessionCookie: {
+            type: "apiKey",
+            in: "cookie",
+            name: "__Host-derby_session",
+          },
+        },
+      },
+    },
+    transform: (input) => {
+      const result = jsonSchemaTransform(input);
+      if (input.url.endsWith("/events") && result.schema?.response) {
+        const responses = result.schema.response as Record<string, unknown>;
+        responses["200"] = {
+          description:
+            "Authorized SSE; state.changed, heartbeat and terminal session.revoked use the shared event schemas. retry 2000 ms; heartbeat 15 s. No durable replay.",
+          content: { "text/event-stream": { schema: { type: "string" } } },
+        };
+      }
+      return result;
+    },
+    transformObject: jsonSchemaTransformObject,
   });
   app.register(async (app) => {
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);
     if (config.NODE_ENV === "development")
       app.register(swaggerUi, { routePrefix: "/docs" });
-    app.addHook("onSend", async (_request, reply) => {
+    app.addHook("onRequest", async (_request, reply) => {
       if (config.NODE_ENV === "production")
         reply.header("Strict-Transport-Security", "max-age=31536000");
       reply
@@ -61,7 +86,10 @@ export function buildApp(
           "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
         );
     });
-    if (auth) app.register(async (child) => registerAuth(child, auth));
+    if (auth) {
+      app.register(async (child) => registerAuth(child, auth));
+      app.register(async (child) => registerEditions(child, auth));
+    }
     app.setErrorHandler((error, request, reply) => {
       if (error instanceof AuthError) {
         if (error.retryAfter) reply.header("Retry-After", error.retryAfter);
