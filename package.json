@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
-    "build": "pnpm --filter @derby/contracts build && pnpm --filter @derby/server build && pnpm --filter @derby/web build",
+    "build": "pnpm --filter @derby/contracts build && pnpm --filter @derby/domain build && pnpm --filter @derby/server build && pnpm --filter @derby/web build",
     "start": "node --env-file-if-exists=.env apps/server/dist/main.js",
     "lint": "biome lint .",
     "format": "biome format --write .",

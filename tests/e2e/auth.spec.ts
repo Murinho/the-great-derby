@@ -1,10 +1,11 @@
+import { beginPerson, closePanel, personAccessStep } from "./admin-helpers.js";
 import { expect, test } from "@playwright/test";
 
 test("admin creates a player and player reloads, is denied admin and logs out", async ({
   page,
   browser,
 }) => {
-  await page.goto("/admin");
+  await page.goto("/admin?view=people");
   await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
   await page
     .getByLabel("Credencial", { exact: true })
@@ -13,9 +14,8 @@ test("admin creates a player and player reloads, is denied admin and logs out", 
   await expect(
     page.getByRole("heading", { name: "Participantes y cuentas" }),
   ).toBeVisible();
-  await page
-    .getByLabel("Nombre", { exact: true })
-    .fill("Participante ficticio");
+  await beginPerson(page, "Participante ficticio");
+  await personAccessStep(page);
   await page
     .getByRole("button", { name: "Generar credenciales", exact: true })
     .click();
@@ -30,6 +30,7 @@ test("admin creates a player and player reloads, is denied admin and logs out", 
   expect(code).toBeTruthy();
   expect(pin).toBeTruthy();
   const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
       viewport: { width: 390, height: 844 },
     }),
     player = await context.newPage();
@@ -54,6 +55,7 @@ test("admin creates a player and player reloads, is denied admin and logs out", 
   await expect(
     player.getByRole("button", { name: "Entrar", exact: true }),
   ).toBeVisible();
+  await closePanel(page);
   await page
     .getByRole("button", { name: /Participante ficticio · Sin apodo/ })
     .click();
@@ -62,9 +64,11 @@ test("admin creates a player and player reloads, is denied admin and logs out", 
     .getByRole("button", { name: "Guardar perfil", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("Operación confirmada");
+  await page.getByRole("button", { name: "Acceso", exact: true }).click();
   await page
     .getByRole("button", { name: "Generar nuevo PIN", exact: true })
     .click();
+  page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("button", { name: "Confirmar restablecimiento", exact: true })
     .click();
@@ -108,14 +112,14 @@ test("family TV has an edition scoped persistent session", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeVisible();
-  await page.goto("/admin");
+  await page.goto("/admin?view=people");
   await expect(
     page.getByText("No tienes permiso para administrar cuentas."),
   ).toBeVisible();
 });
 
 async function enterAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/admin");
+  await page.goto("/admin?view=people");
   await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
   await page
     .getByLabel("Credencial", { exact: true })
@@ -129,7 +133,8 @@ async function createFiction(
   page: import("@playwright/test").Page,
   name: string,
 ) {
-  await page.getByLabel("Nombre", { exact: true }).fill(name);
+  await beginPerson(page, name);
+  await personAccessStep(page);
   await page
     .getByRole("button", { name: "Generar credenciales", exact: true })
     .click();
@@ -184,6 +189,7 @@ test("lost creation response reconciles exact code, delivers once and cleans pri
       session: { ...sessionStorage },
     })),
   ).toEqual({ local: {}, session: {} });
+  if (await page.getByRole("dialog").isVisible()) await closePanel(page);
   await page
     .getByRole("button", { name: "Cerrar sesión", exact: true })
     .click();
@@ -228,6 +234,7 @@ test("lost reset response never inferred from refetch and requires a deliberate 
       await route.abort("failed");
     },
   );
+  page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("button", { name: "Confirmar restablecimiento", exact: true })
     .click();
@@ -271,7 +278,7 @@ test("all catalog layers preview, save, reload and remain usable on mobile", asy
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await enterAdmin(page);
-  await page.getByLabel("Nombre", { exact: true }).fill("Personaje ficticio");
+  await beginPerson(page, "Personaje ficticio");
   await page
     .getByRole("combobox", { name: "Piel", exact: true })
     .selectOption("deep");
@@ -292,8 +299,11 @@ test("all catalog layers preview, save, reload and remain usable on mobile", asy
     .selectOption("cream");
   await page.getByLabel("Bufanda", { exact: true }).check();
   await expect(
-    page.getByRole("img", { name: "Vista previa del personaje" }),
+    page
+      .getByRole("dialog")
+      .getByRole("img", { name: "Vista previa del personaje" }),
   ).toBeVisible();
+  await personAccessStep(page);
   await page
     .getByRole("button", { name: "Generar credenciales", exact: true })
     .click();
@@ -302,9 +312,7 @@ test("all catalog layers preview, save, reload and remain usable on mobile", asy
     page.getByRole("heading", { name: "Entrega privada única" }),
   ).toBeVisible();
   await page.reload();
-  await page
-    .getByRole("button", { name: /Personaje ficticio · Sin apodo/ })
-    .click();
+  await page.getByRole("button", { name: "Perfil", exact: true }).click();
   await expect(
     page.getByRole("combobox", { name: "Piel", exact: true }),
   ).toHaveValue("deep");
@@ -355,7 +363,170 @@ test("an absent ambiguous creation can only be repeated explicitly with its orig
     page.getByRole("heading", { name: "Entrega privada única" }),
   ).toBeVisible();
   expect(writes).toBe(2);
+  await closePanel(page);
   await expect(
     page.getByRole("button", { name: /Alta sin commit · Sin apodo/ }),
   ).toHaveCount(1);
+});
+
+test("admin requires a session, retains a valid login on refresh, and can recover from rejected logout", async ({
+  page,
+}) => {
+  await page.goto("/admin?view=people");
+  await expect(
+    page.getByRole("heading", {
+      name: "Acceso de administración",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toHaveCount(0);
+  expect((await page.request.get("/api/admin/participants")).status()).toBe(
+    401,
+  );
+  await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
+  await page
+    .getByLabel("Credencial", { exact: true })
+    .fill("fictional-admin-secret-123");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Cerrar sesión", exact: true }),
+  ).toBeVisible();
+  await page.route("**/api/auth/logout", (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/json",
+      body: JSON.stringify({
+        code: "CSRF_REJECTED",
+        message: "Fixture origin mismatch",
+        requestId: "fixture",
+      }),
+    }),
+  );
+  if (await page.getByRole("dialog").isVisible()) await closePanel(page);
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Esta dirección no está autorizada para cambios",
+  );
+  expect((await page.request.get("/api/auth/session")).status()).toBe(200);
+  await page
+    .getByRole("button", { name: "Reconsultar sesión", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toBeVisible();
+  await page.unroute("**/api/auth/logout");
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/auth/logout") && r.request().method() === "POST",
+  );
+  if (await page.getByRole("dialog").isVisible()) await closePanel(page);
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  expect((await response).status()).toBe(204);
+  await expect(
+    page.getByRole("heading", {
+      name: "Acceso de administración",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Acceso de administración",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect((await page.request.get("/api/admin/participants")).status()).toBe(
+    401,
+  );
+});
+
+test("logout with a lost committed response reconciles the session without claiming failure", async ({
+  page,
+}) => {
+  await page.goto("/admin?view=people");
+  await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
+  await page
+    .getByLabel("Credencial", { exact: true })
+    .fill("fictional-admin-secret-123");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toBeVisible();
+  await page.route("**/api/auth/logout", async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(204);
+    await route.abort("failed");
+  });
+  if (await page.getByRole("dialog").isVisible()) await closePanel(page);
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "No se pudo confirmar el cierre",
+  );
+  await page.unroute("**/api/auth/logout");
+  await page
+    .getByRole("button", { name: "Reconsultar sesión", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Acceso de administración",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toHaveCount(0);
+  expect((await page.request.get("/api/admin/participants")).status()).toBe(
+    401,
+  );
+});
+
+test("logout after the session was already revoked returns to login without a misleading failure", async ({
+  page,
+}) => {
+  await page.goto("/admin?view=people");
+  await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
+  await page
+    .getByLabel("Credencial", { exact: true })
+    .fill("fictional-admin-secret-123");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toBeVisible();
+  expect(
+    (
+      await page.request.post("/api/auth/logout", {
+        headers: { Origin: process.env.E2E_ORIGIN ?? "http://localhost:3100" },
+      })
+    ).status(),
+  ).toBe(204);
+  if (await page.getByRole("dialog").isVisible()) await closePanel(page);
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Acceso de administración",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Participantes y cuentas", exact: true }),
+  ).toHaveCount(0);
 });

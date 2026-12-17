@@ -44,3 +44,7 @@ consultarlas antes de implementar sus funcionalidades en próximos milestones.
 - [04 — Public Web Experience](43654992a5b081bb819dd5e7fa1ba9f7.md)
 - [05 — Administrative Experience](43654992a5b08180bf65fafabeeb3b25.md)
 - [06 — TV & Broadcast Experience](43654992a5b081cc835bda4d10302f0b.md)
+
+Ampliación de consulta M03 (2026-12-16): snapshot del milestone y subpáginas
+funcionales 01/05/07/08/11/13/17, además de integridad/concurrencia de arquitectura.
+Se conservan sus versiones/fechas originales; no se modificaron las fuentes Notion.

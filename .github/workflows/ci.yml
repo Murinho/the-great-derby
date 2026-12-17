@@ -35,5 +35,5 @@ jobs:
       - run: pnpm test:integration
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
-      - run: docker build -t derby:m02 .
+      - run: docker build -t derby:m03 .
       - run: pnpm test:docker

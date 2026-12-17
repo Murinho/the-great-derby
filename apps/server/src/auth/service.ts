@@ -30,6 +30,7 @@ import {
   IdentityLimiter,
   WindowLimiter,
 } from "./security.js";
+import { updateParticipantProfile } from "../participants/profile.js";
 export class AuthService {
   readonly hasher: CredentialHasher;
   private dummy = "";
@@ -237,21 +238,7 @@ export class AuthService {
   ) {
     return transaction(this.pool, async (c) => {
       const { account } = await authorizeLocked(c, token, [], true);
-      const current = (
-        await c.query("SELECT * FROM participants WHERE id=$1 FOR UPDATE", [id])
-      ).rows[0];
-      if (!current) throw new AuthError(404, "RESOURCE_NOT_FOUND");
-      await c.query(
-        "UPDATE participants SET default_display_name=$2,default_nickname=$3,default_character=$4,updated_at=now() WHERE id=$1",
-        [
-          id,
-          input.defaultDisplayName ?? current.default_display_name,
-          input.defaultNickname === undefined
-            ? current.default_nickname
-            : input.defaultNickname,
-          input.defaultCharacter ?? current.default_character,
-        ],
-      );
+      await updateParticipantProfile(c, id, input);
       await audit(
         c,
         account?.id ?? null,

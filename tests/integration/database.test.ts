@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { registerTournamentCases } from "./tournament-cases.js";
 import { registerAuthCases } from "./auth-cases.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -336,6 +337,19 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
     expect(
       (await call("GET", "/api/admin/participants", undefined, pc1)).statusCode,
     ).toBe(403);
+    // A protocol mismatch is a distinct origin, even with a valid cookie.
+    const rejectedLogout = await call(
+      "POST",
+      "/api/auth/logout",
+      undefined,
+      pc1,
+      "http://derby.test",
+    );
+    expect(rejectedLogout.statusCode).toBe(403);
+    expect(rejectedLogout.json().code).toBe("CSRF_REJECTED");
+    expect(
+      (await call("GET", "/api/auth/session", undefined, pc1)).statusCode,
+    ).toBe(200);
     expect(
       (await call("POST", "/api/auth/logout", undefined, pc1)).statusCode,
     ).toBe(204);
@@ -571,17 +585,17 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       /00004|BCDEFGHJKL|fictional-admin-secret/,
     );
     await app.ready();
-    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(12);
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(26);
     expect(
       Object.values(app.swagger().paths ?? {}).reduce(
         (total, path) =>
           total +
           Object.keys(path ?? {}).filter((method) =>
-            ["get", "post", "patch"].includes(method),
+            ["get", "post", "patch", "delete"].includes(method),
           ).length,
         0,
       ),
-    ).toBe(13);
+    ).toBe(28);
   } finally {
     await app.close();
     await authPool.end();
@@ -589,3 +603,5 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
 });
 
 registerAuthCases(url);
+
+registerTournamentCases(url);

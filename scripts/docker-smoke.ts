@@ -17,8 +17,8 @@ const env = {
   FAMILY_ACCESS_KEY: "e2e-family-fictional-key",
 };
 const pool = new pg.Pool({ connectionString: url, max: 1 });
-const role = "m02_smoke_runtime",
-  container = "derby-m02-auth-smoke";
+const role = "m03_smoke_runtime",
+  container = "derby-m03-smoke";
 let roleCreated = false,
   containerCreated = false;
 try {
@@ -28,7 +28,7 @@ try {
   )
     throw new Error("Smoke role already exists; inspect previous cleanup");
   await exec("pnpm", ["exec", "tsx", "scripts/e2e-fixtures.ts"], { env });
-  await pool.query("CREATE ROLE m02_smoke_runtime LOGIN PASSWORD 'local_only'");
+  await pool.query("CREATE ROLE m03_smoke_runtime LOGIN PASSWORD 'local_only'");
   roleCreated = true;
   await pool.query(
     (await readFile("scripts/runtime-grants.sql", "utf8")).replaceAll(
@@ -62,7 +62,7 @@ try {
       "AUTH_PEPPER",
       "-e",
       "FAMILY_ACCESS_KEY",
-      "derby:m02",
+      "derby:m03",
     ],
     { env: { ...env, DATABASE_URL: runtime.toString() } },
   );
@@ -91,6 +91,9 @@ try {
   await exec("pnpm", ["exec", "tsx", "scripts/smoke-auth.ts"], {
     env: { ...env, SMOKE_BASE_URL: base },
   });
+  await exec("pnpm", ["exec", "tsx", "scripts/smoke-tournament.ts"], {
+    env: { ...env, SMOKE_BASE_URL: base },
+  });
   const identity = (
     await exec("docker", ["exec", container, "id", "-u"])
   ).stdout.trim();
@@ -117,7 +120,7 @@ try {
   )
     throw new Error("Unclean shutdown");
   console.log(
-    "Docker full authentication smoke passed with restricted runtime role, non-root process and clean shutdown",
+    "Docker authentication and tournament smoke passed with restricted runtime role, non-root process and clean shutdown",
   );
 } catch {
   console.error(
@@ -132,7 +135,7 @@ try {
   if (roleCreated) {
     try {
       await pool.query(
-        "DROP OWNED BY m02_smoke_runtime; DROP ROLE m02_smoke_runtime",
+        "DROP OWNED BY m03_smoke_runtime; DROP ROLE m03_smoke_runtime",
       );
     } catch {
       console.error("Smoke role cleanup failed in the disposable test cluster");
