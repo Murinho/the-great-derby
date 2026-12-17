@@ -1,3 +1,10 @@
+import {
+  applyEconomy,
+  currentMatch,
+  privateParticipant,
+  privateBets,
+  type EconomyCommand,
+} from "./economy.js";
 import { createHash, randomInt } from "node:crypto";
 import { Character } from "@derby/contracts/auth";
 import { drawBracket } from "@derby/domain";
@@ -45,6 +52,7 @@ import {
 } from "./mappers.js";
 import { updateParticipantProfile } from "../participants/profile.js";
 export type EditionCommand =
+  | EconomyCommand
   | { type: "edition.updated"; body: z.infer<typeof EditionPatch> }
   | { type: "roster.added"; body: z.infer<typeof AddRosterInput> }
   | {
@@ -167,6 +175,7 @@ export class EditionService {
     type: CommandType,
     status: 200 | 201,
     participantId?: number,
+    extra: { matchId?: number; bet?: CommandReceipt["result"]["bet"] } = {},
   ) {
     const e = (
       await c.query<{ state_version: string }>(
@@ -186,6 +195,7 @@ export class EditionService {
       result: {
         editionId: id,
         command: type,
+        ...extra,
         ...(participantId ? { participantId } : {}),
       },
     });
@@ -261,7 +271,12 @@ export class EditionService {
     command: EditionCommand,
   ) {
     await readTransaction(this.pool, (c) =>
-      authorizeRead(c, token, id, command.type !== "profile.updated"),
+      authorizeRead(
+        c,
+        token,
+        id,
+        command.type !== "profile.updated" && command.type !== "bet.confirmed",
+      ),
     );
     try {
       const result = await transaction(this.pool, async (c) => {
@@ -270,12 +285,14 @@ export class EditionService {
           c,
           token,
           id,
-          command.type === "profile.updated" ? "participant" : "admin",
+          command.type === "profile.updated" || command.type === "bet.confirmed"
+            ? "participant"
+            : "admin",
         );
         const actor = auth.account?.id;
         if (!actor) throw new AuthError(403, "PERMISSION_DENIED");
         const owner =
-          command.type === "profile.updated"
+          command.type === "profile.updated" || command.type === "bet.confirmed"
             ? auth.account?.participant_id
             : "participantId" in command
               ? command.participantId
@@ -297,6 +314,32 @@ export class EditionService {
         )
           fail("STALE_COMMAND");
         if (e.paused_at) fail("EDITION_PAUSED");
+        if (
+          command.type === "match.presented" ||
+          command.type === "match.betting_opened" ||
+          command.type === "match.betting_closed" ||
+          command.type === "bet.confirmed" ||
+          command.type === "bet.delegated"
+        ) {
+          const extra = await applyEconomy(
+            c,
+            e,
+            command,
+            actor,
+            auth.account?.participant_id ?? null,
+            key,
+          );
+          return this.complete(
+            c,
+            key,
+            actor,
+            id,
+            command.type,
+            command.type.startsWith("bet.") ? 201 : 200,
+            undefined,
+            extra,
+          );
+        }
         if (
           command.type !== "profile.updated" &&
           command.type !== "bracket.ordered"
@@ -738,8 +781,11 @@ export class EditionService {
         },
         participants: people.map(participantDTO),
         tournament,
-        currentMatch: null,
-        nextMatch: ordered[0] ?? null,
+        currentMatch:
+          ordered.find(
+            (m) => !["scheduled", "settled", "locked"].includes(m.status),
+          ) ?? null,
+        nextMatch: ordered.find((m) => m.status === "scheduled") ?? null,
         ranking,
         championships: {
           final: false,
@@ -760,7 +806,19 @@ export class EditionService {
         confirm: preparing && valid,
         order: e.status !== "completed" && matches.length > 0,
         start: e.status === "prepared" && valid && !!e.bracket_confirmed_at,
+        present:
+          e.status === "in_progress" &&
+          currentMatch(matches)?.status === "scheduled",
+        "open-betting":
+          e.status === "in_progress" &&
+          currentMatch(matches)?.status === "presented",
+        "close-betting":
+          e.status === "in_progress" &&
+          currentMatch(matches)?.status === "betting_open",
       };
+      const activeBets = (
+        await privateBets(c, id, undefined, state.currentMatch?.id ?? 0)
+      ).filter((b) => b.status === "confirmed");
       return AdminSnapshot.parse({
         publicState: state,
         config: state.rules,
@@ -775,8 +833,8 @@ export class EditionService {
         })),
         activeAttempt: null,
         provisionalResult: null,
-        bettingCount: 0,
-        activeBets: [],
+        bettingCount: activeBets.length,
+        activeBets,
         rollbackEligibility: {
           targetRevisionId: null,
           allowed: false,
@@ -811,12 +869,17 @@ export class EditionService {
           c,
           token,
           r.edition_id,
-          r.operation_type !== "profile.updated",
+          r.operation_type !== "profile.updated" &&
+            r.operation_type !== "bet.confirmed",
         );
         if (
-          r.operation_type === "profile.updated" &&
+          (r.operation_type === "profile.updated" ||
+            r.operation_type === "bet.confirmed") &&
           (current.kind !== "account" ||
-            current.participantId !== r.response_body.result.participantId ||
+            current.participantId !==
+              (r.operation_type === "bet.confirmed"
+                ? r.response_body.result.bet?.ownerId
+                : r.response_body.result.participantId) ||
             !(
               await c.query(
                 "SELECT 1 FROM edition_participants WHERE edition_id=$1 AND participant_id=$2",
@@ -835,6 +898,21 @@ export class EditionService {
         operationType: r.operation_type,
         receipt: r.response_body,
       });
+    });
+  }
+  async participant(token: string, id: number, target?: number) {
+    return readTransaction(this.pool, async (c) => {
+      const session = await authorizeRead(c, token, id, target !== undefined);
+      const owner =
+        target ?? (session.kind === "account" ? session.participantId : null);
+      if (!owner || session.kind !== "account")
+        throw new AuthError(403, "PERMISSION_DENIED");
+      return privateParticipant(
+        c,
+        await edition(c, id),
+        owner,
+        target !== undefined,
+      );
     });
   }
   async streamState(token: string, id: number) {

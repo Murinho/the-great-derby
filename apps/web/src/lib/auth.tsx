@@ -147,6 +147,26 @@ export function AuthSurface({
           {children(logoutControl)}
         </div>
       );
+    if (allowed && mode === "player")
+      return (
+        <section className="participant-surface">
+          <div
+            key={
+              session.data.kind === "account"
+                ? `account:${session.data.accountId}`
+                : `family:${session.data.editionId}`
+            }
+          >
+            {typeof children === "function"
+              ? children(logoutControl)
+              : children}
+          </div>
+          <div className="participant-session">
+            <p>Sesión activa en este navegador.</p>
+            {logoutControl}
+          </div>
+        </section>
+      );
     return (
       <section>
         <h2>

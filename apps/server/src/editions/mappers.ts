@@ -1,3 +1,4 @@
+import { frozenOdds } from "./economy.js";
 import { Character, DEFAULT_CHARACTER } from "@derby/contracts/auth";
 import {
   EditionDTO,
@@ -59,7 +60,7 @@ export function tournamentDTO(e: EditionRow, rows: MatchRow[]) {
       a: slot(1),
       b: slot(2),
       status: m.status,
-      odds: null,
+      odds: frozenOdds(m),
       result: null,
       attempt: null,
     });

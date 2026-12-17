@@ -71,6 +71,13 @@ for (let n = 2; n <= 64; n++)
               : null,
             status: "scheduled" as const,
             betting_opened_at: null,
+            rating_a_before: null,
+            rating_b_before: null,
+            probability_a: null,
+            multiplier_a_cents: null,
+            multiplier_b_cents: null,
+            profile_a_snapshot: null,
+            profile_b_snapshot: null,
           };
         });
         expect(validBracket(rows, ids)).toBe(true);

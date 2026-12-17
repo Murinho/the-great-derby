@@ -44,7 +44,14 @@ export interface MatchRow {
   participant_b_id: number | null;
   next_match_id: number | null;
   next_match_slot: 1 | 2 | null;
-  status: "scheduled";
+  status: import("@derby/contracts/tournament").EditionSnapshot["tournament"]["rounds"][number]["matches"][number]["status"];
+  rating_a_before: string | null;
+  rating_b_before: string | null;
+  probability_a: string | null;
+  multiplier_a_cents: string | null;
+  multiplier_b_cents: string | null;
+  profile_a_snapshot: unknown;
+  profile_b_snapshot: unknown;
   betting_opened_at: Date | null;
 }
 export async function edition(c: pg.PoolClient, id: number, lock = false) {

@@ -1,8 +1,8 @@
 # Gran Derby Navideño 2026
 
 Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
-sin valor monetario. M01–M03 implementados: acceso, cuentas, preparación de torneo,
-bracket, inicio atómico y SSE básico. Evidencia local en
+sin valor monetario. M01–M04 implementados localmente: acceso, cuentas, preparación de torneo,
+bracket, inicio atómico, SSE, cuotas y reservas de pronósticos. Evidencia local en
 [reporte M02](docs/runbooks/m02-report.md) y [reporte M03](docs/runbooks/m03-report.md).
 Validación cloud separada, aún no autorizada.
 
@@ -36,8 +36,8 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI incluye 28 métodos sobre 26 paths; no hay
-apuestas, odds ni resultados funcionales.
+variables descritas abajo. OpenAPI incluye 35 métodos sobre 32 paths. M04 permite pronósticos y cuotas
+congeladas; liquidación, pagos, resultados y cambios efectivos de Elo corresponden a M05.
 
 ## Variables
 
@@ -65,6 +65,7 @@ que deban preservarse. Las contraseñas de ejemplo son exclusivamente locales.
 | `pnpm test`                         | Unit y propiedades de contratos/configuración        |
 | `pnpm test:integration`             | PostgreSQL real y Fastify inject; requiere build web |
 | `pnpm test:e2e`                     | Chromium, deep links, recargas y navegación          |
+| `pnpm test:e2e:m04`                 | Control, pronósticos, recuperación y saldo privado   |
 | `pnpm db:generate`                  | Drizzle Kit; revisar SQL antes de aceptar            |
 | `pnpm db:migrate`                   | Migraciones versionadas con rol migrador             |
 
@@ -95,10 +96,10 @@ DDL ni UPDATE/DELETE/TRUNCATE de `wallet_transactions`; no hacerlo miembro del o
 ```sh
 NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
-docker build -t derby:m03 .
+docker build -t derby:m04 .
 docker run --rm --name derby-m03 -p 3200:3000 \
   --env-file .env \
-  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m03
+  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m04
 curl --fail http://localhost:3200/health/live
 curl --fail http://localhost:3200/health/ready
 curl --fail http://localhost:3200/admin
@@ -214,7 +215,7 @@ SVG local y fallback; no editor avanzado ni fotografías.
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
 en secuencia y exclusivamente sobre bases descartables `*_test`. Integración
 incluye pruebas de terminal con Python 3 (stdlib pty, macOS/Linux). Docker requiere
-haber ejecutado `docker build -t derby:m03 .`; el smoke crea un rol efímero
+haber ejecutado `docker build -t derby:m04 .`; el smoke crea un rol efímero
 restringido, prueba auth y torneo/inicio/recibos por HTTP y retira rol/contenedor
 al terminar.
 Nunca usar estas credenciales ficticias en una base real. CI incorpora el smoke;
@@ -298,3 +299,22 @@ Simplificación del Elo: [M03-DR-002](docs/decisions/2026-12-16-enrollment-ratin
 Los campos de procedencia se retiraron de la UI; sus datos y validaciones permanecen
 en el backend. Cambiar únicamente la elegibilidad no descarta una fuente histórica
 válida; cambiar explícitamente el Elo lo registra como una nueva asignación manual.
+
+## M04 — Economía, Elo y pronósticos
+
+[Reporte y evidencia local](docs/runbooks/m04-report.md). En la edición iniciada,
+abrir **Control de carrera**, presentar y abrir apuestas. Las estimaciones se vuelven
+cuotas fijas en esa apertura. Registrar pronóstico abre el panel delegado con búsqueda
+por nombre/apodo/ID o código exacto, saldo privado, selección, consentimiento y revisión.
+Cerrar apuestas es irreversible; confirmar no permite editar ni cancelar.
+
+El participante usa **Torneo / Pronosticar / Mi saldo**. Confirmar reserva DC y, si se
+elige, ×2 o ×3; no cambia el patrimonio. Ante resultado desconocido, conservar la
+intención y consultar su comprobante o repetirla con el mismo UUID. No hay pagos ni
+mutación efectiva de Elo en M04. Las proyecciones y cuotas son estimaciones recreativas.
+
+Ejecutar integración, E2E general, E2E M04 y Docker smoke en secuencia: cada suite
+usa la misma base descartable `*_test`. `pnpm test:e2e:m04` prepara esa base igual
+que la suite general. WebKit requiere HTTPS local y `E2E_ORIGIN`/`E2E_BROWSER=webkit`;
+no quitar Secure ni CSRF para probarlo. El proxy/certificado de ensayo es temporal.
+No se añade ningún endpoint de preview ni migración; se reutilizan las 14 tablas.

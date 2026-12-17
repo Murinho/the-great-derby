@@ -7,6 +7,11 @@ import {
   SceneVersion,
   StateVersion,
   Timestamp,
+  PositiveCoins,
+  MultiplierCents,
+  Probability,
+  PowerFactor,
+  LedgerDelta,
 } from "./index.js";
 import { Character, ProfileInput } from "./auth.js";
 const DisplayName = ProfileInput.shape.defaultDisplayName;
@@ -119,6 +124,94 @@ export const SlotDTO = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("participant"), participantId: Id }),
   z.strictObject({ kind: z.literal("winner"), matchId: Id }),
 ]);
+export const FrozenOdds = z.strictObject({
+  ratingA: Elo,
+  ratingB: Elo,
+  probabilityA: Probability,
+  probabilityB: Probability,
+  multiplierACents: MultiplierCents,
+  multiplierBCents: MultiplierCents,
+  profileA: PublicParticipant,
+  profileB: PublicParticipant,
+});
+export const BetInput = z.strictObject({
+  selectedParticipantId: Id,
+  amount: PositiveCoins,
+  powerFactor: PowerFactor,
+});
+export const DelegatedBetInput = BetInput.extend({
+  ownerId: Id,
+  delegatedConsent: z.literal(true),
+});
+export const CloseBettingInput = z.strictObject({
+  expectedState: z.literal("betting_open"),
+});
+export const MatchParams = EditionParams.extend({
+  matchId: z.coerce.number().pipe(Id),
+});
+export const BetDTO = z.strictObject({
+  id: Id,
+  matchId: Id,
+  ownerId: Id,
+  selectedParticipantId: Id,
+  amount: PositiveCoins,
+  multiplierCents: MultiplierCents,
+  powerFactor: PowerFactor,
+  status: z.enum(["confirmed", "won", "lost", "voided"]),
+  payout: Coins.nullable(),
+  revisionId: Id.nullable(),
+});
+export const ParticipantSnapshot = z.strictObject({
+  editionId: Id,
+  stateVersion: StateVersion,
+  sceneVersion: SceneVersion,
+  serverTime: Timestamp,
+  identity: PublicParticipant,
+  wallet: z
+    .strictObject({ available: Coins, committed: Coins, wealth: Coins })
+    .nullable(),
+  powers: z.array(
+    z.strictObject({
+      factor: z.union([z.literal(2), z.literal(3)]),
+      status: z.enum(["available", "reserved", "consumed"]),
+    }),
+  ),
+  currentBet: BetDTO.nullable(),
+  betHistory: z.array(BetDTO),
+  walletTransactions: z.array(
+    z.strictObject({
+      id: Id,
+      kind: z.enum([
+        "initial_credit",
+        "bet_reserved",
+        "bet_won",
+        "bet_lost",
+        "bet_refunded",
+        "settlement_reversed",
+      ]),
+      availableDelta: LedgerDelta,
+      committedDelta: LedgerDelta,
+      matchId: Id.nullable(),
+      betId: Id.nullable(),
+      operationId: OperationId,
+      timestamp: Timestamp,
+    }),
+  ),
+  personalStatistics: z.strictObject({
+    confirmed: z.number().int().nonnegative(),
+    won: z.number().int().nonnegative(),
+    lost: z.number().int().nonnegative(),
+  }),
+});
+export const AdminParticipantDetail = ParticipantSnapshot.extend({
+  account: z
+    .strictObject({
+      id: Id,
+      role: z.enum(["player", "admin"]),
+      disabled: z.boolean(),
+    })
+    .nullable(),
+});
 export const MatchDTO = z.strictObject({
   id: Id,
   roundNumber: z.number().int().positive(),
@@ -138,7 +231,7 @@ export const MatchDTO = z.strictObject({
     "locked",
     "voided_pending_resolution",
   ]),
-  odds: z.null(),
+  odds: FrozenOdds.nullable(),
   result: z.null(),
   attempt: z.null(),
 });
@@ -200,6 +293,9 @@ export const AllowedActions = z.array(
       "confirm",
       "order",
       "start",
+      "present",
+      "open-betting",
+      "close-betting",
     ]),
     allowed: z.boolean(),
     reason: z.string().nullable(),
@@ -212,8 +308,8 @@ export const AdminSnapshot = z.strictObject({
   allowedActions: AllowedActions,
   activeAttempt: z.null(),
   provisionalResult: z.null(),
-  bettingCount: z.literal(0),
-  activeBets: z.array(z.never()),
+  bettingCount: z.number().int().nonnegative(),
+  activeBets: z.array(BetDTO),
   rollbackEligibility: z.strictObject({
     targetRevisionId: z.null(),
     allowed: z.literal(false),
@@ -236,6 +332,11 @@ export const CommandType = z.enum([
   "bracket.ordered",
   "edition.started",
   "profile.updated",
+  "match.presented",
+  "match.betting_opened",
+  "match.betting_closed",
+  "bet.confirmed",
+  "bet.delegated",
 ]);
 export const CommandReceipt = z.strictObject({
   operationId: OperationId,
@@ -246,6 +347,8 @@ export const CommandReceipt = z.strictObject({
     editionId: Id,
     participantId: Id.optional(),
     command: CommandType,
+    matchId: Id.optional(),
+    bet: BetDTO.optional(),
   }),
 });
 export const OperationDTO = z.strictObject({

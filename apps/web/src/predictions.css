@@ -1,0 +1,376 @@
+/* M04 control and private predictions: canonical palette, exact values wrap. */
+.race-control {
+  margin-top: 24px;
+}
+.race-heading,
+.prediction-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.competitors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 16px 0;
+}
+.rider-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 16px;
+  gap: 8px;
+  border: 1px solid var(--border, #d8cbb4);
+  border-radius: 10px;
+  background: #fffcf5;
+  color: #24251f;
+  overflow-wrap: anywhere;
+}
+.rider-card svg {
+  width: min(100%, 140px);
+  height: auto;
+}
+.rider-card strong {
+  font-family: Cinzel, Georgia, serif;
+  font-size: 24px;
+}
+.rider-card b {
+  font-size: 28px;
+  color: var(--color-derby-burgundy);
+}
+.rider-card.selected {
+  border: 3px solid var(--color-derby-green);
+  padding: 14px;
+  box-shadow: 0 0 0 2px var(--color-derby-gold);
+}
+.rider-card.selected::after {
+  content: "✓ Seleccionado";
+  color: var(--color-derby-green);
+  font-weight: 700;
+}
+.odds-caption {
+  text-align: center;
+  font-style: italic;
+}
+.prediction-count {
+  padding: 12px 16px;
+  border: 1px solid #d8cbb4;
+  border-radius: 6px;
+}
+.race-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 24px 0;
+}
+.prediction-form {
+  display: grid;
+  gap: 16px;
+}
+.prediction-form h2 {
+  margin: 8px 0;
+}
+.prediction-form .competitors {
+  gap: 12px;
+}
+.prediction-form input {
+  width: 100%;
+}
+.prediction-form fieldset {
+  min-width: 0;
+}
+.stake-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.stake-entry label,
+.stake-entry button {
+  margin: 0;
+}
+.stake-entry button {
+  min-height: 44px;
+}
+.power-options {
+  display: flex;
+  gap: 8px;
+}
+.power-options button {
+  flex: 1;
+}
+.power-options button[aria-pressed="true"],
+.owner-results button[aria-pressed="true"] {
+  background: var(--color-derby-green);
+  color: var(--color-derby-cream);
+}
+.balance-strip {
+  padding: 12px;
+  border: 1px solid #d8cbb4;
+  border-radius: 6px;
+}
+.consent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.consent input {
+  width: 24px;
+  min-height: 44px;
+}
+.prediction-form dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+}
+.prediction-form dd {
+  text-align: right;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.review-ticket {
+  border-top: 3px solid var(--color-derby-gold);
+}
+.exact-preview {
+  padding: 16px;
+}
+.owner-results {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-height: 160px;
+  overflow: auto;
+  margin: 16px 0;
+}
+.bet-receipt small {
+  overflow-wrap: anywhere;
+  display: block;
+}
+.prediction-nav {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: var(--color-derby-green);
+}
+.prediction-nav button {
+  color: var(--color-derby-cream);
+  border-color: transparent;
+  background: transparent;
+}
+.prediction-nav button[aria-current="page"] {
+  background: var(--color-derby-cream);
+  color: var(--color-derby-green);
+}
+.prediction-page {
+  max-width: 560px;
+  padding: 24px 16px;
+  margin: auto;
+}
+.wallet-card {
+  background: var(--color-derby-green);
+  color: var(--color-derby-cream);
+  border: 2px solid var(--color-derby-gold);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wallet-card > strong {
+  display: block;
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(28px, 7vw, 48px);
+  margin: 8px 0 16px;
+}
+.wallet-card > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  border-top: 1px solid var(--color-derby-gold);
+  padding-top: 16px;
+}
+.ledger-entry,
+:where(.prediction-page) .panel {
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639px) {
+  .competitors {
+    gap: 12px;
+  }
+  .rider-card {
+    padding: 12px 8px;
+  }
+  .rider-card.selected {
+    padding: 10px 6px;
+  }
+  .rider-card strong {
+    font-size: 20px;
+  }
+  .race-control {
+    padding: 16px;
+  }
+  .prediction-nav {
+    gap: 4px;
+    padding: 12px 8px;
+  }
+  .prediction-nav button {
+    padding: 8px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .race-control .competitors {
+    gap: 40px;
+    position: relative;
+  }
+  .race-control .competitors::after {
+    content: "VS";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--color-derby-green);
+    font-family: Georgia, serif;
+  }
+  .race-control .rider-card {
+    display: grid;
+    grid-template-columns: 64px minmax(80px, 1fr) 88px 72px;
+    gap: 8px;
+    padding: 16px;
+    text-align: left;
+  }
+  .race-control .rider-card svg {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    width: 64px;
+  }
+  .race-control .rider-card strong {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    font-size: 22px;
+  }
+  .race-control .rider-card span:nth-of-type(1) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .race-control .rider-card span:nth-of-type(2) {
+    grid-column: 3;
+    grid-row: 1 / 4;
+    text-align: center;
+  }
+  .race-control .rider-card b {
+    grid-column: 4;
+    grid-row: 1 / 4;
+    font-size: 26px;
+  }
+}
+.participant-surface {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-derby-warm-cream);
+}
+.participant-session {
+  padding: 16px;
+  font-size: 14px;
+}
+.prediction-page {
+  padding-top: 16px;
+}
+.prediction-page > label {
+  margin: 0 0 16px;
+}
+.prediction-form > p,
+.prediction-form > label {
+  margin: 0;
+}
+.prediction-form > button {
+  margin: 0;
+  min-height: 44px;
+}
+.prediction-form > button.primary {
+  background: var(--color-derby-burgundy);
+  color: var(--color-derby-cream);
+  font-weight: 700;
+  border: 1px solid var(--color-derby-burgundy);
+}
+.prediction-form input:not([type="checkbox"]),
+.prediction-page select {
+  background: #fffcf5;
+  border: 1px solid #8a795d;
+  min-height: 44px;
+}
+.prediction-form .panel {
+  margin: 0;
+}
+.prediction-form .rider-card {
+  justify-content: start;
+  position: relative;
+}
+.prediction-form .rider-card strong {
+  font-size: 18px;
+}
+.prediction-form .rider-card svg {
+  max-width: 104px;
+}
+.prediction-form .rider-card.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  font-size: 20px;
+}
+.prediction-form .rider-card b,
+.race-control .rider-card b {
+  white-space: nowrap;
+}
+.prediction-form .competitors {
+  margin: 0;
+}
+.prediction-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.prediction-form .power-options button {
+  min-height: 44px;
+  margin: 0;
+}
+.prediction-form .notice {
+  margin: 0;
+  padding: 12px;
+}
+body:has(.participant-surface) main {
+  padding: 0;
+  max-width: 620px;
+}
+body:has(.participant-surface) header {
+  max-width: 588px;
+  padding: 16px;
+}
+body:has(.participant-surface) header nav {
+  display: none;
+}
+body:has(.participant-surface) header > p {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+body:has(.participant-surface) header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.prediction-page h3 {
+  font:
+    600 22px Georgia,
+    serif;
+  margin: 24px 0 12px;
+}
