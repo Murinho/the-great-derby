@@ -108,6 +108,7 @@ export function useEdition(identity: string, id: number, admin: boolean) {
     setFresh(false);
     let stopped = false,
       scheduled = false;
+    if (id <= 0) return;
     const source = new EventSource(`/api/editions/${id}/events`);
     function refresh() {
       if (scheduled || stopped) return;

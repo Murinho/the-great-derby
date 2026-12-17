@@ -1,5 +1,6 @@
+import { adminView } from "./admin-helpers.js";
 import { expect, test, type Page } from "@playwright/test";
-const origin = "http://localhost:3100";
+const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 async function login(page: Page) {
   await page.goto("/admin");
   await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
@@ -8,7 +9,7 @@ async function login(page: Page) {
     .fill("fictional-admin-secret-123");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Torneo", exact: true }),
+    page.getByRole("heading", { name: "Ediciones", exact: true }),
   ).toBeVisible();
 }
 async function account(page: Page, name: string, code: string) {
@@ -37,29 +38,32 @@ async function account(page: Page, name: string, code: string) {
 test("M03 setup → roster → preview/confirm → explicit start, refresh and participant cosmetics", async ({
   page,
   browser,
-}) => {
+}, info) => {
   await login(page);
   const one = await account(page, "Corredor M03 A", "DEFGHJKLMN"),
     two = await account(page, "Corredor M03 B", "EFGHJKLMNP"),
     three = await account(page, "Corredor M03 C", "FGHJKLMNPQ"),
+    five = await account(page, "Corredor M03 D", "PQRSTUVXYZ"),
+    six = await account(page, "Corredor M03 E", "QRSTUVXYZA"),
+    seven = await account(page, "Corredor M03 F", "RSTUVXYZAB"),
     four = await account(page, "Espectador M03", "GHJKLMNPQR");
-  await page.getByText("Crear edición", { exact: true }).first().click();
+  await page
+    .getByRole("button", { name: "Nueva edición", exact: true })
+    .click();
   await page.getByLabel("Año de la edición").fill("2033");
   await page.getByLabel("Título de la edición").fill("Copa de prueba M03");
   await page
     .getByRole("button", { name: "Crear edición", exact: true })
     .click();
   await expect(page.getByText(/Operación confirmada/)).toBeVisible();
-  await expect(
-    page
-      .getByLabel("Edición del torneo")
-      .getByRole("option", { name: /Copa de prueba M03/ }),
-  ).toHaveCount(1);
-  await page
-    .getByLabel("Edición del torneo")
-    .selectOption({ label: "2033 · Copa de prueba M03" });
-  for (const p of [one, two, three, four]) {
-    await page.getByRole("button", { name: "Actualizar ediciones" }).click();
+  await expect(page.locator(".admin-topbar")).toContainText(
+    "Copa de prueba M03",
+  );
+  await adminView(page, "Inscripciones");
+  for (const p of [one, two, three, five, six, seven, four]) {
+    await page
+      .getByRole("button", { name: "Añadir al roster", exact: true })
+      .click();
     await page
       .getByLabel("Identidad del directorio")
       .selectOption(String(p.id));
@@ -68,7 +72,7 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
       await page.getByLabel("Puede pronosticar").uncheck();
     }
     await page
-      .getByRole("button", { name: "Añadir al roster", exact: true })
+      .getByRole("button", { name: "Confirmar inscripción", exact: true })
       .click();
     await expect(
       page.getByRole("button", {
@@ -77,37 +81,202 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
       }),
     ).toBeVisible();
   }
+  await adminView(page, "Sorteo e inicio");
+  await expect(
+    page.getByText("El cuadro está por escribirse", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Iniciar edición", exact: true }),
+  ).toBeDisabled();
   await page
-    .getByRole("button", { name: "Generar bracket", exact: true })
+    .getByRole("button", { name: "Generar sorteo", exact: true })
     .click();
   await expect(
     page.getByText("Pases directos de primera ronda:", { exact: false }),
   ).toBeVisible();
-  await expect(page.locator(".match")).toHaveCount(2);
+  await expect(page.locator(".match")).toHaveCount(5);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({
+    path: info.outputPath("bracket-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("combobox", { name: "Ver ronda", exact: true })
+    .selectOption("1");
+  await expect(page.locator(".bracket-round:visible")).toHaveCount(1);
+  await expect(page.locator(".bracket-round:visible h4")).toHaveText("Ronda 2");
+  await page.screenshot({
+    path: info.outputPath("bracket-mobile.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   await page
     .getByRole("button", { name: "Confirmar bracket", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Bracket confirmado" }),
   ).toBeVisible();
+  const editionId = Number(new URL(page.url()).searchParams.get("edition"));
+  const snapshot = async () =>
+    (
+      await page.request.get(`/api/admin/editions/${editionId}/snapshot`)
+    ).json();
+  const beforeOrder = (
+    await snapshot()
+  ).publicState.tournament.rounds[0].matches.map((m: { id: number }) => m.id);
+  await page
+    .getByRole("button", { name: `Subir C${beforeOrder[1]}`, exact: true })
+    .click();
+  await expect
+    .poll(async () =>
+      (await snapshot()).publicState.tournament.rounds[0].matches.map(
+        (m: { id: number }) => m.id,
+      ),
+    )
+    .toEqual([...beforeOrder].reverse());
+  await adminView(page, "Inscripciones");
+  await page
+    .getByRole("button", { name: `Editar inscripción #${one.id}`, exact: true })
+    .click();
+  await expect(
+    page.getByText(/Cambiar modalidades o Elo, o añadir un corredor/),
+  ).toBeVisible();
+  await page.getByLabel("Elo inicial (sólo corredores)").fill("1510");
+  await page
+    .getByRole("button", { name: "Guardar inscripción", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await adminView(page, "Sorteo e inicio");
+  await expect(
+    page.getByText("El cuadro está por escribirse", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Generar sorteo", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Confirmar bracket", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Bracket confirmado", exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Iniciar edición", exact: true })
     .click();
   await expect(page.getByLabel("Confirmación de inicio")).toBeVisible();
+  let releaseStart = () => {},
+    starts = 0;
+  const gate = new Promise<void>((resolve) => {
+    releaseStart = resolve;
+  });
+  await page.route(
+    `**/api/admin/editions/${editionId}/start`,
+    async (route) => {
+      starts++;
+      await gate;
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort("failed");
+    },
+  );
   await page
     .getByRole("button", { name: "Confirmar inicio oficial", exact: true })
     .click();
   await expect(
-    page.getByText("Estado: En curso", { exact: true }),
+    page.getByText("Pendiente de confirmación…", { exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".admin-topbar .status-chip")).toHaveText(
+    "Preparado",
+  );
+  await expect(
+    page.getByRole("button", { name: "Iniciar edición", exact: true }),
+  ).toBeDisabled();
+  releaseStart();
+  await expect(page.getByText(/Resultado desconocido/)).toBeVisible();
+  await page.unroute(`**/api/admin/editions/${editionId}/start`);
   await page.reload();
   await expect(
-    page.getByText("Estado: En curso", { exact: true }),
+    page.getByText(/Intención pendiente de verificar/),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Consultar comprobante", exact: true })
+    .click();
+  await expect(page.getByText(/Operación confirmada/)).toBeVisible();
+  expect(starts).toBe(1);
+  await expect(page.locator(".admin-topbar .status-chip")).toHaveText(
+    "En curso",
+  );
+  await page.reload();
+  await expect(page.locator(".admin-topbar .status-chip")).toHaveText(
+    "En curso",
+  );
+  await adminView(page, "Inscripciones");
+  await expect(
+    page.getByRole("button", { name: "Añadir al roster", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Editar inscripción/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Inscripciones congeladas:/)).toBeVisible();
+  await adminView(page, "Datos");
+  await expect(page.getByLabel("Título del torneo")).toBeDisabled();
+  await adminView(page, "Resumen");
   await expect(
     page.locator("ol li").filter({ hasText: /1000 DC/ }),
-  ).toHaveCount(3);
+  ).toHaveCount(6);
+  const blockedCreation = await page.request.post("/api/admin/editions", {
+    headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() },
+    data: { year: 2052, title: "Segunda edición de ensayo" },
+  });
+  expect(blockedCreation.status()).toBe(201);
+  const blockedId = (await blockedCreation.json()).result.editionId;
+  const blockedSnapshot = async () =>
+    (
+      await page.request.get(`/api/admin/editions/${blockedId}/snapshot`)
+    ).json();
+  for (const p of [one, two]) {
+    const response = await page.request.post(
+      `/api/admin/editions/${blockedId}/participants`,
+      {
+        headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() },
+        data: {
+          expectedStateVersion: (await blockedSnapshot()).publicState
+            .stateVersion,
+          participantId: p.id,
+          canRace: true,
+          canBet: true,
+          initialRating: "1500.000000000000",
+          ratingSource: "new_default",
+          ratingSourceEditionId: null,
+        },
+      },
+    );
+    expect(response.status()).toBe(201);
+  }
+  for (const action of ["generate", "confirm"]) {
+    const response = await page.request.post(
+      `/api/admin/editions/${blockedId}/bracket/${action}`,
+      {
+        headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() },
+        data: {
+          expectedStateVersion: (await blockedSnapshot()).publicState
+            .stateVersion,
+        },
+      },
+    );
+    expect(response.status()).toBe(200);
+  }
+  await page.goto(`/admin?edition=${blockedId}&view=draw`);
+  await expect(
+    page.getByRole("heading", { name: "Bracket confirmado", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Iniciar edición", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByText(/Ya hay otra edición en curso/)).toBeVisible();
   const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
       viewport: { width: 390, height: 844 },
     }),
     participant = await context.newPage();
@@ -120,10 +289,13 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
     await participant
       .getByRole("button", { name: "Entrar", exact: true })
       .click();
+    await participant
+      .getByLabel("Edición del torneo")
+      .selectOption(String(editionId));
     await expect(
       participant.getByText("Estado: En curso", { exact: true }),
     ).toBeVisible();
-    await expect(participant.locator(".match")).toHaveCount(2);
+    await expect(participant.locator(".match")).toHaveCount(5);
     await participant
       .getByText("Mi perfil de esta edición", { exact: true })
       .click();
@@ -169,8 +341,7 @@ test("lost response persists one nonsecret intent across reload, recovers origin
   });
   expect(created.status()).toBe(201);
   const id = (await created.json()).result.editionId;
-  await page.reload();
-  await page.getByLabel("Edición del torneo").selectOption(String(id));
+  await page.goto(`/admin?edition=${id}&view=data`);
   let captured: { key: string; body: unknown } | undefined;
   await page.route(`**/api/admin/editions/${id}`, async (route) => {
     captured = {
@@ -227,7 +398,7 @@ test("lost response persists one nonsecret intent across reload, recovers origin
     },
   });
   await page.reload();
-  await expect(page.getByLabel("Edición del torneo")).toHaveValue(String(id));
+  await expect(page).toHaveURL(new RegExp(`edition=${id}`));
   await expect(
     page.getByText(/Intención pendiente de verificar/),
   ).toBeVisible();
@@ -235,12 +406,9 @@ test("lost response persists one nonsecret intent across reload, recovers origin
     .getByRole("button", { name: "Consultar comprobante", exact: true })
     .click();
   await expect(page.getByText(/Operación confirmada/)).toBeVisible();
-  await expect(
-    page.getByRole("heading", {
-      name: "Estado autoritativo posterior",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.locator(".admin-topbar")).toContainText(
+    "Estado autoritativo posterior",
+  );
   expect(
     await page.evaluate(() =>
       Object.keys(sessionStorage).filter((k) => k.startsWith("derby.intent:")),
@@ -273,11 +441,8 @@ test("lost response persists one nonsecret intent across reload, recovers origin
     },
   });
   expect(changed.status()).toBe(200);
-  await expect(
-    page.getByRole("heading", {
-      name: "Versión más reciente tras carrera de red",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.locator(".admin-topbar")).toContainText(
+    "Versión más reciente tras carrera de red",
+  );
   expect(staleServed).toBe(true);
 });

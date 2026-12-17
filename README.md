@@ -229,6 +229,20 @@ No desplegar ni iniciar el siguiente milestone sin su autorización.
 
 ## M03 — Preparar e iniciar un torneo
 
+La consola separa **Ediciones** y **Participantes y cuentas** (globales) de
+**Resumen**, **Datos**, **Inscripciones** y **Sorteo e inicio** de la edición
+seleccionada. La barra lateral de escritorio se convierte en un menú compacto en
+móvil; el nombre y estado de la edición y el cierre de sesión permanecen en el shell.
+
+Las vistas y los paneles conservan enlaces y recargas con parámetros de `/admin`:
+`?view=editions`, `?view=people&edition=<id>&person=<id>&tab=access` y
+`?view=roster&edition=<id>&enrollment=<id>`; `?edition=<id>` abre Resumen.
+Nueva edición y nueva persona tienen flujos propios; el roster solo edita modalidad
+y Elo, y Retirar requiere confirmación. El bracket móvil se consulta por ronda.
+Los paneles bloquean la salida durante operaciones pendientes/desconocidas y ofrecen
+la conciliación existente sin descartar la intención. Evidencia y límites de la
+refinación en [reporte UI M03](docs/runbooks/m03-admin-ui-report.md).
+
 Con sesión admin en `/admin`: crear edición con año único y título; preparar las
 cuentas en el directorio M02; añadir identidades al roster y elegir modalidades.
 Ambas desmarcadas significan espectador. Los nuevos corredores empiezan en 1500;

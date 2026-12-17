@@ -77,7 +77,7 @@ export function AuthSurface({
   children,
 }: {
   mode: "player" | "admin" | "family";
-  children?: ReactNode;
+  children?: ReactNode | ((logout: ReactNode) => ReactNode);
 }) {
   const session = useSession(),
     client = useQueryClient();
@@ -103,6 +103,28 @@ export function AuthSurface({
       setPending(false);
     }
   }
+  const logoutControl = (
+    <>
+      <button type="button" disabled={pending} onClick={logout}>
+        Cerrar sesión
+      </button>
+      {error && (
+        <>
+          <p role="alert">{error}</p>
+          <button
+            type="button"
+            disabled={pending || session.isFetching}
+            onClick={() => {
+              setError("");
+              void session.refetch();
+            }}
+          >
+            Reconsultar sesión
+          </button>
+        </>
+      )}
+    </>
+  );
   if (session.isPending) return <p>Cargando sesión…</p>;
   if (session.isError)
     return (
@@ -117,6 +139,14 @@ export function AuthSurface({
     const allowed =
       mode !== "admin" ||
       (session.data.kind === "account" && session.data.role === "admin");
+    if (allowed && mode === "admin" && typeof children === "function")
+      return (
+        <div
+          key={`account:${session.data.kind === "account" ? session.data.accountId : ""}`}
+        >
+          {children(logoutControl)}
+        </div>
+      );
     return (
       <section>
         <h2>
@@ -135,7 +165,9 @@ export function AuthSurface({
                 : `family:${session.data.editionId}`
             }
           >
-            {children ?? (
+            {(typeof children === "function"
+              ? children(logoutControl)
+              : children) ?? (
               <p>
                 Sesión activa. Las funciones del torneo estarán disponibles en
                 próximas etapas.
@@ -145,24 +177,7 @@ export function AuthSurface({
         ) : (
           <p role="alert">No tienes permiso para administrar cuentas.</p>
         )}
-        <button type="button" disabled={pending} onClick={logout}>
-          Cerrar sesión
-        </button>
-        {error && (
-          <>
-            <p role="alert">{error}</p>
-            <button
-              type="button"
-              disabled={pending || session.isFetching}
-              onClick={() => {
-                setError("");
-                void session.refetch();
-              }}
-            >
-              Reconsultar sesión
-            </button>
-          </>
-        )}
+        {logoutControl}
       </section>
     );
   }

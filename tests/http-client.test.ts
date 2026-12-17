@@ -29,6 +29,7 @@ test("client refuses external destinations, sends same-origin cookies and accept
     expect.objectContaining({
       credentials: "same-origin",
       mode: "same-origin",
+      referrerPolicy: "strict-origin",
       redirect: "error",
       cache: "no-store",
     }),

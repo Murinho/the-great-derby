@@ -1,71 +1,41 @@
-import { DirectoryDTO, type SessionDTO } from "@derby/contracts/auth";
+import { useState, type ReactNode } from "react";
+import type { SessionDTO } from "@derby/contracts/auth";
 import {
   type EditionSnapshot,
-  type AdminSnapshot,
-  AddRosterInput,
-  RosterPatch,
   EditionProfilePatch,
-  EditionPatch,
   CreateEditionInput,
 } from "@derby/contracts/tournament";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import {
   CharacterEditor,
   CharacterPreview,
   characterFromForm,
 } from "./character.js";
 import { useSession } from "./lib/auth.js";
-import { request } from "./lib/http.js";
-import { enrollmentRating } from "./lib/enrollment-rating.js";
 import {
   useCommand,
   useEdition,
   useSelectedEdition,
   type EditionCommandController,
 } from "./lib/tournament.js";
-export function Tournament({
-  admin = false,
-  command,
-  disabled = false,
-}: {
-  admin?: boolean;
-  command?: EditionCommandController;
-  disabled?: boolean;
-}) {
+export function Tournament() {
   const session = useSession();
   if (!session.data) return null;
   const s = session.data,
     identity =
       s.kind === "account" ? `account:${s.accountId}` : `family:${s.editionId}`;
-  return (
-    <EditionSelector
-      key={identity}
-      identity={identity}
-      session={s}
-      admin={admin}
-      command={command}
-      disabled={disabled}
-    />
-  );
+  return <EditionSelector key={identity} identity={identity} session={s} />;
 }
 function EditionSelector({
   identity,
   session,
-  admin,
-  command,
-  disabled,
 }: {
   identity: string;
   session: SessionDTO;
-  admin: boolean;
-  command?: EditionCommandController;
-  disabled: boolean;
 }) {
   const { editions: list, id, select } = useSelectedEdition(identity);
   return (
     <div className="tournament">
-      {!admin && <h2>Torneo</h2>}
+      <h2>Torneo</h2>
       {list.isPending ? (
         <p>Cargando ediciones…</p>
       ) : list.isError ? (
@@ -77,7 +47,6 @@ function EditionSelector({
           Edición del torneo
           <select
             value={id ?? ""}
-            disabled={disabled}
             onChange={(e) => select(Number(e.target.value))}
           >
             {list.data.map((e) => (
@@ -97,8 +66,6 @@ function EditionSelector({
           identity={identity}
           session={session}
           id={id}
-          admin={admin}
-          command={command}
         />
       )}
     </div>
@@ -132,9 +99,9 @@ export function NewEdition({
   command: EditionCommandController;
   disabled: boolean;
 }) {
+  const [validation, setValidation] = useState("");
   return (
-    <details>
-      <summary>Crear edición</summary>
+    <div className="focused-form">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -143,8 +110,13 @@ export function NewEdition({
             year: Number(data.get("year")),
             title: String(data.get("title")),
           });
+          setValidation("");
           if (input.success)
             void command.submit("/api/admin/editions", "POST", input.data);
+          else
+            setValidation(
+              "Revisa el año y escribe un título válido para la edición.",
+            );
         }}
       >
         <fieldset disabled={command.blocked || disabled}>
@@ -163,27 +135,25 @@ export function NewEdition({
             Título de la edición
             <input name="title" maxLength={120} required />
           </label>
-          <button type="submit">Crear edición</button>
+          <button className="primary" type="submit">
+            Crear edición
+          </button>
         </fieldset>
+        {validation && <p role="alert">{validation}</p>}
       </form>
-      <CommandStatus command={command} />
-    </details>
+    </div>
   );
 }
 function EditionView({
   identity,
   session,
   id,
-  admin,
-  command,
 }: {
   identity: string;
   session: SessionDTO;
   id: number;
-  admin: boolean;
-  command?: EditionCommandController;
 }) {
-  const query = useEdition(identity, id, admin);
+  const query = useEdition(identity, id, false);
   if (query.isPending) return <p>Cargando torneo…</p>;
   if (query.isError)
     return (
@@ -214,16 +184,8 @@ function EditionView({
         }
         {state.edition.pausedAt ? " · Pausado" : ""}
       </p>
-      {admin && query.data.admin && command && session.kind === "account" && (
-        <Setup
-          state={state}
-          adminState={query.data.admin}
-          command={command}
-          identity={identity}
-        />
-      )}
       <Bracket state={state} />
-      {!admin && session.kind === "account" && (
+      {session.kind === "account" && (
         <OwnProfile
           key={state.editionId}
           state={state}
@@ -261,7 +223,20 @@ function EditionView({
     </>
   );
 }
-export function Bracket({ state }: { state: EditionSnapshot }) {
+export function Bracket({
+  state,
+  actions,
+  byRound = false,
+}: {
+  state: EditionSnapshot;
+  byRound?: boolean;
+  actions?: (
+    round: EditionSnapshot["tournament"]["rounds"][number],
+    index: number,
+  ) => ReactNode;
+}) {
+  const [selectedRound, setSelectedRound] = useState(0);
+
   function name(
     slot:
       | { kind: "participant"; participantId: number }
@@ -280,24 +255,45 @@ export function Bracket({ state }: { state: EditionSnapshot }) {
       {!state.tournament.rounds.length ? (
         <p>Aún no hay sorteo.</p>
       ) : (
-        <div className="bracket">
-          {state.tournament.rounds.map((round) => (
-            <div className="bracket-round" key={round.roundNumber}>
-              <h4>Ronda {round.roundNumber}</h4>
-              {round.matches.map((m) => (
-                <article className="match" key={m.id}>
-                  <small>
-                    C{m.id} · Orden {m.order}
-                  </small>
-                  <p>{name(m.a)}</p>
-                  <span>vs.</span>
-                  <p>{name(m.b)}</p>
-                  <small>Programado</small>
-                </article>
-              ))}
-            </div>
-          ))}
-        </div>
+        <>
+          {byRound && (
+            <label className="mobile-round-picker">
+              Ver ronda
+              <select
+                value={selectedRound}
+                onChange={(e) => setSelectedRound(Number(e.target.value))}
+              >
+                {state.tournament.rounds.map((r, i) => (
+                  <option value={i} key={r.roundNumber}>
+                    Ronda {r.roundNumber}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="bracket">
+            {state.tournament.rounds.map((round, roundIndex) => (
+              <div
+                className={`bracket-round ${roundIndex === selectedRound ? "selected-round" : ""}`}
+                key={round.roundNumber}
+              >
+                <h4>Ronda {round.roundNumber}</h4>
+                {round.matches.map((m, index) => (
+                  <article className="match" key={m.id}>
+                    <small>
+                      C{m.id} · Orden {m.order}
+                    </small>
+                    <p>{name(m.a)}</p>
+                    <span>vs.</span>
+                    <p>{name(m.b)}</p>
+                    <small>Programado</small>
+                    {actions?.(round, index)}
+                  </article>
+                ))}
+              </div>
+            ))}
+          </div>
+        </>
       )}
       {state.tournament.byes.length > 0 && (
         <p>
@@ -313,323 +309,6 @@ export function Bracket({ state }: { state: EditionSnapshot }) {
         </p>
       )}
     </>
-  );
-}
-function Setup({
-  state,
-  adminState,
-  command,
-  identity,
-}: {
-  state: EditionSnapshot;
-  adminState: AdminSnapshot;
-  command: EditionCommandController;
-  identity: string;
-}) {
-  const [editing, setEditing] = useState<number | null>(null),
-    [start, setStart] = useState(false),
-    [validation, setValidation] = useState("");
-  const directory = useQuery({
-    queryKey: ["participants", identity],
-    queryFn: ({ signal }) =>
-      request(
-        "/api/admin/participants",
-        DirectoryDTO,
-        "GET",
-        undefined,
-        signal,
-      ),
-    retry: false,
-  });
-  const A = `/api/admin/editions/${state.editionId}`,
-    version = { expectedStateVersion: state.stateVersion };
-  const preparing = ["draft", "prepared"].includes(state.edition.status),
-    row = adminState.roster.find((p) => p.id === editing);
-  const allowed = (name: string) =>
-    !command.blocked &&
-    adminState.allowedActions.some((a) => a.command === name && a.allowed);
-  return (
-    <div className="setup">
-      <h3>Preparar edición</h3>
-      <p>
-        Las reglas v1.0 permanecen fijas: 120 s, cuenta regresiva de 3 s y 1000
-        DC al iniciar para cada pronosticador.
-      </p>
-      {preparing && (
-        <>
-          <form
-            key={`title:${state.edition.title}`}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              void command.submit(
-                A,
-                "PATCH",
-                EditionPatch.parse({
-                  ...version,
-                  title: String(data.get("editionTitle")),
-                }),
-              );
-            }}
-          >
-            <fieldset disabled={command.blocked}>
-              <label>
-                Título del torneo
-                <input
-                  name="editionTitle"
-                  defaultValue={state.edition.title}
-                  maxLength={120}
-                  required
-                />
-              </label>
-              <button type="submit">Guardar título</button>
-            </fieldset>
-          </form>
-          <h4>Inscripciones</h4>
-          <p>
-            El perfil se edita en «Participantes y cuentas». Aquí solo se
-            configura la participación y el rating.
-          </p>
-          {directory.isError && (
-            <p role="alert">No se pudo consultar el directorio.</p>
-          )}
-          <form
-            key={`roster:${editing ?? "new"}:${state.stateVersion}`}
-            onSubmit={(e) => {
-              e.preventDefault();
-              setValidation("");
-              const data = new FormData(e.currentTarget),
-                canRace = data.get("canRace") === "on";
-              const rating = enrollmentRating(
-                canRace,
-                String(data.get("initialRating")),
-                row,
-              );
-              if (!rating) {
-                setValidation(
-                  "Revisa el Elo inicial: de 100 a 4000, con hasta 12 decimales.",
-                );
-                return;
-              }
-              const input = {
-                ...version,
-                canRace,
-                canBet: data.get("canBet") === "on",
-                ...rating,
-              };
-              if (row) {
-                const parsed = RosterPatch.safeParse({
-                  ...input,
-                });
-                if (parsed.success)
-                  void command.submit(
-                    `${A}/participants/${row.id}`,
-                    "PATCH",
-                    parsed.data,
-                  );
-                else
-                  setValidation(
-                    "Revisa el perfil, modalidad y Elo inicial (100 a 4000, hasta 12 decimales).",
-                  );
-              } else {
-                const parsed = AddRosterInput.safeParse({
-                  ...input,
-                  participantId: Number(data.get("participantId")),
-                });
-                if (parsed.success)
-                  void command.submit(`${A}/participants`, "POST", parsed.data);
-                else
-                  setValidation(
-                    "Revisa la identidad, modalidad y Elo inicial (100 a 4000, hasta 12 decimales).",
-                  );
-              }
-            }}
-          >
-            <fieldset disabled={command.blocked}>
-              {row && (
-                <p>
-                  Inscripción de {row.displayName} · #{row.id}
-                </p>
-              )}
-              {!row && (
-                <label>
-                  Identidad del directorio
-                  <select name="participantId" required defaultValue="">
-                    <option value="" disabled>
-                      Seleccionar identidad
-                    </option>
-                    {directory.data
-                      ?.filter(
-                        (p) => !adminState.roster.some((r) => r.id === p.id),
-                      )
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.defaultDisplayName} · #{p.id}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-              <label>
-                <input
-                  type="checkbox"
-                  name="canRace"
-                  defaultChecked={row?.canRace ?? true}
-                />{" "}
-                Puede correr
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  name="canBet"
-                  defaultChecked={row?.canBet ?? true}
-                />{" "}
-                Puede pronosticar
-              </label>
-              <p>Desmarcar ambas opciones inscribe como espectador.</p>
-              <label>
-                Elo inicial (sólo corredores)
-                <input
-                  name="initialRating"
-                  inputMode="decimal"
-                  defaultValue={row?.initialRating ?? "1500"}
-                  pattern="[0-9]+(\.[0-9]{1,12})?"
-                />
-              </label>
-              <button type="submit">
-                {row ? "Guardar inscripción" : "Añadir al roster"}
-              </button>
-              {row && (
-                <button type="button" onClick={() => setEditing(null)}>
-                  Nueva inscripción
-                </button>
-              )}
-            </fieldset>
-          </form>
-          <ul>
-            {adminState.roster.map((p) => (
-              <li key={p.id}>
-                {p.displayName} · #{p.id}
-                <button
-                  type="button"
-                  disabled={command.blocked}
-                  onClick={() => setEditing(p.id)}
-                >
-                  Editar inscripción #{p.id}
-                </button>
-                <button
-                  type="button"
-                  disabled={command.blocked || state.edition.status !== "draft"}
-                  onClick={() => {
-                    if (
-                      window.confirm(`¿Retirar a ${p.displayName} del roster?`)
-                    )
-                      void command.submit(
-                        `${A}/participants/${p.id}`,
-                        "DELETE",
-                        undefined,
-                        state.stateVersion,
-                      );
-                  }}
-                >
-                  Retirar inscripción #{p.id}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p>
-            Cambiar modalidades o ratings invalida el sorteo y la confirmación.
-          </p>
-          <button
-            type="button"
-            disabled={!allowed("generate")}
-            onClick={() => {
-              if (
-                !state.tournament.rounds.length ||
-                window.confirm("¿Reemplazar el sorteo actual?")
-              )
-                void command.submit(`${A}/bracket/generate`, "POST", version);
-            }}
-          >
-            Generar bracket
-          </button>
-          <button
-            type="button"
-            disabled={!allowed("confirm")}
-            onClick={() =>
-              void command.submit(`${A}/bracket/confirm`, "POST", version)
-            }
-          >
-            Confirmar bracket
-          </button>
-        </>
-      )}
-      {state.tournament.rounds.map((round) => (
-        <div key={round.roundNumber}>
-          <h4>Orden de ronda {round.roundNumber}</h4>
-          <ol>
-            {round.matches.map((m, index) => (
-              <li key={m.id}>
-                C{m.id}
-                <button
-                  type="button"
-                  disabled={index === 0 || !allowed("order")}
-                  aria-label={`Subir C${m.id}`}
-                  onClick={() => {
-                    const ids = round.matches.map((m) => m.id);
-                    [ids[index - 1], ids[index]] = [
-                      ids[index] as number,
-                      ids[index - 1] as number,
-                    ];
-                    void command.submit(`${A}/bracket/order`, "PATCH", {
-                      ...version,
-                      roundNumber: round.roundNumber,
-                      orderedMatchIds: ids,
-                    });
-                  }}
-                >
-                  ↑
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ))}
-      {preparing && (
-        <>
-          <button
-            type="button"
-            disabled={!allowed("start")}
-            onClick={() => setStart(true)}
-          >
-            Iniciar edición
-          </button>
-          {start && (
-            <aside aria-label="Confirmación de inicio">
-              <p>
-                Se congelarán roster, modalidades y Elo inicial. Cada
-                pronosticador recibirá exactamente 1000 DC. No se abrirán
-                pronósticos.
-              </p>
-              <button
-                type="button"
-                disabled={!allowed("start")}
-                onClick={() => {
-                  setStart(false);
-                  void command.submit(`${A}/start`, "POST", version);
-                }}
-              >
-                Confirmar inicio oficial
-              </button>
-              <button type="button" onClick={() => setStart(false)}>
-                Volver a revisar
-              </button>
-            </aside>
-          )}
-        </>
-      )}
-      {validation && <p role="alert">{validation}</p>}
-    </div>
   );
 }
 function OwnProfile({

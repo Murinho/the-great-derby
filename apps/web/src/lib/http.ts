@@ -23,6 +23,9 @@ export async function request<T>(
     method,
     credentials: "same-origin",
     mode: "same-origin",
+    // WebKit derives Origin:null for non-CORS writes under no-referrer.
+    // Send only our origin as referrer; external targets and redirects stay forbidden.
+    referrerPolicy: "strict-origin",
     redirect: "error",
     cache: "no-store",
     signal: signal
