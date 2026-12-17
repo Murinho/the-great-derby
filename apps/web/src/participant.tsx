@@ -1,9 +1,9 @@
 import { AuthSurface } from "./lib/auth.js";
-import { Tournament } from "./tournament.js";
+import { PredictionsSpace } from "./predictions.js";
 export default function Participant() {
   return (
     <AuthSurface mode="player">
-      <Tournament />
+      <PredictionsSpace />
     </AuthSurface>
   );
 }

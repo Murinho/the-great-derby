@@ -1,3 +1,4 @@
+import { RaceControl } from "./predictions.js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Directory } from "./admin-directory.js";
@@ -18,6 +19,7 @@ const views = {
   data: "Datos",
   roster: "Inscripciones",
   draw: "Sorteo e inicio",
+  race: "Control de carrera",
   new: "Nueva edición",
 };
 export type AdminView = keyof typeof views;
@@ -113,7 +115,7 @@ function AdminShell({
         </strong>
         {status && <span>{editionStatus[status]}</span>}
       </div>
-      {(["summary", "data", "roster", "draw"] as const).map((v) => (
+      {(["summary", "data", "roster", "draw", "race"] as const).map((v) => (
         <button
           type="button"
           key={v}
@@ -302,16 +304,26 @@ function AdminShell({
                     : "Estado pendiente de actualizar"}{" "}
                   · Versión {query.data.state.stateVersion}
                 </p>
-                <AdminEditionPage
-                  key={`${id}:${view}`}
-                  view={view}
-                  state={query.data.state}
-                  adminState={query.data.admin}
-                  command={command}
-                  disabled={creation.blocked || directoryBlocked}
-                  identity={`account:${actor}`}
-                  navigate={navigate}
-                />
+                {view === "race" ? (
+                  <RaceControl
+                    state={query.data.state}
+                    admin={query.data.admin}
+                    command={command}
+                    actor={actor}
+                    fresh={query.fresh && !query.isFetching}
+                  />
+                ) : (
+                  <AdminEditionPage
+                    key={`${id}:${view}`}
+                    view={view}
+                    state={query.data.state}
+                    adminState={query.data.admin}
+                    command={command}
+                    disabled={creation.blocked || directoryBlocked}
+                    identity={`account:${actor}`}
+                    navigate={navigate}
+                  />
+                )}
               </>
             ))}
         </div>

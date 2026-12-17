@@ -20,7 +20,7 @@ const Intent = z.strictObject({
   path: z
     .string()
     .regex(
-      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/start)?)?|editions\/\d+\/me\/profile)$/,
+      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/start|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
     ),
   method: z.enum(["POST", "PATCH", "DELETE"]),
   body: z.json().optional(),
@@ -96,7 +96,12 @@ export function useEditionSnapshot(
     refetchOnReconnect: true,
   });
 }
-export function useEdition(identity: string, id: number, admin: boolean) {
+export function useEdition(
+  identity: string,
+  id: number,
+  admin: boolean,
+  subscribe = true,
+) {
   const client = useQueryClient(),
     highest = useRef(0n),
     [fresh, setFresh] = useState(false),
@@ -108,7 +113,7 @@ export function useEdition(identity: string, id: number, admin: boolean) {
     setFresh(false);
     let stopped = false,
       scheduled = false;
-    if (id <= 0) return;
+    if (id <= 0 || !subscribe) return;
     const source = new EventSource(`/api/editions/${id}/events`);
     function refresh() {
       if (scheduled || stopped) return;
@@ -195,7 +200,7 @@ export function useEdition(identity: string, id: number, admin: boolean) {
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", foreground);
     };
-  }, [client, identity, id, admin]);
+  }, [client, identity, id, admin, subscribe]);
   useEffect(() => {
     if (!query.data) return;
     const version = BigInt(query.data.state.stateVersion);
@@ -221,6 +226,7 @@ export function useCommand(
       return null;
     }
   });
+  const [receipt, setReceipt] = useState<CommandReceipt | null>(null);
   const [status, setStatus] = useState<
       "idle" | "pending" | "confirmed" | "rejected" | "unknown"
     >(intent ? "unknown" : "idle"),
@@ -241,6 +247,7 @@ export function useCommand(
     ]);
   }
   function confirmed(receipt: CommandReceipt) {
+    setReceipt(receipt);
     sessionStorage.removeItem(storageKey);
     setIntent(null);
     setStatus("confirmed");
@@ -361,6 +368,7 @@ export function useCommand(
     recover,
     retry: () => (intent ? send(intent) : undefined),
     status,
+    receipt,
     message,
     intent,
     blocked: !!intent || status === "pending",

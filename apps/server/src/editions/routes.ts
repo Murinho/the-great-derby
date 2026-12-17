@@ -1,6 +1,12 @@
 import { ErrorEnvelope } from "@derby/contracts";
 import {
   AdminSnapshot,
+  ParticipantSnapshot,
+  AdminParticipantDetail,
+  BetInput,
+  DelegatedBetInput,
+  CloseBettingInput,
+  MatchParams,
   EditionSnapshot,
   EditionsDTO,
   CommandReceipt,
@@ -281,6 +287,137 @@ export async function registerEditions(
       },
     },
     (req) => service.operation(requestToken(req), req.params.operationId),
+  );
+  for (const [path, type] of [
+    ["present", "match.presented"],
+    ["open-betting", "match.betting_opened"],
+  ] as const)
+    api.post(
+      `${A}/matches/:matchId/${path}`,
+      {
+        schema: {
+          params: MatchParams,
+          body: VersionInput,
+          headers: CommandHeaders,
+          response: { 200: CommandReceipt, ...errors },
+        },
+      },
+      async (req) =>
+        (
+          await service.command(
+            requestToken(req),
+            req.params.editionId,
+            req.headers["idempotency-key"],
+            { type, matchId: req.params.matchId, body: req.body },
+          )
+        ).receipt,
+    );
+  api.post(
+    `${A}/matches/:matchId/close-betting`,
+    {
+      schema: {
+        params: MatchParams,
+        body: CloseBettingInput,
+        headers: CommandHeaders,
+        response: { 200: CommandReceipt, ...errors },
+      },
+    },
+    async (req) =>
+      (
+        await service.command(
+          requestToken(req),
+          req.params.editionId,
+          req.headers["idempotency-key"],
+          {
+            type: "match.betting_closed",
+            matchId: req.params.matchId,
+            body: req.body,
+          },
+        )
+      ).receipt,
+  );
+  api.post(
+    `${E}/matches/:matchId/bets`,
+    {
+      schema: {
+        params: MatchParams,
+        body: BetInput,
+        headers: CommandHeaders,
+        response: { 201: CommandReceipt, ...errors },
+      },
+    },
+    async (req, reply) =>
+      reply.code(201).send(
+        (
+          await service.command(
+            requestToken(req),
+            req.params.editionId,
+            req.headers["idempotency-key"],
+            {
+              type: "bet.confirmed",
+              matchId: req.params.matchId,
+              body: req.body,
+            },
+          )
+        ).receipt,
+      ),
+  );
+  api.post(
+    `${A}/matches/:matchId/delegated-bets`,
+    {
+      schema: {
+        params: MatchParams,
+        body: DelegatedBetInput,
+        headers: CommandHeaders,
+        response: { 201: CommandReceipt, ...errors },
+      },
+    },
+    async (req, reply) =>
+      reply.code(201).send(
+        (
+          await service.command(
+            requestToken(req),
+            req.params.editionId,
+            req.headers["idempotency-key"],
+            {
+              type: "bet.delegated",
+              matchId: req.params.matchId,
+              body: req.body,
+            },
+          )
+        ).receipt,
+      ),
+  );
+  api.get(
+    `${E}/me`,
+    {
+      schema: {
+        params: EditionParams,
+        querystring: z.strictObject({}),
+        response: { 200: ParticipantSnapshot, ...errors },
+      },
+    },
+    async (req) =>
+      ParticipantSnapshot.parse(
+        await service.participant(requestToken(req), req.params.editionId),
+      ),
+  );
+  api.get(
+    `${A}/participants/:participantId`,
+    {
+      schema: {
+        params: RosterParams,
+        response: { 200: AdminParticipantDetail, ...errors },
+      },
+    },
+    async (req) =>
+      AdminParticipantDetail.parse(
+        await service.participant(
+          requestToken(req),
+          req.params.editionId,
+          req.params.participantId,
+        ),
+      ),
   );
   const closeStreams = new Set<() => void>();
   // close before Fastify waits for long-lived sockets.

@@ -1,0 +1,269 @@
+import { test, expect } from "@playwright/test";
+import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
+test("desktop control, delegated consent and mobile exact review, receipt and private balance", async ({
+  page,
+  browser,
+}, info) => {
+  await page.goto("/admin");
+  await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
+  await page
+    .getByLabel("Credencial", { exact: true })
+    .fill("fictional-admin-secret-123");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.locator("[data-page-title]")).toHaveText("Ediciones");
+  async function post(path: string, data: unknown) {
+    const r = await page.request.post(path, {
+      headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() },
+      data,
+    });
+    expect(r.status(), await r.text()).toBeLessThan(300);
+    return r.json();
+  }
+  const edition = (
+    await post("/api/admin/editions", {
+      year: 2054,
+      title: "Navidad · Ensayo M04",
+    })
+  ).result.editionId;
+  async function version() {
+    return (
+      await (
+        await page.request.get(`/api/admin/editions/${edition}/snapshot`)
+      ).json()
+    ).publicState.stateVersion;
+  }
+  const people = [];
+  const names = [
+    "Jinete de prueba A con nombre largo",
+    "Jinete de prueba B",
+    "Participante móvil",
+    "Participante por delegación",
+  ];
+  for (const [i, code] of [
+    "ABCDEFABCD",
+    "ABCDEFABCE",
+    "ABCDEFABCF",
+    "ABCDEFABCG",
+  ].entries()) {
+    const p = await post("/api/admin/participants", {
+      defaultDisplayName: names[i],
+      defaultNickname: "Ensayo",
+      defaultCharacter: DEFAULT_CHARACTER,
+      accessCode: code,
+      pin: "000042",
+    });
+    people.push(p);
+    await post(`/api/admin/editions/${edition}/participants`, {
+      expectedStateVersion: await version(),
+      participantId: p.id,
+      canRace: i < 2,
+      canBet: true,
+      initialRating: i < 2 ? "1500.000000000000" : null,
+      ratingSource: i < 2 ? "new_default" : null,
+      ratingSourceEditionId: null,
+    });
+  }
+  for (const path of ["bracket/generate", "bracket/confirm", "start"])
+    await post(`/api/admin/editions/${edition}/${path}`, {
+      expectedStateVersion: await version(),
+    });
+  await page.goto(`/admin?view=race&edition=${edition}`);
+  await expect(
+    page.getByRole("button", { name: "Presentar", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Presentar", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Abrir apuestas", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Cerrar apuestas", exact: true }),
+  ).toBeEnabled();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({
+    path: info.outputPath("m04-control-desktop.png"),
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Registrar pronóstico", exact: true })
+    .click();
+  await page
+    .getByLabel("Buscar participante", { exact: true })
+    .fill("delegación");
+  await page
+    .getByRole("button", {
+      name: "Participante por delegación · Ensayo",
+      exact: true,
+    })
+    .click();
+  await page.getByRole("dialog").locator("button.rider-card").last().click();
+  await page.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "×2", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Revisar pronóstico", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await page
+    .getByRole("button", { name: "Revisar pronóstico", exact: true })
+    .click();
+  await page.screenshot({
+    path: info.outputPath("m04-delegated-review.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page
+      .getByRole("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("m04-admin-mobile-review.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page
+    .getByRole("button", { name: "Confirmar pronóstico", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Pronóstico confirmado", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar panel", exact: true }).click();
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const mobile = await context.newPage();
+  try {
+    await mobile.goto(`${origin}/?edition=${edition}`);
+    await mobile
+      .getByLabel("Código de acceso", { exact: true })
+      .fill("ABCDEFABCF");
+    await mobile.getByLabel("PIN", { exact: true }).fill("000042");
+    await mobile.getByRole("button", { name: "Entrar", exact: true }).click();
+    await mobile
+      .getByRole("button", { name: "Pronosticar", exact: true })
+      .click();
+    await expect(mobile.locator(".rider-card").first()).toBeEnabled();
+    await mobile.locator(".rider-card").first().click();
+    await mobile.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await mobile.getByRole("button", { name: "×3", exact: true }).click();
+    await expect(mobile.locator(".rider-card").first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await mobile.getByLabel("Cantidad (DC)", { exact: true }).focus();
+    await expect(
+      mobile.getByLabel("Cantidad (DC)", { exact: true }),
+    ).toBeFocused();
+    await mobile.screenshot({
+      path: info.outputPath("m04-mobile-selection.png"),
+      fullPage: true,
+    });
+    await mobile
+      .getByRole("button", { name: "Revisar pronóstico", exact: true })
+      .click();
+    await mobile.screenshot({
+      path: info.outputPath("m04-mobile-review.png"),
+      fullPage: true,
+    });
+    await mobile.route("**/api/editions/*/matches/*/bets", async (route) => {
+      await route.fetch();
+      await route.abort("failed");
+    });
+    await mobile
+      .getByRole("button", { name: "Confirmar pronóstico", exact: true })
+      .click();
+    await expect(mobile.getByText(/Resultado desconocido/)).toBeVisible();
+    await expect(
+      mobile.getByRole("heading", {
+        name: "Pronóstico confirmado",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await mobile
+      .getByRole("button", { name: "Consultar comprobante", exact: true })
+      .click();
+    await expect(
+      mobile.getByRole("heading", {
+        name: "Pronóstico confirmado",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
+    await expect(mobile.locator(".wallet-card")).toContainText("900 DC");
+    await expect(mobile.locator(".wallet-card")).toContainText("100 DC");
+    await mobile.screenshot({
+      path: info.outputPath("m04-mobile-wallet.png"),
+      fullPage: true,
+    });
+    for (const width of [360, 390, 430]) {
+      await mobile.setViewportSize({ width, height: 844 });
+      expect(
+        await mobile.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+    await mobile.evaluate(() => {
+      document.documentElement.style.zoom = "2";
+    });
+    expect(
+      await mobile.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await mobile.screenshot({
+      path: info.outputPath("m04-mobile-zoom.png"),
+      fullPage: true,
+    });
+    await mobile.evaluate(() => {
+      document.documentElement.style.zoom = "1";
+    });
+    await page
+      .getByRole("button", { name: "Registrar pronóstico", exact: true })
+      .click();
+    await page
+      .getByLabel("Buscar participante", { exact: true })
+      .fill("Jinete de prueba A");
+    await page
+      .getByRole("button", {
+        name: "Jinete de prueba A con nombre largo · Ensayo",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("dialog")
+      .locator("button.rider-card:not([disabled])")
+      .first()
+      .click();
+    await page.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await page.getByRole("checkbox").check();
+    await page
+      .getByRole("button", { name: "Revisar pronóstico", exact: true })
+      .click();
+    const current = (
+      await (
+        await page.request.get(`/api/admin/editions/${edition}/snapshot`)
+      ).json()
+    ).publicState.currentMatch.id;
+    await post(
+      `/api/admin/editions/${edition}/matches/${current}/close-betting`,
+      { expectedState: "betting_open" },
+    );
+    await expect(
+      page.getByRole("button", { name: "Confirmar pronóstico", exact: true }),
+    ).toBeDisabled();
+    await expect(page.getByText(/Las apuestas están cerradas/)).toBeVisible();
+    await page
+      .getByRole("button", { name: "Cerrar panel", exact: true })
+      .click();
+    await expect(
+      page.getByText("Apuestas cerradas", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Abrir apuestas", exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

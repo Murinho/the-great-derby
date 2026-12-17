@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_CHARACTER } from "../packages/contracts/src/auth.js";
 import {
   AdminSnapshot,
+  AdminParticipantDetail,
   CommandReceipt,
   EditionSnapshot,
   OperationDTO,
@@ -150,6 +151,76 @@ assert.equal(state.ranking.length, 2);
 assert.ok(state.ranking.every((r) => r.wealth === "1000"));
 assert.equal(state.tournament.rounds.flatMap((r) => r.matches).length, 2);
 assert.equal(state.tournament.byes.length, 1);
+const match = state.nextMatch;
+assert.ok(match);
+for (const path of ["present", "open-betting"])
+  await call(
+    `${A}/matches/${match.id}/${path}`,
+    "POST",
+    { expectedStateVersion: (await snapshot()).publicState.stateVersion },
+    randomUUID(),
+  );
+const opened = await snapshot();
+assert.ok(opened.publicState.currentMatch?.odds);
+const owner = opened.roster.find((p) => p.canBet);
+assert.ok(owner);
+const competitors = [match.a, match.b].flatMap((s) =>
+  s.kind === "participant" ? [s.participantId] : [],
+);
+const selected = competitors.includes(owner.id) ? owner.id : competitors[0];
+assert.ok(selected);
+const betKey = randomUUID(),
+  betBody = {
+    ownerId: owner.id,
+    delegatedConsent: true,
+    selectedParticipantId: selected,
+    amount: "100",
+    powerFactor: 2,
+  };
+const betReceipt = CommandReceipt.parse(
+  await (
+    await call(
+      `${A}/matches/${match.id}/delegated-bets`,
+      "POST",
+      betBody,
+      betKey,
+    )
+  ).json(),
+);
+await call(
+  `${A}/matches/${match.id}/close-betting`,
+  "POST",
+  { expectedState: "betting_open" },
+  randomUUID(),
+);
+assert.deepEqual(
+  await (
+    await call(
+      `${A}/matches/${match.id}/delegated-bets`,
+      "POST",
+      betBody,
+      betKey,
+    )
+  ).json(),
+  betReceipt,
+);
+const detail = AdminParticipantDetail.parse(
+  await (await call(`${A}/participants/${owner.id}`)).json(),
+);
+assert.deepEqual(detail.wallet, {
+  available: "900",
+  committed: "100",
+  wealth: "1000",
+});
+assert.equal(
+  detail.walletTransactions.filter((t) => t.kind === "bet_reserved").length,
+  1,
+);
+assert.equal(detail.powers.find((p) => p.factor === 2)?.status, "reserved");
+assert.equal(
+  (await snapshot()).publicState.currentMatch?.status,
+  "betting_closed",
+);
 console.log(
-  "Docker M03 tournament setup, atomic profile, start, exact credits, snapshot and receipt replay passed with restricted runtime",
+  "Docker M03/M04 setup, betting, exact reservation, private detail and receipt replay passed with restricted runtime",
 );

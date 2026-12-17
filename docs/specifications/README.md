@@ -48,3 +48,11 @@ consultarlas antes de implementar sus funcionalidades en próximos milestones.
 Ampliación de consulta M03 (2026-12-16): snapshot del milestone y subpáginas
 funcionales 01/05/07/08/11/13/17, además de integridad/concurrencia de arquitectura.
 Se conservan sus versiones/fechas originales; no se modificaron las fuentes Notion.
+
+
+Consulta M04 (2026-12-17 UTC): se releyeron en Notion el milestone M04, 06.1–06.3,
+05.3/05.4, criterios de aceptación, reglas de apuestas/monedero/Elo y diseño 02/05.
+La fuente no fue modificada. El [snapshot M04](43754992a5b081bc8127d5a786bbc957.md)
+conserva el contenido recuperado; el reporte registra evidencia del código por separado.
+Las referencias visuales aprobadas fueron inspeccionadas desde Downloads/m4-1.png
+y Downloads/m4-2.png; no constituyen datos del torneo.
