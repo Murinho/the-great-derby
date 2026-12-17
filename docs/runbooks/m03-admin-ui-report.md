@@ -140,3 +140,32 @@ se verificaron Chromium y WebKit automatizados con viewports móviles. Las fuent
 personalizadas conservan fallbacks; no se incorporaron nuevos archivos tipográficos.
 No se repitieron Docker/cloud porque el cambio es frontend y no modifica Dockerfile
 ni la configuración del despliegue. El gate cloud continúa separado y sin autorización.
+
+## Corrección de overflow detectado en CI
+
+El CI de la PR falló en la comprobación de texto al 200% a 390 px. Se reprodujo
+sobre Linux con Node 26.13.1, Chromium de Playwright 1.66.0 y DejaVu Sans: documento
+de 435 px para un viewport de 390 px; además, el panel tenía 525 px de contenido
+para 389 px disponibles. En macOS el documento no desbordaba, pero el panel sí:
+la comprobación original no medía ese contenedor.
+
+La tabla móvil del directorio ahora permite reflujo de estado/acción sin imponer
+anchos mínimos de tabla. El contexto de edición y los chips admiten salto de línea.
+El editor de personaje usa tracks con mínimo cero, una columna en móvil y un botón
+de restablecimiento que ocupa la fila completa. No se oculta el overflow.
+
+La regresión conserva la aserción del documento y añade scrollWidth/clientWidth del
+panel, métricas diagnósticas sin texto de participantes ni secretos, y cobertura al
+200% en 360/390/430 px con comprobación adicional del directorio al cerrar el panel.
+Archivos de esta corrección: `apps/web/src/style.css`, `tests/e2e/admin-ui.spec.ts`
+y este reporte. No se modificó el workflow para omitir o relajar pruebas.
+
+Verificación de esta corrección: fallo reproducido antes del cambio y regresión verde
+tras el cambio en Ubuntu 24.04 ARM64 (imagen Playwright v1.66.0-noble), añadiendo
+DejaVu Sans como fuente system-ui; Node 26.13.1 y pnpm 10.34.10. La suite completa
+`pnpm test:e2e --workers=1` pasó 20/20 en Linux (53.6 s). También pasaron lint,
+format:check, typecheck, build y las 83 pruebas unitarias en esa reproducción.
+El runner remoto usa Ubuntu 26.04 x64; su nueva ejecución requiere publicar este
+cambio. No se ha afirmado que el CI remoto ya esté verde.
+La regresión completa también pasó en macOS: 20/20 E2E (23.0 s). Lint,
+format:check, typecheck y build locales verdes. `git diff --check` sin errores.

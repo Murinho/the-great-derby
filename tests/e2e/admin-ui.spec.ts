@@ -36,11 +36,31 @@ async function edition(page: Page, year: number) {
   return (await response.json()).result.editionId as number;
 }
 async function noOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+  const layout = await page.evaluate(() => ({
+    viewport: innerWidth,
+    document: document.documentElement.scrollWidth,
+    panels: Array.from(
+      document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
+      (panel) => ({
+        width: panel.clientWidth,
+        content: panel.scrollWidth,
+      }),
     ),
-  ).toBe(true);
+    overflowing: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+      .filter((element) => element.getBoundingClientRect().right > innerWidth)
+      .map((element) => ({
+        tag: element.tagName,
+        class: element.getAttribute("class"),
+        right: element.getBoundingClientRect().right,
+      })),
+  }));
+  expect(layout.document, JSON.stringify(layout)).toBeLessThanOrEqual(
+    layout.viewport,
+  );
+  for (const panel of layout.panels)
+    expect(panel.content, JSON.stringify(layout)).toBeLessThanOrEqual(
+      panel.width,
+    );
 }
 test("directory search, keyboard focus, access availability, deep links and responsive focused forms", async ({
   page,
@@ -111,15 +131,25 @@ test("directory search, keyboard focus, access availability, deep links and resp
         fullPage: false,
       });
   }
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await noOverflow(page);
+    await expect(name).toBeVisible();
+  }
+  await closePanel(page);
   await noOverflow(page);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "";
   });
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page
+    .getByRole("button", {
+      name: /Ver y editar Participante de ensayo con un nombre largo/,
+    })
+    .click();
   // Focus stays inside the native modal, including reverse tab from its first control.
   await page.getByRole("button", { name: "Cerrar panel", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
