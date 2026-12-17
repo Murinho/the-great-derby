@@ -56,3 +56,10 @@ La fuente no fue modificada. El [snapshot M04](43754992a5b081bc8127d5a786bbc957.
 conserva el contenido recuperado; el reporte registra evidencia del código por separado.
 Las referencias visuales aprobadas fueron inspeccionadas desde Downloads/m4-1.png
 y Downloads/m4-2.png; no constituyen datos del torneo.
+
+Consulta M05 (2026-12-17): milestone y sus dos tableros visuales recuperados de
+Notion e inspeccionados; se conservaron snapshots nuevos de reglas físicas,
+lifecycle, pronósticos/liquidación y poderes. API 06.1–06.3, datos 05.1/05.3/05.4,
+aceptación y diseño público/admin se consultaron junto al código M04.
+La fuente Notion permanece sin cambios. Evidencia de implementación separada en
+[reporte M05](../runbooks/m05-report.md).

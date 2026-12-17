@@ -1,48 +1,38 @@
-import {
-  applyEconomy,
-  currentMatch,
-  privateParticipant,
-  privateBets,
-  type EconomyCommand,
-} from "./economy.js";
 import { createHash, randomInt } from "node:crypto";
 import { Character } from "@derby/contracts/auth";
-import { drawBracket } from "@derby/domain";
 import {
+  type AddRosterInput,
   AdminSnapshot,
-  EditionSnapshot,
   CommandReceipt,
-  OperationDTO,
-  InitialRating,
   type CommandType,
-  type StateChanged,
   type CreateEditionInput,
   type EditionPatch,
-  type AddRosterInput,
-  type RosterPatch,
-  type OrderInput,
   type EditionProfilePatch,
+  EditionSnapshot,
+  InitialRating,
+  OperationDTO,
+  type OrderInput,
+  type RosterPatch,
+  type StateChanged,
   type VersionInput,
 } from "@derby/contracts/tournament";
-import type { z } from "zod";
+import { drawBracket } from "@derby/domain";
 import type pg from "pg";
+import type { z } from "zod";
 import {
-  authorizeLocked,
   authorizeInEditionLocked,
+  authorizeLocked,
   transaction,
 } from "../auth/persistence.js";
 import { AuthError } from "../auth/security.js";
+import { updateParticipantProfile } from "../participants/profile.js";
 import {
-  authorizeRead,
-  bracket,
-  edition,
-  invalidateBracket,
-  readTransaction,
-  roster,
-  sceneVersion,
-  type EditionRow,
-  type RosterRow,
-} from "./persistence.js";
+  applyEconomy,
+  currentMatch,
+  type EconomyCommand,
+  privateBets,
+  privateParticipant,
+} from "./economy.js";
 import {
   editionDTO,
   participantDTO,
@@ -50,8 +40,26 @@ import {
   tournamentDTO,
   validBracket,
 } from "./mappers.js";
-import { updateParticipantProfile } from "../participants/profile.js";
+import {
+  authorizeRead,
+  bracket,
+  type EditionRow,
+  edition,
+  invalidateBracket,
+  type RosterRow,
+  readTransaction,
+  roster,
+  sceneVersion,
+} from "./persistence.js";
+import {
+  applyRace,
+  provisionalReason,
+  type RaceCommand,
+  raceProjections,
+  ranking as currentRanking,
+} from "./race.js";
 export type EditionCommand =
+  | RaceCommand
   | EconomyCommand
   | { type: "edition.updated"; body: z.infer<typeof EditionPatch> }
   | { type: "roster.added"; body: z.infer<typeof AddRosterInput> }
@@ -120,7 +128,10 @@ function databaseError(e: unknown): never {
 }
 export class EditionService {
   readonly listeners = new Set<(event: StateChanged) => void>();
-  constructor(readonly pool: pg.Pool) {}
+  constructor(
+    readonly pool: pg.Pool,
+    readonly clock: () => Date = () => new Date(),
+  ) {}
   private publish(event: StateChanged) {
     for (const listener of this.listeners) {
       try {
@@ -175,7 +186,9 @@ export class EditionService {
     type: CommandType,
     status: 200 | 201,
     participantId?: number,
-    extra: { matchId?: number; bet?: CommandReceipt["result"]["bet"] } = {},
+    extra: Partial<
+      Pick<CommandReceipt["result"], "matchId" | "bet" | "attempt" | "revision">
+    > = {},
   ) {
     const e = (
       await c.query<{ state_version: string }>(
@@ -314,6 +327,33 @@ export class EditionService {
         )
           fail("STALE_COMMAND");
         if (e.paused_at) fail("EDITION_PAUSED");
+        if (
+          command.type === "race.started" ||
+          command.type === "race.cancelled" ||
+          command.type === "race.repeated" ||
+          command.type === "result.provisional" ||
+          command.type === "settlement.confirmed"
+        ) {
+          const extra = await applyRace(
+            c,
+            e,
+            command,
+            actor,
+            key,
+            this.clock(),
+          );
+          return this.complete(
+            c,
+            key,
+            actor,
+            id,
+            command.type,
+            command.type === "race.started" ? 201 : 200,
+            undefined,
+            extra,
+          );
+        }
+
         if (
           command.type === "match.presented" ||
           command.type === "match.betting_opened" ||
@@ -750,26 +790,15 @@ export class EditionService {
         people = await roster(c, id),
         matches = await bracket(c, id),
         scene = await sceneVersion(c, id);
+      await raceProjections(c, matches, this.clock());
       const tournament = tournamentDTO(e, matches);
-      const ranking = (
-        await c.query<{ participant_id: number; wealth: string; rank: string }>(
-          "SELECT participant_id,(available_balance+committed_balance)::text wealth,rank() OVER(ORDER BY available_balance+committed_balance DESC)::text rank FROM wallets WHERE edition_id=$1 ORDER BY available_balance+committed_balance DESC,participant_id",
-          [id],
-        )
-      ).rows.map((w) => ({
-        participantId: w.participant_id,
-        displayName: people.find((p) => p.participant_id === w.participant_id)
-          ?.display_name,
-        wealth: w.wealth,
-        rank: Number(w.rank),
-        championshipEligible: false,
-      }));
+      const ranking = await currentRanking(c, id);
       const ordered = tournament.rounds.flatMap((r) => r.matches);
       const state = EditionSnapshot.parse({
         editionId: id,
         stateVersion: e.state_version,
         sceneVersion: scene,
-        serverTime: new Date().toISOString(),
+        serverTime: this.clock().toISOString(),
         edition: editionDTO(e),
         rules: {
           rulesVersion: e.rules_version,
@@ -779,7 +808,23 @@ export class EditionService {
           raceDurationSeconds: e.race_duration_seconds,
           countdownSeconds: e.countdown_seconds,
         },
-        participants: people.map(participantDTO),
+        participants: people.map((p) => {
+          const dto = participantDTO(p);
+          if (
+            ordered.some(
+              (m) =>
+                m.result?.revisionId &&
+                m.result.winnerId !== p.participant_id &&
+                [m.a, m.b].some(
+                  (s) =>
+                    s.kind === "participant" &&
+                    s.participantId === p.participant_id,
+                ),
+            )
+          )
+            dto.sportingStatus = "eliminated";
+          return dto;
+        }),
         tournament,
         currentMatch:
           ordered.find(
@@ -799,7 +844,25 @@ export class EditionService {
           matches,
           people.filter((p) => p.can_race).map((p) => p.participant_id),
         );
+      const raceMatch = state.currentMatch;
       const available = {
+        "start-attempt":
+          !!raceMatch &&
+          ["betting_closed", "repeat"].includes(raceMatch.status),
+        "cancel-countdown":
+          raceMatch?.status === "attempt_active" &&
+          raceMatch.attempt?.phase === "countdown",
+        repeat:
+          raceMatch?.status === "attempt_active" &&
+          raceMatch.attempt?.phase !== "countdown",
+        "provisional-result":
+          !!raceMatch &&
+          (["presented", "betting_closed", "repeat", "provisional"].includes(
+            raceMatch.status,
+          ) ||
+            (raceMatch.status === "attempt_active" &&
+              raceMatch.attempt?.phase !== "countdown")),
+        settle: raceMatch?.status === "provisional",
         configure: preparing,
         roster: preparing,
         generate: preparing && people.filter((p) => p.can_race).length >= 2,
@@ -822,7 +885,12 @@ export class EditionService {
       return AdminSnapshot.parse({
         publicState: state,
         config: state.rules,
-        roster: people.map(rosterDTO),
+        roster: people.map((p) => ({
+          ...rosterDTO(p),
+          sportingStatus:
+            state.participants.find((s) => s.id === p.participant_id)
+              ?.sportingStatus ?? "spectator",
+        })),
         allowedActions: Object.entries(available).map(([command, allowed]) => ({
           command,
           allowed: allowed && !e.paused_at,
@@ -831,18 +899,40 @@ export class EditionService {
               ? null
               : "No disponible en el estado actual",
         })),
-        activeAttempt: null,
-        provisionalResult: null,
+        activeAttempt:
+          state.currentMatch?.attempt?.status === "active"
+            ? state.currentMatch.attempt
+            : null,
+        provisionalResult:
+          state.currentMatch?.status === "provisional" &&
+          state.currentMatch.result
+            ? {
+                ...state.currentMatch.result,
+                reason: await provisionalReason(c, id, state.currentMatch.id),
+              }
+            : null,
         bettingCount: activeBets.length,
         activeBets,
         rollbackEligibility: {
-          targetRevisionId: null,
+          targetRevisionId:
+            ordered.find((m) => m.status === "settled")?.result?.revisionId ??
+            null,
           allowed: false,
-          reason: "No hay resultados",
+          reason: ordered.some((m) => m.result?.revisionId)
+            ? "Rollback pendiente de M06"
+            : "No hay resultados",
         },
-        recentSettlements: [],
+        recentSettlements: ordered.flatMap((m) =>
+          m.result?.revisionId ? [m.result] : [],
+        ),
         broadcastControl: {
-          scene: e.started_at ? "welcome" : null,
+          scene:
+            (
+              await c.query(
+                "SELECT scene FROM broadcast_state WHERE edition_id=$1",
+                [id],
+              )
+            ).rows[0]?.scene ?? null,
           sceneVersion: scene,
         },
       });
@@ -923,7 +1013,7 @@ export class EditionService {
         editionId: id,
         stateVersion: e.state_version,
         sceneVersion: await sceneVersion(c, id),
-        serverTime: new Date().toISOString(),
+        serverTime: this.clock().toISOString(),
       };
     });
   }

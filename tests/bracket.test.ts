@@ -1,14 +1,15 @@
 import { randomInt } from "node:crypto";
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { drawBracket } from "../packages/domain/src/index.js";
 import { validBracket } from "../apps/server/src/editions/mappers.js";
 import { canonical } from "../apps/server/src/editions/service.js";
 import {
-  InitialRating,
   DeleteHeaders,
+  InitialRating,
   RosterPatch,
 } from "../packages/contracts/src/tournament.js";
+import { drawBracket } from "../packages/domain/src/index.js";
+
 for (let n = 2; n <= 64; n++)
   test(`draw properties, N=${n}`, () => {
     fc.assert(
@@ -78,6 +79,12 @@ for (let n = 2; n <= 64; n++)
             multiplier_b_cents: null,
             profile_a_snapshot: null,
             profile_b_snapshot: null,
+            betting_closed_at: null,
+            provisional_winner_id: null,
+            provisional_attempt_id: null,
+            provisional_result_kind: null,
+            provisional_finish_ms: null,
+            provisional_timing_method: null,
           };
         });
         expect(validBracket(rows, ids)).toBe(true);

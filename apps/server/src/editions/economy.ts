@@ -1,23 +1,23 @@
-import type pg from "pg";
-import { matchEstimates } from "@derby/domain";
 import {
+  AdminParticipantDetail,
   BetDTO,
   BetInput,
   DelegatedBetInput,
   FrozenOdds,
   ParticipantSnapshot,
-  AdminParticipantDetail,
 } from "@derby/contracts/tournament";
+import { matchEstimates } from "@derby/domain";
+import type pg from "pg";
 import type { z } from "zod";
 import { AuthError } from "../auth/security.js";
+import { participantDTO } from "./mappers.js";
 import {
   bracket,
-  roster,
-  sceneVersion,
   type EditionRow,
   type MatchRow,
+  roster,
+  sceneVersion,
 } from "./persistence.js";
-import { participantDTO } from "./mappers.js";
 export type EconomyCommand =
   | {
       type: "match.presented" | "match.betting_opened";
@@ -239,16 +239,27 @@ export async function privateParticipant(
   const current = currentMatch(await bracket(c, e.id));
   const ledger = (
     await c.query(
-      "SELECT id,kind,available_delta,committed_delta,match_id,bet_id,operation_id,created_at FROM wallet_transactions WHERE edition_id=$1 AND participant_id=$2 ORDER BY id DESC",
+      "SELECT id,kind,available_delta,committed_delta,match_id,bet_id,settlement_revision_id,operation_id,created_at FROM wallet_transactions WHERE edition_id=$1 AND participant_id=$2 ORDER BY id DESC",
       [e.id, owner],
     )
   ).rows;
+  const identity = participantDTO(p);
+  if (
+    p.can_race &&
+    (
+      await c.query(
+        "SELECT 1 FROM settlement_revisions r JOIN matches m ON m.id=r.match_id WHERE r.edition_id=$1 AND r.is_effective AND r.kind IN ('physical','forfeit') AND r.winner_id<>$2 AND $2 IN(m.participant_a_id,m.participant_b_id) LIMIT 1",
+        [e.id, owner],
+      )
+    ).rowCount
+  )
+    identity.sportingStatus = "eliminated";
   const snapshot = ParticipantSnapshot.parse({
     editionId: e.id,
     stateVersion: e.state_version,
     sceneVersion: await sceneVersion(c, e.id),
     serverTime: new Date().toISOString(),
-    identity: participantDTO(p),
+    identity,
     wallet:
       p.can_bet && wallet
         ? {
@@ -284,6 +295,7 @@ export async function privateParticipant(
       committedDelta: t.committed_delta,
       matchId: t.match_id,
       betId: t.bet_id,
+      revisionId: t.settlement_revision_id,
       operationId: t.operation_id,
       timestamp: t.created_at.toISOString(),
     })),
@@ -315,7 +327,7 @@ export async function privateBets(
 ) {
   const rows = (
     await c.query(
-      "SELECT b.id,b.match_id,b.owner_id,b.selected_participant_id,b.amount,b.power_factor,b.status,b.settlement_revision_id,CASE WHEN b.selected_participant_id=m.participant_a_id THEN m.multiplier_a_cents ELSE m.multiplier_b_cents END multiplier_cents FROM bets b JOIN matches m ON m.id=b.match_id WHERE b.edition_id=$1 AND ($2::int IS NULL OR b.owner_id=$2) AND ($3::int IS NULL OR b.match_id=$3) ORDER BY b.id DESC",
+      "SELECT b.id,b.match_id,b.owner_id,b.selected_participant_id,b.amount,b.power_factor,b.status,b.settlement_revision_id,(SELECT t.available_delta FROM wallet_transactions t WHERE t.bet_id=b.id AND t.settlement_revision_id=b.settlement_revision_id) payout,CASE WHEN b.selected_participant_id=m.participant_a_id THEN m.multiplier_a_cents ELSE m.multiplier_b_cents END multiplier_cents FROM bets b JOIN matches m ON m.id=b.match_id WHERE b.edition_id=$1 AND ($2::int IS NULL OR b.owner_id=$2) AND ($3::int IS NULL OR b.match_id=$3) ORDER BY b.id DESC",
       [id, owner ?? null, match ?? null],
     )
   ).rows;
@@ -329,7 +341,7 @@ export async function privateBets(
       multiplierCents: b.multiplier_cents,
       powerFactor: b.power_factor,
       status: b.status,
-      payout: null,
+      payout: b.payout ?? null,
       revisionId: b.settlement_revision_id,
     }),
   );

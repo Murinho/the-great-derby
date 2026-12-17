@@ -1,27 +1,28 @@
+import { RaceClock, RaceLifecycle, RaceResult } from "./race-lifecycle.js";
 import "./predictions.css";
-import { ParticipantDTO, LookupInput } from "@derby/contracts/auth";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { z } from "zod";
+import { LookupInput, ParticipantDTO } from "@derby/contracts/auth";
 import {
-  BetInput,
-  ParticipantSnapshot,
   AdminParticipantDetail,
-  type EditionSnapshot,
   type AdminSnapshot,
+  BetInput,
+  type EditionSnapshot,
+  ParticipantSnapshot,
 } from "@derby/contracts/tournament";
 import { matchEstimates, predictionPreview } from "@derby/domain";
-import { CharacterPreview } from "./character.js";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import type { z } from "zod";
 import { compactRating, FocusPanel } from "./admin-ui.js";
+import { CharacterPreview } from "./character.js";
+import { useSession } from "./lib/auth.js";
 import { request } from "./lib/http.js";
 import {
+  type EditionCommandController,
   useCommand,
   useEdition,
   useSelectedEdition,
-  type EditionCommandController,
 } from "./lib/tournament.js";
-import { useSession } from "./lib/auth.js";
-import { Tournament, CommandStatus } from "./tournament.js";
+import { CommandStatus, Tournament } from "./tournament.js";
 
 type Private = z.infer<typeof ParticipantSnapshot>;
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
@@ -36,6 +37,11 @@ const statusLabel: Record<string, string> = {
   presented: "Presentado",
   betting_open: "Apuestas abiertas",
   betting_closed: "Apuestas cerradas",
+  attempt_active: "Intento en curso",
+  repeat: "Repetición",
+  provisional: "Resultado provisional",
+  settled: "Liquidado",
+  locked: "Resultado confirmado",
 };
 function riders(state: EditionSnapshot, m: Match) {
   return [m.a, m.b].flatMap((slot, i) => {
@@ -84,7 +90,7 @@ function Competitors({
             <span>Elo: {compactRating(p.rating)}</span>
             <span>
               {probability
-                ? `${((BigInt(probability.replace(".", "")) * 10000n) / 10n ** 30n).toString().padStart(3, "0").replace(/(..)$/, ".$1")}% estimado`
+                ? `${((BigInt(probability.replace(".", "")) * 10000n) / 10n ** 30n).toString().padStart(3, "0").replace(/(..)$/, ".$1")}% de ganar`
                 : "Probabilidad pendiente"}
             </span>
             <b>{multiplier ? odds(multiplier) : "Cuota pendiente"}</b>
@@ -158,7 +164,47 @@ export function RaceControl({
     [lookupPending, setLookupPending] = useState(false);
   const match = state.currentMatch ?? state.nextMatch;
   const detail = usePrivate(actor, state.editionId, owner ?? 0);
-  if (!match) return <p>No hay una carrera disponible.</p>;
+  if (!match)
+    return (
+      <RaceLifecycle
+        state={state}
+        admin={admin}
+        command={command}
+        fresh={fresh}
+      />
+    );
+  const settled = state.tournament.rounds
+    .flatMap((r) => r.matches)
+    .some((m) => m.status === "settled");
+  if (!state.currentMatch && settled)
+    return (
+      <>
+        <RaceLifecycle
+          state={state}
+          admin={admin}
+          command={command}
+          fresh={fresh}
+        />
+        {admin.allowedActions.some(
+          (a) => a.command === "present" && a.allowed,
+        ) && (
+          <button
+            type="button"
+            className="primary"
+            disabled={command.blocked || !fresh}
+            onClick={() =>
+              void command.submit(
+                `/api/admin/editions/${state.editionId}/matches/${match.id}/present`,
+                "POST",
+                { expectedStateVersion: state.stateVersion },
+              )
+            }
+          >
+            Presentar siguiente carrera
+          </button>
+        )}
+      </>
+    );
   const action = (
     {
       scheduled: ["present", "Presentar"],
@@ -180,18 +226,29 @@ export function RaceControl({
             {statusLabel[match.status] ?? match.status}
           </span>
         </div>
-        <Competitors state={state} match={match} />
-        <p className="odds-caption">
-          {match.odds
-            ? "Cuotas fijas desde la apertura."
-            : "Estimaciones provisionales. Las cuotas se fijan al abrir apuestas."}
-        </p>
+        {match.status !== "provisional" && (
+          <Competitors state={state} match={match} />
+        )}
+        {match.status !== "provisional" && (
+          <p className="odds-caption">
+            {match.odds
+              ? "Cuotas fijas desde la apertura."
+              : "Estimaciones provisionales. Las cuotas se fijan al abrir apuestas."}
+          </p>
+        )}
         <div className="prediction-count">
-          <strong>{admin.bettingCount} pronósticos registrados</strong>
-          <span>Participar es opcional.</span>
+          <strong>
+            {admin.bettingCount}{" "}
+            {admin.bettingCount === 1
+              ? "pronóstico registrado"
+              : "pronósticos registrados"}
+          </strong>
+          {match.status === "betting_open" && (
+            <span>Participar es opcional.</span>
+          )}
         </div>
       </section>
-      <div className="race-actions">
+      <div className={`race-actions ${action ? "" : "empty"}`}>
         {match.status === "betting_open" && (
           <button
             type="button"
@@ -220,12 +277,12 @@ export function RaceControl({
           </button>
         )}
       </div>
-      {match.status === "betting_closed" && (
-        <p className="notice">
-          Apuestas cerradas definitivamente. Los pronósticos esperan el
-          resultado oficial.
-        </p>
-      )}
+      <RaceLifecycle
+        state={state}
+        admin={admin}
+        command={command}
+        fresh={fresh}
+      />
       <FocusPanel
         open={drawer}
         title="Registrar pronóstico"
@@ -380,14 +437,56 @@ function PredictionForm({
     command.receipt?.result.bet?.ownerId === person.identity.id &&
     command.receipt.result.bet.matchId === match.id
   )
-    return <Receipt command={command} />;
+    return (
+      <>
+        <RaceClock match={match} serverTime={state.serverTime} />
+        {match.result && <RaceResult match={match} state={state} />}
+        <Receipt command={command} />
+      </>
+    );
   if (bet)
     return (
       <article className="panel">
+        <RaceClock match={match} serverTime={state.serverTime} />
+        {match.result && <RaceResult match={match} state={state} />}
         <h2>Ya tienes un pronóstico confirmado</h2>
         <p>{coins(bet.amount)} DC · Esperando resultado oficial.</p>
+        <p>
+          Tu elección:{" "}
+          {
+            state.participants.find((p) => p.id === bet.selectedParticipantId)
+              ?.displayName
+          }
+        </p>
+        <p>
+          Retorno posible:{" "}
+          {coins(
+            predictionPreview(
+              BigInt(bet.amount),
+              BigInt(bet.multiplierCents),
+              bet.powerFactor,
+            ).totalReturn.toString(),
+          )}{" "}
+          DC · Se aplicará solo al confirmar el resultado.
+        </p>
+        {match.status === "repeat" && (
+          <p>
+            El intento se repetirá. Tu pronóstico y poder siguen reservados.
+          </p>
+        )}
         <p>No se puede editar ni cancelar.</p>
       </article>
+    );
+  if (match.status !== "betting_open" && !delegated)
+    return (
+      <>
+        <RaceClock match={match} serverTime={state.serverTime} />
+        {match.result && <RaceResult match={match} state={state} />}
+        <p>
+          No registraste un pronóstico para esta carrera. Las apuestas están
+          cerradas.
+        </p>
+      </>
     );
   if (!wallet)
     return (
@@ -440,6 +539,8 @@ function PredictionForm({
         </p>
       )}
       <h2>{review ? "Revisar pronóstico" : "Mi pronóstico"}</h2>
+      <RaceClock match={match} serverTime={state.serverTime} />
+      {match.result && <RaceResult match={match} state={state} />}
       <p className="status-chip">
         {statusLabel[match.status] ?? match.status} · C{match.id}
       </p>
@@ -556,17 +657,10 @@ function PredictionForm({
             <dd>{coins(preview.loss.toString())} DC</dd>
             {enough && (
               <>
-                <dt>Disponible después</dt>
+                <dt>Saldo restante</dt>
                 <dd>
                   {coins(
                     (BigInt(wallet.available) - BigInt(amount)).toString(),
-                  )}{" "}
-                  DC
-                </dd>
-                <dt>Reservado después</dt>
-                <dd>
-                  {coins(
-                    (BigInt(wallet.committed) + BigInt(amount)).toString(),
                   )}{" "}
                   DC
                 </dd>
@@ -608,6 +702,57 @@ function PredictionForm({
     </div>
   );
 }
+function OwnPending({
+  person,
+  state,
+}: {
+  person: Private;
+  state: EditionSnapshot;
+}) {
+  const bet = person.betHistory.find(
+    (b) => b.matchId === state.currentMatch?.id,
+  );
+  return (
+    <article className="panel">
+      <h3>Tu pronóstico</h3>
+      {bet ? (
+        <>
+          <p>
+            Tu selección:{" "}
+            {
+              state.participants.find((p) => p.id === bet.selectedParticipantId)
+                ?.displayName
+            }
+          </p>
+          <p>
+            {coins(bet.amount)} DC · {odds(bet.multiplierCents)} ·{" "}
+            {bet.powerFactor === 1 ? "Sin poder" : `×${bet.powerFactor}`}
+          </p>
+          <p>
+            Retorno posible:{" "}
+            {coins(
+              predictionPreview(
+                BigInt(bet.amount),
+                BigInt(bet.multiplierCents),
+                bet.powerFactor,
+              ).totalReturn.toString(),
+            )}{" "}
+            DC
+          </p>
+          <p>Se aplicará solo al confirmar el resultado.</p>
+        </>
+      ) : (
+        <p>No registraste un pronóstico para esta carrera.</p>
+      )}
+      {person.wallet && (
+        <p>
+          Disponible {coins(person.wallet.available)} DC · Reservado{" "}
+          {coins(person.wallet.committed)} DC
+        </p>
+      )}
+    </article>
+  );
+}
 function Balance({
   person,
   state,
@@ -641,6 +786,13 @@ function Balance({
         <p>No tienes billetera en esta edición.</p>
       )}
       <p>Tu total incluye los pronósticos pendientes.</p>
+      {state.tournament.rounds
+        .flatMap((r) => r.matches)
+        .filter((m) => m.result)
+        .slice(-1)
+        .map((m) => (
+          <RaceResult key={m.id} match={m} state={state} />
+        ))}
       <h3>Mis pronósticos</h3>
       {!person.betHistory.length && <p>Aún no hay pronósticos.</p>}
       {person.betHistory.map((b) => (
@@ -649,7 +801,11 @@ function Balance({
             C{b.matchId} ·{" "}
             {b.status === "confirmed"
               ? "Confirmado · Esperando resultado"
-              : b.status}
+              : {
+                  won: "Pronóstico ganado",
+                  lost: "Pronóstico perdido",
+                  voided: "Pronóstico reembolsado",
+                }[b.status]}
           </strong>
           <p>
             Tu elección:{" "}
@@ -663,16 +819,24 @@ function Balance({
             {b.powerFactor === 1 ? "Sin poder" : `×${b.powerFactor}`}
           </p>
           <p>
-            Retorno posible:{" "}
+            {b.payout === null ? "Retorno posible: " : "Retorno total: "}
             {coins(
-              predictionPreview(
-                BigInt(b.amount),
-                BigInt(b.multiplierCents),
-                b.powerFactor,
-              ).totalReturn.toString(),
+              b.payout ??
+                predictionPreview(
+                  BigInt(b.amount),
+                  BigInt(b.multiplierCents),
+                  b.powerFactor,
+                ).totalReturn.toString(),
             )}{" "}
             DC
           </p>
+          {b.payout !== null && (
+            <p>
+              {b.status === "voided"
+                ? "Devolución íntegra · Poder disponible"
+                : `Ganancia / pérdida neta: ${coins((BigInt(b.payout) - BigInt(b.amount)).toString())} DC · ${b.powerFactor === 1 ? "Sin poder" : "Poder consumido"}`}
+            </p>
+          )}
         </article>
       ))}
       <h3>Movimientos</h3>
@@ -684,7 +848,12 @@ function Balance({
               ? "Crédito inicial"
               : t.kind === "bet_reserved"
                 ? "Reserva del pronóstico"
-                : t.kind}
+                : {
+                    bet_won: "Liquidación · Pronóstico ganado",
+                    bet_lost: "Liquidación · Pronóstico perdido",
+                    bet_refunded: "Devolución de pronóstico",
+                    settlement_reversed: "Compensación de liquidación",
+                  }[t.kind]}
           </strong>
           <p>
             {coins(t.availableDelta)} DC disponibles · {coins(t.committedDelta)}{" "}
@@ -745,7 +914,16 @@ function PlayerWorkspace({
         ))}
       </nav>
       {tab === "tournament" ? (
-        <Tournament />
+        <Tournament
+          personalSummary={
+            person.data &&
+            state.data?.state.currentMatch?.result &&
+            !state.data.state.currentMatch.result.revisionId &&
+            person.data.stateVersion === state.data.state.stateVersion ? (
+              <OwnPending person={person.data} state={state.data.state} />
+            ) : undefined
+          }
+        />
       ) : (
         <div className="prediction-page">
           <label>

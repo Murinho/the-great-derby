@@ -1,3 +1,4 @@
+import { registerRaceCases } from "./race-cases.js";
 import { registerEconomyCases } from "./economy-cases.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -586,7 +587,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       /00004|BCDEFGHJKL|fictional-admin-secret/,
     );
     await app.ready();
-    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(32);
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(37);
     expect(
       Object.values(app.swagger().paths ?? {}).reduce(
         (total, path) =>
@@ -596,7 +597,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
           ).length,
         0,
       ),
-    ).toBe(35);
+    ).toBe(40);
   } finally {
     await app.close();
     await authPool.end();
@@ -608,3 +609,5 @@ registerAuthCases(url);
 registerTournamentCases(url);
 
 registerEconomyCases(url);
+
+registerRaceCases(url);

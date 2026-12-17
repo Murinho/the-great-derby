@@ -4,15 +4,15 @@ import {
   CommandReceipt,
   EditionSnapshot,
   EditionsDTO,
-  OperationDTO,
-  StateChanged,
   Heartbeat,
+  OperationDTO,
   SessionRevoked,
+  StateChanged,
 } from "@derby/contracts/tournament";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { z } from "zod";
 import { useSearchParams } from "react-router";
+import { z } from "zod";
 import { HttpError, request } from "./http.js";
 export const INTENT_PREFIX = "derby.intent:";
 const Intent = z.strictObject({
@@ -20,7 +20,7 @@ const Intent = z.strictObject({
   path: z
     .string()
     .regex(
-      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/start|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
+      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/start|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets|start-attempt|cancel-countdown|repeat|provisional-result|settle))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
     ),
   method: z.enum(["POST", "PATCH", "DELETE"]),
   body: z.json().optional(),

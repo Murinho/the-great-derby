@@ -1,19 +1,20 @@
 import { z } from "zod";
+import { Character, ProfileInput } from "./auth.js";
 import {
   Coins,
   Elo,
   Id,
+  LedgerDelta,
+  MultiplierCents,
   OperationId,
+  PositiveCoins,
+  PowerFactor,
+  Probability,
   SceneVersion,
   StateVersion,
   Timestamp,
-  PositiveCoins,
-  MultiplierCents,
-  Probability,
-  PowerFactor,
-  LedgerDelta,
 } from "./index.js";
-import { Character, ProfileInput } from "./auth.js";
+
 const DisplayName = ProfileInput.shape.defaultDisplayName;
 const Nickname = ProfileInput.shape.defaultNickname;
 export const EditionStatus = z.enum([
@@ -193,6 +194,7 @@ export const ParticipantSnapshot = z.strictObject({
       committedDelta: LedgerDelta,
       matchId: Id.nullable(),
       betId: Id.nullable(),
+      revisionId: Id.nullable(),
       operationId: OperationId,
       timestamp: Timestamp,
     }),
@@ -211,6 +213,97 @@ export const AdminParticipantDetail = ParticipantSnapshot.extend({
       disabled: z.boolean(),
     })
     .nullable(),
+});
+export const RetryReason = z.enum([
+  "timeout",
+  "both_failed",
+  "tie",
+  "false_start",
+  "external_interference",
+  "arbitration_uncertain",
+  "other",
+]);
+export const StartAttemptInput = VersionInput.extend({
+  expectedState: z.enum(["betting_closed", "repeat"]),
+});
+export const AttemptInput = VersionInput.extend({ expectedAttemptId: Id });
+export const RepeatInput = AttemptInput.extend({
+  reason: RetryReason,
+  explanation: z.string().trim().min(1).max(1000).optional(),
+}).refine((v) => v.reason !== "other" || !!v.explanation);
+const measurement = {
+  observedFinishMs: z.number().int().min(0).max(120000).nullable(),
+  timingMethod: z.string().trim().min(1).max(40).nullable(),
+};
+export const ProvisionalInput = z
+  .discriminatedUnion("kind", [
+    VersionInput.extend({
+      kind: z.literal("physical"),
+      winnerId: Id,
+      expectedAttemptId: Id,
+      ...measurement,
+    }),
+    VersionInput.extend({
+      kind: z.literal("forfeit"),
+      winnerId: Id,
+      expectedAttemptId: Id.nullable(),
+      reason: z.string().trim().min(1).max(1000),
+    }),
+  ])
+  .refine(
+    (v) =>
+      v.kind !== "physical" ||
+      (v.observedFinishMs === null) === (v.timingMethod === null),
+  );
+export const SettleInput = VersionInput.extend({
+  expectedRevision: z.number().int().min(0),
+  expectedWinnerId: Id,
+  expectedAttemptId: Id.nullable(),
+});
+export const AttemptDTO = z.strictObject({
+  id: Id,
+  attemptNumber: z.number().int().positive(),
+  status: z.enum([
+    "active",
+    "cancelled_before_start",
+    "repeated",
+    "completed",
+    "abandoned",
+  ]),
+  countdownStartedAt: Timestamp,
+  startsAt: Timestamp,
+  deadlineAt: Timestamp,
+  endedAt: Timestamp.nullable(),
+  terminationReason: z.string().nullable(),
+  phase: z.enum(["countdown", "racing", "expired", "ended"]),
+});
+export const RankingRow = z.strictObject({
+  participantId: Id,
+  displayName: DisplayName,
+  wealth: Coins,
+  rank: z.number().int().positive(),
+  championshipEligible: z.boolean(),
+});
+export const LeaderboardSnapshot = z.strictObject({
+  schemaVersion: z.literal(1),
+  ranking: z.array(RankingRow),
+});
+export const ResultDTO = z.strictObject({
+  kind: z.enum(["physical", "forfeit"]),
+  winnerId: Id,
+  attemptId: Id.nullable(),
+  ...measurement,
+  revisionId: Id.nullable(),
+  revisionNumber: z.number().int().positive().nullable(),
+  ratingABefore: Elo,
+  ratingBBefore: Elo,
+  ratingAAfter: Elo.nullable(),
+  ratingBAfter: Elo.nullable(),
+  processedPredictions: z.number().int().nonnegative().nullable(),
+  profileA: PublicParticipant,
+  profileB: PublicParticipant,
+  rankingBefore: z.array(RankingRow).nullable(),
+  rankingAfter: z.array(RankingRow).nullable(),
 });
 export const MatchDTO = z.strictObject({
   id: Id,
@@ -232,8 +325,9 @@ export const MatchDTO = z.strictObject({
     "voided_pending_resolution",
   ]),
   odds: FrozenOdds.nullable(),
-  result: z.null(),
-  attempt: z.null(),
+  result: ResultDTO.nullable(),
+  attempt: AttemptDTO.nullable(),
+  attempts: z.array(AttemptDTO).default([]),
 });
 export const TournamentDTO = z.strictObject({
   confirmedAt: Timestamp.nullable(),
@@ -251,13 +345,6 @@ export const TournamentDTO = z.strictObject({
       destinationSlot: z.union([z.literal(1), z.literal(2)]),
     }),
   ),
-});
-export const RankingRow = z.strictObject({
-  participantId: Id,
-  displayName: DisplayName,
-  wealth: Coins,
-  rank: z.number().int().positive(),
-  championshipEligible: z.boolean(),
 });
 export const EditionSnapshot = z.strictObject({
   editionId: Id,
@@ -296,6 +383,11 @@ export const AllowedActions = z.array(
       "present",
       "open-betting",
       "close-betting",
+      "start-attempt",
+      "cancel-countdown",
+      "repeat",
+      "provisional-result",
+      "settle",
     ]),
     allowed: z.boolean(),
     reason: z.string().nullable(),
@@ -306,18 +398,20 @@ export const AdminSnapshot = z.strictObject({
   config: EditionSnapshot.shape.rules,
   roster: z.array(RosterDTO),
   allowedActions: AllowedActions,
-  activeAttempt: z.null(),
-  provisionalResult: z.null(),
+  activeAttempt: AttemptDTO.nullable(),
+  provisionalResult: ResultDTO.extend({
+    reason: z.string().nullable(),
+  }).nullable(),
   bettingCount: z.number().int().nonnegative(),
   activeBets: z.array(BetDTO),
   rollbackEligibility: z.strictObject({
-    targetRevisionId: z.null(),
+    targetRevisionId: Id.nullable(),
     allowed: z.literal(false),
     reason: z.string(),
   }),
-  recentSettlements: z.array(z.never()),
+  recentSettlements: z.array(ResultDTO),
   broadcastControl: z.strictObject({
-    scene: z.literal("welcome").nullable(),
+    scene: z.string().nullable(),
     sceneVersion: SceneVersion,
   }),
 });
@@ -337,6 +431,11 @@ export const CommandType = z.enum([
   "match.betting_closed",
   "bet.confirmed",
   "bet.delegated",
+  "race.started",
+  "race.cancelled",
+  "race.repeated",
+  "result.provisional",
+  "settlement.confirmed",
 ]);
 export const CommandReceipt = z.strictObject({
   operationId: OperationId,
@@ -349,6 +448,8 @@ export const CommandReceipt = z.strictObject({
     command: CommandType,
     matchId: Id.optional(),
     bet: BetDTO.optional(),
+    attempt: AttemptDTO.optional(),
+    revision: ResultDTO.optional(),
   }),
 });
 export const OperationDTO = z.strictObject({

@@ -1,8 +1,8 @@
 # Gran Derby Navideño 2026
 
 Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
-sin valor monetario. M01–M04 implementados localmente: acceso, cuentas, preparación de torneo,
-bracket, inicio atómico, SSE, cuotas y reservas de pronósticos. Evidencia local en
+sin valor monetario. M01–M05 implementados localmente: acceso, cuentas, preparación de torneo,
+bracket, inicio atómico, SSE, cuotas, intentos y liquidación de pronósticos. Evidencia local en
 [reporte M02](docs/runbooks/m02-report.md) y [reporte M03](docs/runbooks/m03-report.md).
 Validación cloud separada, aún no autorizada.
 
@@ -36,8 +36,8 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI incluye 35 métodos sobre 32 paths. M04 permite pronósticos y cuotas
-congeladas; liquidación, pagos, resultados y cambios efectivos de Elo corresponden a M05.
+variables descritas abajo. OpenAPI 0.5.0 incluye 40 métodos sobre 37 paths. M05 añade intentos, resultados y
+liquidación atómica con cambios efectivos de Elo.
 
 ## Variables
 
@@ -96,10 +96,10 @@ DDL ni UPDATE/DELETE/TRUNCATE de `wallet_transactions`; no hacerlo miembro del o
 ```sh
 NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
-docker build -t derby:m04 .
+docker build -t derby:m05 .
 docker run --rm --name derby-m03 -p 3200:3000 \
   --env-file .env \
-  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m04
+  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m05
 curl --fail http://localhost:3200/health/live
 curl --fail http://localhost:3200/health/ready
 curl --fail http://localhost:3200/admin
@@ -215,7 +215,7 @@ SVG local y fallback; no editor avanzado ni fotografías.
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
 en secuencia y exclusivamente sobre bases descartables `*_test`. Integración
 incluye pruebas de terminal con Python 3 (stdlib pty, macOS/Linux). Docker requiere
-haber ejecutado `docker build -t derby:m04 .`; el smoke crea un rol efímero
+haber ejecutado `docker build -t derby:m05 .`; el smoke crea un rol efímero
 restringido, prueba auth y torneo/inicio/recibos por HTTP y retira rol/contenedor
 al terminar.
 Nunca usar estas credenciales ficticias en una base real. CI incorpora el smoke;
@@ -318,3 +318,25 @@ usa la misma base descartable `*_test`. `pnpm test:e2e:m04` prepara esa base igu
 que la suite general. WebKit requiere HTTPS local y `E2E_ORIGIN`/`E2E_BROWSER=webkit`;
 no quitar Secure ni CSRF para probarlo. El proxy/certificado de ensayo es temporal.
 No se añade ningún endpoint de preview ni migración; se reutilizan las 14 tablas.
+
+## M05 — Carrera y liquidación
+
+[Reporte y evidencia M05](docs/runbooks/m05-report.md) y
+[contratos implementados](docs/runbooks/m05-contracts.md). En Control de carrera:
+cerrar apuestas → iniciar cuenta de 3 s → carrera de hasta 120 s → registrar
+resultado → revisar/editar → confirmar. Confirmar liquida todo atómicamente;
+no existe un pago posterior. La cuenta y el límite se derivan de timestamps
+persistidos y no se reinician al recargar. El reloj nunca elige al ganador.
+Repetir conserva cuotas, reservas y poderes con apuestas cerradas.
+
+Retiro antes de apertura o después de cierre: motivo requerido, avance del oponente,
+reembolso y liberación de poderes, sin cambio de Elo. Sin apertura no hay momios
+ficticios. El participante distingue provisional, ganado, perdido, reembolsado y
+sin pronóstico; los saldos solo cambian al confirmar en el servidor.
+
+`pnpm test:e2e:m05` prepara la misma base dedicada `*_test`: ejecutar en secuencia
+con integración, E2E general/M04 y Docker. Para WebKit:
+`E2E_ORIGIN=https://localhost:3443 E2E_BROWSER=webkit pnpm test:e2e:m05`, usando el
+proxy HTTPS temporal descrito en el reporte, sin debilitar cookies u Origin.
+Docker M05: `docker build -t derby:m05 .` y `TEST_DATABASE_URL=... pnpm test:docker`.
+Rollback, anulación oficial y cierre definitivo permanecen sin implementar (M06).

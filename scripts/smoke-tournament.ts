@@ -221,6 +221,52 @@ assert.equal(
   (await snapshot()).publicState.currentMatch?.status,
   "betting_closed",
 );
+await call(
+  `${A}/matches/${match.id}/provisional-result`,
+  "POST",
+  {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    kind: "forfeit",
+    winnerId: selected,
+    expectedAttemptId: null,
+    reason: "Retiro de ensayo Docker",
+  },
+  randomUUID(),
+);
+const settleKey = randomUUID(),
+  settleBody = {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    expectedRevision: 0,
+    expectedWinnerId: selected,
+    expectedAttemptId: null,
+  };
+const settled = CommandReceipt.parse(
+  await (
+    await call(`${A}/matches/${match.id}/settle`, "POST", settleBody, settleKey)
+  ).json(),
+);
+assert.ok(settled.result.revision?.revisionId);
+assert.equal(settled.result.revision?.kind, "forfeit");
+assert.deepEqual(
+  await (
+    await call(`${A}/matches/${match.id}/settle`, "POST", settleBody, settleKey)
+  ).json(),
+  settled,
+);
+const refunded = AdminParticipantDetail.parse(
+  await (await call(`${A}/participants/${owner.id}`)).json(),
+);
+assert.deepEqual(refunded.wallet, {
+  available: "1000",
+  committed: "0",
+  wealth: "1000",
+});
+assert.equal(refunded.betHistory[0]?.payout, "100");
+assert.equal(refunded.powers.find((p) => p.factor === 2)?.status, "available");
+assert.equal(
+  refunded.walletTransactions.filter((t) => t.kind === "bet_refunded").length,
+  1,
+);
 console.log(
-  "Docker M03/M04 setup, betting, exact reservation, private detail and receipt replay passed with restricted runtime",
+  "Docker M03/M04/M05 setup, prediction, atomic forfeit refund and settlement replay passed with restricted runtime",
 );

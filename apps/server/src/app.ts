@@ -44,7 +44,7 @@ export function buildApp(
   });
   app.register(swagger, {
     openapi: {
-      info: { title: "Gran Derby Navideño", version: "0.3.0" },
+      info: { title: "Gran Derby Navideño", version: "0.5.0" },
       components: {
         securitySchemes: {
           sessionCookie: {

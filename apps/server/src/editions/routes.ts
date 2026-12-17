@@ -1,36 +1,41 @@
 import { ErrorEnvelope } from "@derby/contracts";
 import {
-  AdminSnapshot,
-  ParticipantSnapshot,
+  AddRosterInput,
   AdminParticipantDetail,
+  AdminSnapshot,
+  AttemptInput,
   BetInput,
-  DelegatedBetInput,
   CloseBettingInput,
-  MatchParams,
-  EditionSnapshot,
-  EditionsDTO,
+  CommandHeaders,
   CommandReceipt,
   CreateEditionInput,
-  EditionPatch,
-  AddRosterInput,
-  RosterPatch,
-  EditionProfilePatch,
-  OrderInput,
-  VersionInput,
-  EditionParams,
-  RosterParams,
-  OperationParams,
-  CommandHeaders,
+  DelegatedBetInput,
   DeleteHeaders,
+  EditionParams,
+  EditionPatch,
+  EditionProfilePatch,
+  EditionSnapshot,
+  EditionsDTO,
+  MatchParams,
   OperationDTO,
+  OperationParams,
+  OrderInput,
+  ParticipantSnapshot,
+  ProvisionalInput,
+  RepeatInput,
+  RosterParams,
+  RosterPatch,
+  SettleInput,
+  StartAttemptInput,
+  VersionInput,
 } from "@derby/contracts/tournament";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requestToken } from "../auth/routes.js";
 import { AuthError } from "../auth/security.js";
-import { EditionService } from "./service.js";
 import type { AuthService } from "../auth/service.js";
+import { EditionService } from "./service.js";
 export async function registerEditions(
   app: FastifyInstance,
   auth: AuthService,
@@ -419,6 +424,40 @@ export async function registerEditions(
         ),
       ),
   );
+
+  for (const [path, type, body] of [
+    ["start-attempt", "race.started", StartAttemptInput],
+    ["cancel-countdown", "race.cancelled", AttemptInput],
+    ["repeat", "race.repeated", RepeatInput],
+    ["provisional-result", "result.provisional", ProvisionalInput],
+    ["settle", "settlement.confirmed", SettleInput],
+  ] as const)
+    api.post(
+      `${A}/matches/:matchId/${path}`,
+      {
+        schema: {
+          params: MatchParams,
+          body,
+          headers: CommandHeaders,
+          response: { 200: CommandReceipt, 201: CommandReceipt, ...errors },
+        },
+      },
+      async (req, reply) => {
+        // Each schema is paired with its command discriminator above.
+        const command = {
+          type,
+          matchId: req.params.matchId,
+          body: req.body,
+        } as import("./race.js").RaceCommand;
+        const r = await service.command(
+          requestToken(req),
+          req.params.editionId,
+          req.headers["idempotency-key"],
+          command,
+        );
+        return reply.code(r.status).send(r.receipt);
+      },
+    );
   const closeStreams = new Set<() => void>();
   // close before Fastify waits for long-lived sockets.
   app.addHook("preClose", async () => {

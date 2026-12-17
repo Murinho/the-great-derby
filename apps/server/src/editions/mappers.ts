@@ -1,13 +1,13 @@
-import { frozenOdds } from "./economy.js";
 import { Character, DEFAULT_CHARACTER } from "@derby/contracts/auth";
 import {
   EditionDTO,
+  MatchDTO,
   PublicParticipant,
   RosterDTO,
-  MatchDTO,
   TournamentDTO,
 } from "@derby/contracts/tournament";
-import type { EditionRow, RosterRow, MatchRow } from "./persistence.js";
+import { frozenOdds } from "./economy.js";
+import type { EditionRow, MatchRow, RosterRow } from "./persistence.js";
 export function editionDTO(e: EditionRow) {
   return EditionDTO.parse({
     id: e.id,
@@ -61,8 +61,9 @@ export function tournamentDTO(e: EditionRow, rows: MatchRow[]) {
       b: slot(2),
       status: m.status,
       odds: frozenOdds(m),
-      result: null,
-      attempt: null,
+      result: m.result ?? null,
+      attempt: m.attempts?.at(-1) ?? null,
+      attempts: m.attempts ?? [],
     });
   });
   const roundNumbers = [...new Set(matches.map((m) => m.roundNumber))].sort(

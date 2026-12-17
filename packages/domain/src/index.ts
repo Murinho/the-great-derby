@@ -78,4 +78,5 @@ export function drawBracket(
   }
   return matches;
 }
-export { matchEstimates, eloAfter, predictionPreview } from "./economy.js";
+export { eloAfter, matchEstimates, predictionPreview } from "./economy.js";
+export { attemptPhase } from "./race.js";

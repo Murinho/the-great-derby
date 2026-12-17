@@ -1,7 +1,7 @@
+import type { SessionDTO } from "@derby/contracts/auth";
 import type pg from "pg";
 import { tokenDigest } from "../auth/credentials.js";
 import { AuthError } from "../auth/security.js";
-import type { SessionDTO } from "@derby/contracts/auth";
 export interface EditionRow {
   id: number;
   year: number;
@@ -53,6 +53,20 @@ export interface MatchRow {
   profile_a_snapshot: unknown;
   profile_b_snapshot: unknown;
   betting_opened_at: Date | null;
+  betting_closed_at: Date | null;
+  provisional_winner_id: number | null;
+  provisional_attempt_id: number | null;
+  provisional_result_kind: "physical" | "forfeit" | null;
+  provisional_finish_ms: number | null;
+  provisional_timing_method: string | null;
+  attempts?: import("zod").infer<
+    typeof import("@derby/contracts/tournament").AttemptDTO
+  >[];
+  result?:
+    | import("zod").infer<
+        typeof import("@derby/contracts/tournament").ResultDTO
+      >
+    | null;
 }
 export async function edition(c: pg.PoolClient, id: number, lock = false) {
   const row = (

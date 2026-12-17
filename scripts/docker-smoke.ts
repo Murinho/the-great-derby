@@ -62,7 +62,7 @@ try {
       "AUTH_PEPPER",
       "-e",
       "FAMILY_ACCESS_KEY",
-      "derby:m04",
+      "derby:m05",
     ],
     { env: { ...env, DATABASE_URL: runtime.toString() } },
   );

@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
 import type { SessionDTO } from "@derby/contracts/auth";
 import {
-  type EditionSnapshot,
-  EditionProfilePatch,
   CreateEditionInput,
+  EditionProfilePatch,
+  type EditionSnapshot,
 } from "@derby/contracts/tournament";
+import { type ReactNode, useState } from "react";
 import {
   CharacterEditor,
   CharacterPreview,
@@ -12,25 +12,39 @@ import {
 } from "./character.js";
 import { useSession } from "./lib/auth.js";
 import {
+  type EditionCommandController,
   useCommand,
   useEdition,
   useSelectedEdition,
-  type EditionCommandController,
 } from "./lib/tournament.js";
-export function Tournament() {
+import { RaceClock, RaceResult } from "./race-lifecycle.js";
+export function Tournament({
+  personalSummary,
+}: {
+  personalSummary?: ReactNode;
+}) {
   const session = useSession();
   if (!session.data) return null;
   const s = session.data,
     identity =
       s.kind === "account" ? `account:${s.accountId}` : `family:${s.editionId}`;
-  return <EditionSelector key={identity} identity={identity} session={s} />;
+  return (
+    <EditionSelector
+      key={identity}
+      identity={identity}
+      session={s}
+      personalSummary={personalSummary}
+    />
+  );
 }
 function EditionSelector({
   identity,
   session,
+  personalSummary,
 }: {
   identity: string;
   session: SessionDTO;
+  personalSummary?: ReactNode;
 }) {
   const { editions: list, id, select } = useSelectedEdition(identity);
   return (
@@ -65,6 +79,7 @@ function EditionSelector({
           key={`${identity}:${id}`}
           identity={identity}
           session={session}
+          personalSummary={personalSummary}
           id={id}
         />
       )}
@@ -148,10 +163,12 @@ function EditionView({
   identity,
   session,
   id,
+  personalSummary,
 }: {
   identity: string;
   session: SessionDTO;
   id: number;
+  personalSummary?: ReactNode;
 }) {
   const query = useEdition(identity, id, false);
   if (query.isPending) return <p>Cargando torneo…</p>;
@@ -184,6 +201,17 @@ function EditionView({
         }
         {state.edition.pausedAt ? " · Pausado" : ""}
       </p>
+      {state.currentMatch?.status === "attempt_active" && (
+        <RaceClock match={state.currentMatch} serverTime={state.serverTime} />
+      )}
+      {state.tournament.rounds
+        .flatMap((r) => r.matches)
+        .filter((m) => m.result)
+        .slice(-1)
+        .map((m) => (
+          <RaceResult key={m.id} match={m} state={state} />
+        ))}
+      {personalSummary}
       <Bracket state={state} />
       {session.kind === "account" && (
         <OwnProfile
@@ -286,7 +314,32 @@ export function Bracket({
                     <p>{name(m.a)}</p>
                     <span>vs.</span>
                     <p>{name(m.b)}</p>
-                    <small>Programado</small>
+                    <small>
+                      {
+                        {
+                          scheduled: "Programado",
+                          presented: "Presentado",
+                          betting_open: "Apuestas abiertas",
+                          betting_closed: "Apuestas cerradas",
+                          attempt_active: "Intento en curso",
+                          repeat: "Repetición",
+                          provisional: "Resultado provisional",
+                          settled: "Resultado confirmado",
+                          locked: "Resultado confirmado",
+                          voided_pending_resolution: "Pendiente de resolución",
+                        }[m.status]
+                      }
+                    </small>
+                    {m.result?.revisionId && (
+                      <p>
+                        Avanza:{" "}
+                        {
+                          state.participants.find(
+                            (p) => p.id === m.result?.winnerId,
+                          )?.displayName
+                        }
+                      </p>
+                    )}
                     {actions?.(round, index)}
                   </article>
                 ))}
