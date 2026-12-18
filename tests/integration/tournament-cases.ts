@@ -1141,7 +1141,7 @@ export function registerTournamentCases(url: string | undefined) {
             (sum, methods) => sum + Object.keys(methods ?? {}).length,
             0,
           ),
-        ).toBe(48);
+        ).toBe(50);
       } finally {
         await app.close();
       }

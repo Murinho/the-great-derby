@@ -105,13 +105,12 @@ test("family TV has an edition scoped persistent session", async ({ page }) => {
     .getByLabel("Credencial", { exact: true })
     .fill("e2e-family-fictional-key");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Bienvenida familiar" }),
-  ).toBeVisible();
+  await expect(page.locator("[data-scene=welcome]")).toBeVisible();
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Cerrar sesión" }),
-  ).toBeVisible();
+  await expect(page.locator("[data-scene=welcome]")).toBeVisible();
+  expect((await page.request.get("/api/editions/1/broadcast")).status()).toBe(
+    200,
+  );
   await page.goto("/admin?view=people");
   await expect(
     page.getByText("No tienes permiso para administrar cuentas."),

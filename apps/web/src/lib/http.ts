@@ -1,5 +1,6 @@
 import { ErrorEnvelope } from "@derby/contracts";
 import type { z } from "zod";
+import { recordServerTime } from "./clock.js";
 export class HttpError extends Error {
   constructor(
     public readonly status: number,
@@ -19,6 +20,7 @@ export async function request<T>(
   const target = new URL(path, window.location.origin);
   if (!path.startsWith("/") || target.origin !== window.location.origin)
     throw new Error("Same-origin request required");
+  const sent = performance.now();
   const response = await fetch(path, {
     method,
     credentials: "same-origin",
@@ -54,7 +56,18 @@ export async function request<T>(
       error.success ? error.data.code : "INTERNAL_ERROR",
     );
   }
-  return schema.parse(response.status === 204 ? null : await response.json());
+  const value = schema.parse(
+    response.status === 204 ? null : await response.json(),
+  );
+  if (value && typeof value === "object") {
+    const v = value as Record<string, unknown>;
+    const serverTime =
+      v.serverTime ??
+      (v.publicState as Record<string, unknown> | undefined)?.serverTime;
+    if (typeof serverTime === "string")
+      recordServerTime(serverTime, sent, performance.now());
+  }
+  return value;
 }
 export function get<T>(
   path: string,

@@ -895,6 +895,9 @@ export const broadcastState = pgTable(
   {
     editionId: integer("edition_id").notNull(),
     scene: broadcastScene("scene").notNull().default("welcome"),
+    presentationMode: varchar("presentation_mode", { length: 16 })
+      .notNull()
+      .default("automatic"),
     sceneVersion: bigint("scene_version", { mode: "bigint" })
       .notNull()
       .default(sql`0`),
@@ -948,6 +951,10 @@ export const broadcastState = pgTable(
     }).onDelete("restrict"),
     primaryKey({ name: "pk_broadcast_state", columns: [t.editionId] }),
     check("ck_broadcast_state_scene_version", sql`scene_version >= 0`),
+    check(
+      "ck_broadcast_state_presentation_mode",
+      sql`presentation_mode IN ('automatic','manual')`,
+    ),
     check(
       "ck_broadcast_state_scope",
       sql`(attempt_id IS NULL AND settlement_revision_id IS NULL) OR match_id IS NOT NULL`,

@@ -1,7 +1,7 @@
 # Gran Derby Navideño 2026
 
 Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
-sin valor monetario. M01–M06 implementados localmente: acceso, cuentas, preparación de torneo,
+sin valor monetario. M01–M07 implementados localmente: acceso, cuentas, preparación de torneo,
 bracket, inicio atómico, SSE, cuotas, intentos y liquidación de pronósticos. Evidencia local en
 [reporte M02](docs/runbooks/m02-report.md) y [reporte M03](docs/runbooks/m03-report.md).
 Validación cloud separada, aún no autorizada.
@@ -36,7 +36,7 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI 0.6.0 incluye 48 métodos sobre 45 paths. M05 añade intentos, resultados y
+variables descritas abajo. OpenAPI 0.7.0 incluye 50 métodos sobre 47 paths. M05 añade intentos, resultados y
 liquidación atómica con cambios efectivos de Elo.
 
 ## Variables
@@ -96,10 +96,10 @@ DDL ni UPDATE/DELETE/TRUNCATE de `wallet_transactions`; no hacerlo miembro del o
 ```sh
 NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
-docker build -t derby:m06 .
+docker build -t derby:m07 .
 docker run --rm --name derby-m03 -p 3200:3000 \
   --env-file .env \
-  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m06
+  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m07
 curl --fail http://localhost:3200/health/live
 curl --fail http://localhost:3200/health/ready
 curl --fail http://localhost:3200/admin
@@ -215,7 +215,7 @@ SVG local y fallback; no editor avanzado ni fotografías.
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
 en secuencia y exclusivamente sobre bases descartables `*_test`. Integración
 incluye pruebas de terminal con Python 3 (stdlib pty, macOS/Linux). Docker requiere
-haber ejecutado `docker build -t derby:m06 .`; el smoke crea un rol efímero
+haber ejecutado `docker build -t derby:m07 .`; el smoke crea un rol efímero
 restringido, prueba auth y torneo/inicio/recibos por HTTP y retira rol/contenedor
 al terminar.
 Nunca usar estas credenciales ficticias en una base real. CI incorpora el smoke;
@@ -338,7 +338,7 @@ sin pronóstico; los saldos solo cambian al confirmar en el servidor.
 con integración, E2E general/M04 y Docker. Para WebKit:
 `E2E_ORIGIN=https://localhost:3443 E2E_BROWSER=webkit pnpm test:e2e:m05`, usando el
 proxy HTTPS temporal descrito en el reporte, sin debilitar cookies u Origin.
-Docker M05: `docker build -t derby:m06 .` y `TEST_DATABASE_URL=... pnpm test:docker`.
+Docker M05: `docker build -t derby:m07 .` y `TEST_DATABASE_URL=... pnpm test:docker`.
 Recuperación y cierre están implementados en M06; consulta la sección siguiente.
 
 ## M06 — Recuperación, clasificación y campeonatos
@@ -375,3 +375,18 @@ usan la misma base descartable `*_test`: ejecutar en secuencia con las otras sui
 WebKit requiere el proxy HTTPS local de ensayo descrito en el reporte. Sin nuevas
 dependencias, migraciones, tablas ni servicios. M07, cloud y restauración quedan
 fuera de esta entrega.
+
+## M07 — Experiencia en vivo y transmisión
+
+TV familiar independiente en `/tv`, consola **Transmisión** en `/admin` y escenas
+persistidas con modo Automático/Manual. Las presentaciones, omisiones y repeticiones
+no cambian la competencia. SSE reconcilia versiones de estado y escena; recibos y
+último estado legible conservan la continuidad ante cortes.
+
+Documentación técnica y evidencia:
+[contratos](docs/runbooks/m07-contracts.md),
+[operación local de TV y HTTPS](docs/runbooks/m07-tv-setup.md),
+[reporte y handoff M08/M09](docs/runbooks/m07-report.md).
+`pnpm test:e2e:m07` ejecuta los escenarios de las cuatro sesiones y fixtures visuales.
+La migración 0002 añade únicamente el modo de presentación a `broadcast_state`;
+aplicarla con el migrador antes de usar el runtime actualizado.

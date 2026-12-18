@@ -410,3 +410,39 @@ assert.deepEqual(
 console.log(
   "Docker M06 recovery, compensation, reconciliation, sanitized export and immutable closure passed with restricted runtime",
 );
+
+// M07 historical presentation uses only its existing table and restricted grants.
+const B = `/api/editions/${id}/broadcast`;
+const beforeBroadcast = await snapshot();
+const broadcastState = await (await call(B)).json();
+const neutralBody = {
+  command: "neutral",
+  mode: "manual",
+  expectedSceneVersion: broadcastState.sceneVersion,
+};
+const sceneKey = randomUUID();
+const presentation = await (
+  await call(`${A}/broadcast`, "POST", neutralBody, sceneKey)
+).json();
+assert.deepEqual(
+  await (await call(`${A}/broadcast`, "POST", neutralBody, sceneKey)).json(),
+  presentation,
+);
+const afterBroadcast = await snapshot();
+assert.deepEqual(
+  afterBroadcast.publicState.championships,
+  beforeBroadcast.publicState.championships,
+);
+assert.deepEqual(
+  afterBroadcast.publicState.leaderboard,
+  beforeBroadcast.publicState.leaderboard,
+);
+assert.deepEqual(
+  afterBroadcast.publicState.tournament,
+  beforeBroadcast.publicState.tournament,
+);
+assert.equal((await (await call(B)).json()).mode, "manual");
+assert.equal((await (await call(`${A}/reconciliation`)).json()).ok, true);
+console.log(
+  "Docker M07 broadcast, durable replay and immutable competitive projection passed with restricted runtime",
+);

@@ -1,0 +1,35 @@
+{
+  "method": "WCAG relative luminance on flat semantic colors; does not certify every gradient, rendered state, or physical display",
+  "pairs": [
+    {
+      "pair": "ivory on midnight",
+      "foreground": "#F5EBD7",
+      "background": "#0C1C18",
+      "contrastRatio": 14.85
+    },
+    {
+      "pair": "ivory on emerald",
+      "foreground": "#F5EBD7",
+      "background": "#183D2C",
+      "contrastRatio": 10.18
+    },
+    {
+      "pair": "ivory on burgundy",
+      "foreground": "#F5EBD7",
+      "background": "#8E2D38",
+      "contrastRatio": 6.87
+    },
+    {
+      "pair": "gold on midnight",
+      "foreground": "#D4AF67",
+      "background": "#0C1C18",
+      "contrastRatio": 8.48
+    },
+    {
+      "pair": "emerald on ivory",
+      "foreground": "#183D2C",
+      "background": "#F5EBD7",
+      "contrastRatio": 10.18
+    }
+  ]
+}

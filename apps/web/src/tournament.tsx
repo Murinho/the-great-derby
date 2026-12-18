@@ -172,7 +172,7 @@ function EditionView({
 }) {
   const query = useEdition(identity, id, false);
   if (query.isPending) return <p>Cargando torneo…</p>;
-  if (query.isError)
+  if (query.isError && !query.data)
     return (
       <>
         <p role="alert">No se pudo consultar el torneo.</p>
@@ -181,13 +181,21 @@ function EditionView({
         </button>
       </>
     );
+  if (!query.data) return null;
   const state = query.data.state;
   return (
     <>
       <p className="eyebrow">
-        {query.fresh ? "Conectado" : "Estado pendiente de actualizar"} · Versión{" "}
-        {state.stateVersion}
+        {query.fresh
+          ? "Conectado · Actualizado"
+          : "Reconectando… · Mostrando el último estado"}{" "}
+        · Versión {state.stateVersion}
       </p>
+      {query.isError && (
+        <p role="alert">
+          No se pudo actualizar el torneo. Mostrando el último estado.
+        </p>
+      )}
       <h3>{state.edition.title}</h3>
       <p>
         Estado:{" "}
