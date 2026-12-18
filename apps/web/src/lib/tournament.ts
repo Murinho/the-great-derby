@@ -20,7 +20,7 @@ const Intent = z.strictObject({
   path: z
     .string()
     .regex(
-      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/start|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets|start-attempt|cancel-countdown|repeat|provisional-result|settle))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
+      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/(?:start|pause|resume|close)|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets|start-attempt|cancel-countdown|repeat|provisional-result|settle|void|reschedule|rollback))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
     ),
   method: z.enum(["POST", "PATCH", "DELETE"]),
   body: z.json().optional(),

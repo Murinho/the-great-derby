@@ -197,7 +197,13 @@ export function RaceLifecycle({
     [method, setMethod] = useState(""),
     [error, setError] = useState("");
   const [reviewVersion, setReviewVersion] = useState(state.stateVersion);
-  const blocked = command.blocked || !fresh || !!state.edition.pausedAt;
+  const blocked =
+    command.blocked ||
+    !fresh ||
+    (!!state.edition.pausedAt &&
+      !admin.allowedActions.some(
+        (a) => a.command === "provisional-result" && a.allowed,
+      ));
   useEffect(() => {
     if (command.status === "confirmed") {
       setPanel(null);
@@ -250,7 +256,7 @@ export function RaceLifecycle({
                 <span>02:00 · Límite por intento</span>
                 <p>
                   {m.status === "repeat"
-                    ? "Repetición: los pronósticos, cuotas y poderes permanecen reservados."
+                    ? "Repetición con apuestas cerradas. Los pronósticos reembolsados no participan y no se permiten reemplazos."
                     : "Apuestas cerradas · Pronósticos reservados"}
                 </p>
               </div>
@@ -273,7 +279,11 @@ export function RaceLifecycle({
                 <button
                   type="button"
                   className="primary"
-                  disabled={blocked || countdown}
+                  disabled={
+                    blocked ||
+                    countdown ||
+                    (!!state.edition.pausedAt && m.result?.kind !== "forfeit")
+                  }
                   onClick={() => openResult()}
                 >
                   Registrar resultado
@@ -306,7 +316,12 @@ export function RaceLifecycle({
               </div>
             </>
           )}
-          {["presented", "betting_closed", "repeat"].includes(m.status) && (
+          {[
+            "presented",
+            "betting_closed",
+            "repeat",
+            "voided_pending_resolution",
+          ].includes(m.status) && (
             <button
               type="button"
               disabled={blocked || !can("provisional-result")}
@@ -353,7 +368,11 @@ export function RaceLifecycle({
                 </button>
                 <button
                   type="button"
-                  disabled={blocked || countdown}
+                  disabled={
+                    blocked ||
+                    countdown ||
+                    (!!state.edition.pausedAt && m.result?.kind !== "forfeit")
+                  }
                   onClick={() => openResult()}
                 >
                   Editar resultado
@@ -401,7 +420,11 @@ export function RaceLifecycle({
                       name="kind"
                       value={k}
                       checked={kind === k}
-                      disabled={k === "physical" && a?.status !== "active"}
+                      disabled={
+                        k === "physical" &&
+                        (!["active", "completed"].includes(a?.status ?? "") ||
+                          !!state.edition.pausedAt)
+                      }
                       onChange={() => setKind(k)}
                     />
                     {k === "physical" ? "Carrera física" : "Retiro"}

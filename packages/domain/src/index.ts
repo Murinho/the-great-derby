@@ -80,3 +80,8 @@ export function drawBracket(
 }
 export { eloAfter, matchEstimates, predictionPreview } from "./economy.js";
 export { attemptPhase } from "./race.js";
+export {
+  bettorStatistics,
+  financialChampions,
+  percentage,
+} from "./statistics.js";

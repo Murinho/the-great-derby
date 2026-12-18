@@ -1,7 +1,7 @@
 # Gran Derby Navideño 2026
 
 Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos ficticios
-sin valor monetario. M01–M05 implementados localmente: acceso, cuentas, preparación de torneo,
+sin valor monetario. M01–M06 implementados localmente: acceso, cuentas, preparación de torneo,
 bracket, inicio atómico, SSE, cuotas, intentos y liquidación de pronósticos. Evidencia local en
 [reporte M02](docs/runbooks/m02-report.md) y [reporte M03](docs/runbooks/m03-report.md).
 Validación cloud separada, aún no autorizada.
@@ -36,7 +36,7 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI 0.5.0 incluye 40 métodos sobre 37 paths. M05 añade intentos, resultados y
+variables descritas abajo. OpenAPI 0.6.0 incluye 48 métodos sobre 45 paths. M05 añade intentos, resultados y
 liquidación atómica con cambios efectivos de Elo.
 
 ## Variables
@@ -96,10 +96,10 @@ DDL ni UPDATE/DELETE/TRUNCATE de `wallet_transactions`; no hacerlo miembro del o
 ```sh
 NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
-docker build -t derby:m05 .
+docker build -t derby:m06 .
 docker run --rm --name derby-m03 -p 3200:3000 \
   --env-file .env \
-  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m05
+  -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m06
 curl --fail http://localhost:3200/health/live
 curl --fail http://localhost:3200/health/ready
 curl --fail http://localhost:3200/admin
@@ -215,7 +215,7 @@ SVG local y fallback; no editor avanzado ni fotografías.
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
 en secuencia y exclusivamente sobre bases descartables `*_test`. Integración
 incluye pruebas de terminal con Python 3 (stdlib pty, macOS/Linux). Docker requiere
-haber ejecutado `docker build -t derby:m05 .`; el smoke crea un rol efímero
+haber ejecutado `docker build -t derby:m06 .`; el smoke crea un rol efímero
 restringido, prueba auth y torneo/inicio/recibos por HTTP y retira rol/contenedor
 al terminar.
 Nunca usar estas credenciales ficticias en una base real. CI incorpora el smoke;
@@ -338,5 +338,40 @@ sin pronóstico; los saldos solo cambian al confirmar en el servidor.
 con integración, E2E general/M04 y Docker. Para WebKit:
 `E2E_ORIGIN=https://localhost:3443 E2E_BROWSER=webkit pnpm test:e2e:m05`, usando el
 proxy HTTPS temporal descrito en el reporte, sin debilitar cookies u Origin.
-Docker M05: `docker build -t derby:m05 .` y `TEST_DATABASE_URL=... pnpm test:docker`.
-Rollback, anulación oficial y cierre definitivo permanecen sin implementar (M06).
+Docker M05: `docker build -t derby:m06 .` y `TEST_DATABASE_URL=... pnpm test:docker`.
+Recuperación y cierre están implementados en M06; consulta la sección siguiente.
+
+## M06 — Recuperación, clasificación y campeonatos
+
+[Contratos y procedimiento](docs/runbooks/m06-contracts.md),
+[verificación y límites](docs/runbooks/m06-report.md),
+[capturas Chromium](docs/evidence/m06/chromium/) y
+[WebKit](docs/evidence/m06/webkit/).
+
+En **Recuperación y cierre**: pausar con motivo; anular sin ganador con motivo y
+confirmación; reprogramar el mismo duelo con apuestas cerradas y reanudar antes
+del siguiente intento, o resolver un retiro válido. La pausa conserva el plazo
+físico original. Una apuesta reembolsada no se reemplaza en el mismo duelo.
+
+**Revertir último resultado** compensa su revisión exacta y devuelve a revisión
+provisional para corregir y confirmar con M05. Solo hasta la siguiente apertura,
+anulación oficial, resolución administrativa o cierre. No elimina historia.
+
+**Ver conciliación** es de solo lectura. Un fallo se investiga sin reparar saldos.
+**Exportar datos** descarga JSON lógico sanitizado; no sustituye pg_dump. El cierre
+revalida final, duelos, cero reservas e integridad bajo lock y congela perfiles,
+ratings, clasificación y ambos títulos. Un timeout conserva la intención y su UUID:
+consultar comprobante o repetir exactamente la misma intención; 404 no prueba fallo.
+
+Participantes: pausa/devolución confirmada, saldo propio, **Clasificación** y
+**Campeones**, navegación inferior en móvil. P=D+C, posiciones compartidas, deltas
+por rank y estadísticas válidas. Campeón deportivo independiente del financiero;
+este último admite empate o ausencia, y puede coincidir con el primero (Doble Corona).
+Antes del cierre se indica provisional; después se lee el archivo definitivo.
+
+`pnpm test:e2e:m06` y
+`E2E_ORIGIN=https://localhost:3443 E2E_BROWSER=webkit pnpm test:e2e:m06`
+usan la misma base descartable `*_test`: ejecutar en secuencia con las otras suites.
+WebKit requiere el proxy HTTPS local de ensayo descrito en el reporte. Sin nuevas
+dependencias, migraciones, tablas ni servicios. M07, cloud y restauración quedan
+fuera de esta entrega.

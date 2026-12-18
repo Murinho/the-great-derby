@@ -37,6 +37,56 @@ export const InitialRating = Elo.refine((v) => {
 export const VersionInput = z.strictObject({
   expectedStateVersion: StateVersion,
 });
+export const PauseInput = VersionInput.extend({
+  reason: z.string().trim().min(1).max(1000),
+});
+export const VoidInput = PauseInput.extend({
+  expectedAttemptId: Id.nullable(),
+  confirm: z.literal(true),
+});
+export const RollbackInput = PauseInput.extend({
+  targetRevisionId: Id,
+  confirm: z.literal(true),
+});
+export const BettorStatistics = z.strictObject({
+  won: z.number().int().nonnegative(),
+  lost: z.number().int().nonnegative(),
+  accuracy: z
+    .string()
+    .regex(/^-?[0-9]+\.[0-9]{2}$/)
+    .nullable(),
+  currentStreak: z.number().int().nonnegative(),
+  maxStreak: z.number().int().nonnegative(),
+  settledStake: Coins,
+  netProfit: LedgerDelta,
+  roi: z
+    .string()
+    .regex(/^-?[0-9]+\.[0-9]{2}$/)
+    .nullable(),
+  largestRise: z.number().int().nonnegative(),
+  largestRecovery: z.number().int().nonnegative(),
+});
+export const RunnerStatistics = z.strictObject({
+  participantId: Id,
+  physicalWins: z.number().int().nonnegative(),
+  physicalLosses: z.number().int().nonnegative(),
+  attempts: z.number().int().nonnegative(),
+  byes: z.number().int().nonnegative(),
+  forfeitsWon: z.number().int().nonnegative(),
+  forfeitsLost: z.number().int().nonnegative(),
+  initialElo: Elo,
+  currentElo: Elo,
+  finalElo: Elo.nullable(),
+  fastestFinishMs: z.number().int().nonnegative().nullable(),
+  path: z.array(
+    z.strictObject({
+      matchId: Id,
+      opponentId: Id,
+      kind: z.enum(["physical", "forfeit"]),
+      won: z.boolean(),
+    }),
+  ),
+});
 export const CreateEditionInput = z.strictObject({
   year: z.number().int().min(1).max(32767),
   title: z.string().trim().min(1).max(120),
@@ -199,10 +249,8 @@ export const ParticipantSnapshot = z.strictObject({
       timestamp: Timestamp,
     }),
   ),
-  personalStatistics: z.strictObject({
+  personalStatistics: BettorStatistics.extend({
     confirmed: z.number().int().nonnegative(),
-    won: z.number().int().nonnegative(),
-    lost: z.number().int().nonnegative(),
   }),
 });
 export const AdminParticipantDetail = ParticipantSnapshot.extend({
@@ -346,6 +394,59 @@ export const TournamentDTO = z.strictObject({
     }),
   ),
 });
+export const Championships = z.strictObject({
+  final: z.boolean(),
+  raceChampionId: Id.nullable(),
+  raceRunnerUpId: Id.nullable(),
+  coinChampionIds: z.array(Id),
+  doubleCrownIds: z.array(Id),
+});
+export const FinalSnapshot = z.strictObject({
+  schemaVersion: z.literal(1),
+  stateVersion: StateVersion,
+  sceneVersion: SceneVersion,
+  championships: Championships,
+  leaderboard: z.array(
+    RankingRow.extend({
+      delta: z.number().int(),
+      statistics: BettorStatistics,
+    }),
+  ),
+  finalRatings: z.array(RunnerStatistics),
+  participantProfiles: z.array(PublicParticipant),
+  achievements: z.array(z.never()),
+});
+export const Reconciliation = z.strictObject({
+  editionId: Id,
+  stateVersion: StateVersion,
+  sceneVersion: SceneVersion,
+  serverTime: Timestamp,
+  ok: z.boolean(),
+  issues: z.array(
+    z.strictObject({
+      category: z.enum([
+        "wallet_ledger",
+        "reservations",
+        "initial_credit",
+        "wallet_coverage",
+        "power_use",
+        "revision",
+        "compensation",
+        "scope",
+        "bracket",
+        "elo",
+      ]),
+      references: z.array(Id),
+      message: z.string(),
+    }),
+  ),
+});
+export const RecoveryRevision = z.strictObject({
+  id: Id,
+  revisionNumber: z.number().int().positive(),
+  kind: z.enum(["void", "reversal"]),
+  reversesRevisionId: Id.nullable(),
+});
 export const EditionSnapshot = z.strictObject({
   editionId: Id,
   stateVersion: StateVersion,
@@ -365,15 +466,24 @@ export const EditionSnapshot = z.strictObject({
   currentMatch: MatchDTO.nullable(),
   nextMatch: MatchDTO.nullable(),
   ranking: z.array(RankingRow),
-  championships: z.strictObject({
-    final: z.boolean(),
-    raceChampionId: Id.nullable(),
-    coinChampionIds: z.array(Id),
-  }),
+  championships: Championships,
+  leaderboard: z.array(
+    RankingRow.extend({
+      delta: z.number().int(),
+      statistics: BettorStatistics,
+    }),
+  ),
+  runnerStatistics: z.array(RunnerStatistics),
 });
 export const AllowedActions = z.array(
   z.strictObject({
     command: z.enum([
+      "pause",
+      "resume",
+      "void",
+      "reschedule",
+      "rollback",
+      "close",
       "configure",
       "roster",
       "generate",
@@ -406,7 +516,7 @@ export const AdminSnapshot = z.strictObject({
   activeBets: z.array(BetDTO),
   rollbackEligibility: z.strictObject({
     targetRevisionId: Id.nullable(),
-    allowed: z.literal(false),
+    allowed: z.boolean(),
     reason: z.string(),
   }),
   recentSettlements: z.array(ResultDTO),
@@ -416,6 +526,12 @@ export const AdminSnapshot = z.strictObject({
   }),
 });
 export const CommandType = z.enum([
+  "edition.paused",
+  "edition.resumed",
+  "edition.closed",
+  "match.voided",
+  "match.rescheduled",
+  "settlement.reversed",
   "edition.created",
   "edition.updated",
   "roster.added",
@@ -450,6 +566,7 @@ export const CommandReceipt = z.strictObject({
     bet: BetDTO.optional(),
     attempt: AttemptDTO.optional(),
     revision: ResultDTO.optional(),
+    recoveryRevision: RecoveryRevision.optional(),
   }),
 });
 export const OperationDTO = z.strictObject({
@@ -475,3 +592,88 @@ export type StateChanged = z.infer<typeof StateChanged>;
 StateChanged.meta({ id: "StateChangedEvent" });
 Heartbeat.meta({ id: "HeartbeatEvent" });
 SessionRevoked.meta({ id: "SessionRevokedEvent" });
+
+/** Logical edition archive. Every property is allowlisted; operation bodies,
+ * accounts and sessions are deliberately absent. */
+export const LogicalExport = z.strictObject({
+  initialLeaderboard: LeaderboardSnapshot.nullable(),
+  schemaVersion: z.literal(1),
+  editionId: Id,
+  stateVersion: StateVersion,
+  sceneVersion: SceneVersion,
+  exportedAt: Timestamp,
+  edition: EditionDTO,
+  rules: EditionSnapshot.shape.rules,
+  participants: z.array(RosterDTO),
+  tournament: TournamentDTO,
+  matches: z.array(
+    z.strictObject({
+      id: Id,
+      nextMatchId: Id.nullable(),
+      nextMatchSlot: z.union([z.literal(1), z.literal(2)]).nullable(),
+      ratingABefore: Elo.nullable(),
+      ratingBBefore: Elo.nullable(),
+      profileA: PublicParticipant.nullable(),
+      profileB: PublicParticipant.nullable(),
+      bettingOpenedAt: Timestamp.nullable(),
+      bettingClosedAt: Timestamp.nullable(),
+    }),
+  ),
+  wallets: z.array(
+    z.strictObject({ participantId: Id, available: Coins, committed: Coins }),
+  ),
+  bets: z.array(BetDTO),
+  ledger: z.array(
+    z.strictObject({
+      id: Id,
+      participantId: Id,
+      kind: ParticipantSnapshot.shape.walletTransactions.element.shape.kind,
+      availableDelta: LedgerDelta,
+      committedDelta: LedgerDelta,
+      matchId: Id.nullable(),
+      betId: Id.nullable(),
+      revisionId: Id.nullable(),
+      compensatesTransactionId: Id.nullable(),
+      operationId: OperationId,
+      timestamp: Timestamp,
+    }),
+  ),
+  revisions: z.array(
+    z.strictObject({
+      id: Id,
+      matchId: Id,
+      revisionNumber: z.number().int().positive(),
+      kind: z.enum(["physical", "forfeit", "void", "reversal"]),
+      effective: z.boolean(),
+      winnerId: Id.nullable(),
+      attemptId: Id.nullable(),
+      ratingAAfter: Elo.nullable(),
+      ratingBAfter: Elo.nullable(),
+      observedFinishMs: z.number().int().nullable(),
+      timingMethod: z.string().nullable(),
+      reversesRevisionId: Id.nullable(),
+      reason: z.string().nullable(),
+      rankingBefore: LeaderboardSnapshot,
+      rankingAfter: LeaderboardSnapshot,
+      operationId: OperationId,
+      timestamp: Timestamp,
+    }),
+  ),
+  leaderboard: EditionSnapshot.shape.leaderboard,
+  runnerStatistics: z.array(RunnerStatistics),
+  championships: Championships,
+  finalSnapshot: FinalSnapshot.nullable(),
+  reconciliation: Reconciliation,
+  audit: z.array(
+    z.strictObject({
+      id: Id,
+      actorAccountId: Id.nullable(),
+      operationId: OperationId.nullable(),
+      action: z.string(),
+      targetType: z.string().nullable(),
+      targetId: Id.nullable(),
+      reason: z.string().nullable(),
+      timestamp: Timestamp,
+    }),
+  ),
+});

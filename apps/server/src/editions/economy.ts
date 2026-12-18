@@ -18,6 +18,7 @@ import {
   roster,
   sceneVersion,
 } from "./persistence.js";
+import { statistics } from "./statistics.js";
 export type EconomyCommand =
   | {
       type: "match.presented" | "match.betting_opened";
@@ -300,6 +301,20 @@ export async function privateParticipant(
       timestamp: t.created_at.toISOString(),
     })),
     personalStatistics: {
+      ...((await statistics(c, e)).leaderboard.find(
+        (r) => r.participantId === owner,
+      )?.statistics ?? {
+        won: 0,
+        lost: 0,
+        accuracy: null,
+        currentStreak: 0,
+        maxStreak: 0,
+        settledStake: "0",
+        netProfit: "0",
+        roi: null,
+        largestRise: 0,
+        largestRecovery: 0,
+      }),
       confirmed: history.filter((b) => b.status === "confirmed").length,
       won: history.filter((b) => b.status === "won").length,
       lost: history.filter((b) => b.status === "lost").length,

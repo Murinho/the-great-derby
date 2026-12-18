@@ -1,3 +1,4 @@
+import { Champions, Leaderboard } from "./championships.js";
 import { RaceClock, RaceLifecycle, RaceResult } from "./race-lifecycle.js";
 import "./predictions.css";
 import { LookupInput, ParticipantDTO } from "@derby/contracts/auth";
@@ -33,6 +34,7 @@ function odds(s: string) {
   return `${s.slice(0, -2) || "0"}.${s.slice(-2)}×`;
 }
 const statusLabel: Record<string, string> = {
+  voided_pending_resolution: "Anulada · Apuestas cerradas",
   scheduled: "Por presentar",
   presented: "Presentado",
   betting_open: "Apuestas abiertas",
@@ -901,15 +903,40 @@ function PlayerWorkspace({
           ["tournament", "Torneo"],
           ["predict", "Pronosticar"],
           ["balance", "Mi saldo"],
+          ["leaderboard", "Clasificación"],
+          ["champions", "Campeones"],
         ].map(([key, label]) => (
           <button
             type="button"
             key={key}
+            aria-label={label}
             aria-current={tab === key ? "page" : undefined}
             disabled={command.blocked}
             onClick={() => setTab(key ?? "tournament")}
           >
-            {label}
+            <span aria-hidden="true" className="mobile-nav-icon">
+              {
+                {
+                  tournament: "♞",
+                  predict: "▤",
+                  balance: "◉",
+                  leaderboard: "▥",
+                  champions: "♜",
+                }[key ?? "tournament"]
+              }
+            </span>
+            <span className="desktop-nav-label">{label}</span>
+            <span className="mobile-nav-label">
+              {
+                {
+                  tournament: "Torneo",
+                  predict: "Apuestas",
+                  balance: "Saldo",
+                  leaderboard: "Tabla",
+                  champions: "Campeones",
+                }[key ?? "tournament"]
+              }
+            </span>
           </button>
         ))}
       </nav>
@@ -917,9 +944,17 @@ function PlayerWorkspace({
         <Tournament
           personalSummary={
             person.data &&
-            state.data?.state.currentMatch?.result &&
-            !state.data.state.currentMatch.result.revisionId &&
+            state.data?.state.edition.pausedAt &&
             person.data.stateVersion === state.data.state.stateVersion ? (
+              <RefundState
+                state={state.data.state}
+                person={person.data}
+                onMovements={() => setTab("balance")}
+              />
+            ) : person.data &&
+              state.data?.state.currentMatch?.result &&
+              !state.data.state.currentMatch.result.revisionId &&
+              person.data.stateVersion === state.data.state.stateVersion ? (
               <OwnPending person={person.data} state={state.data.state} />
             ) : undefined
           }
@@ -950,7 +985,24 @@ function PlayerWorkspace({
           ) : (
             state.data &&
             person.data &&
-            (tab === "balance" ? (
+            (tab === "leaderboard" ? (
+              <Leaderboard
+                state={state.data.state}
+                ownId={person.data.identity.id}
+              />
+            ) : tab === "champions" ? (
+              <>
+                <Champions state={state.data.state} />
+                <div className="recovery-buttons">
+                  <button type="button" onClick={() => setTab("leaderboard")}>
+                    Ver clasificación
+                  </button>
+                  <button type="button" onClick={() => setTab("tournament")}>
+                    Ver bracket
+                  </button>
+                </div>
+              </>
+            ) : tab === "balance" ? (
               <Balance person={person.data} state={state.data.state} />
             ) : state.data.state.currentMatch ? (
               <PredictionForm
@@ -971,5 +1023,65 @@ function PlayerWorkspace({
         </div>
       )}
     </div>
+  );
+}
+
+function RefundState({
+  state,
+  person,
+  onMovements,
+}: {
+  state: EditionSnapshot;
+  person: Private;
+  onMovements: () => void;
+}) {
+  const bet = person.betHistory.find(
+    (b) =>
+      b.matchId === state.currentMatch?.id &&
+      b.status === "voided" &&
+      b.payout !== null,
+  );
+  return (
+    <section className="panel">
+      <h2>Edición pausada</h2>
+      <p>
+        Espera indicaciones del organizador. El plazo original de la carrera se
+        conserva.
+      </p>
+      {state.currentMatch && (
+        <p>
+          C{state.currentMatch.id} ·{" "}
+          {state.currentMatch.status === "voided_pending_resolution"
+            ? "Carrera anulada"
+            : "Apuestas cerradas"}
+        </p>
+      )}
+      {bet && (
+        <div className="notice">
+          <h3>✓ Pronóstico reembolsado</h3>
+          <p>
+            {coins(bet.payout ?? "0")} DC devueltos
+            {bet.powerFactor !== 1
+              ? ` · Poder ×${bet.powerFactor} liberado`
+              : ""}
+          </p>
+          <p>No puedes volver a pronosticar en C{bet.matchId}.</p>
+        </div>
+      )}
+      {person.wallet && (
+        <dl className="rules">
+          <dt>Disponible</dt>
+          <dd>{coins(person.wallet.available)} DC</dd>
+          <dt>Reservado</dt>
+          <dd>{coins(person.wallet.committed)} DC</dd>
+          <dt>Total</dt>
+          <dd>{coins(person.wallet.wealth)} DC</dd>
+        </dl>
+      )}
+      <p>La carrera se resolverá con apuestas cerradas.</p>
+      <button type="button" onClick={onMovements}>
+        Ver mis movimientos
+      </button>
+    </section>
   );
 }

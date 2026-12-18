@@ -14,7 +14,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.tools.json",
-    "test": "vitest run --exclude \"tests/integration/**\" --exclude \"tests/e2e/**\" --exclude \"tests/e2e-m04/**\" --exclude \"tests/e2e-m05/**\"",
+    "test": "vitest run --exclude \"tests/integration/**\" --exclude \"tests/e2e/**\" --exclude \"tests/e2e-m04/**\" --exclude \"tests/e2e-m05/**\" --exclude \"tests/e2e-m06/**\"",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
@@ -23,7 +23,8 @@
     "auth:revoke-family": "tsx --env-file-if-exists=.env scripts/revoke-family.ts",
     "test:docker": "tsx scripts/docker-smoke.ts",
     "test:e2e:m04": "playwright test --config playwright.m04.config.ts",
-    "test:e2e:m05": "playwright test --config playwright.m05.config.ts"
+    "test:e2e:m05": "playwright test --config playwright.m05.config.ts",
+    "test:e2e:m06": "playwright test --config playwright.m06.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

@@ -37,5 +37,6 @@ jobs:
       - run: pnpm test:e2e
       - run: pnpm test:e2e:m04
       - run: pnpm test:e2e:m05
-      - run: docker build -t derby:m05 .
+      - run: pnpm test:e2e:m06
+      - run: docker build -t derby:m06 .
       - run: pnpm test:docker

@@ -1,13 +1,14 @@
-import { registerRaceCases } from "./race-cases.js";
-import { registerEconomyCases } from "./economy-cases.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { registerTournamentCases } from "./tournament-cases.js";
 import { registerAuthCases } from "./auth-cases.js";
+import { registerEconomyCases } from "./economy-cases.js";
+import { registerRaceCases } from "./race-cases.js";
+import { registerRecoveryCases } from "./recovery-cases.js";
+import { registerTournamentCases } from "./tournament-cases.js";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
@@ -587,7 +588,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       /00004|BCDEFGHJKL|fictional-admin-secret/,
     );
     await app.ready();
-    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(37);
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(45);
     expect(
       Object.values(app.swagger().paths ?? {}).reduce(
         (total, path) =>
@@ -597,7 +598,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
           ).length,
         0,
       ),
-    ).toBe(40);
+    ).toBe(48);
   } finally {
     await app.close();
     await authPool.end();
@@ -611,3 +612,5 @@ registerTournamentCases(url);
 registerEconomyCases(url);
 
 registerRaceCases(url);
+
+registerRecoveryCases(url);

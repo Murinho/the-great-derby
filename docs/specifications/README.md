@@ -63,3 +63,18 @@ lifecycle, pronósticos/liquidación y poderes. API 06.1–06.3, datos 05.1/05.3
 aceptación y diseño público/admin se consultaron junto al código M04.
 La fuente Notion permanece sin cambios. Evidencia de implementación separada en
 [reporte M05](../runbooks/m05-report.md).
+
+
+Consulta M06 (2026-12-17): se recuperaron de Notion M06/M05, BR, lifecycle,
+clasificación, campeonatos, recuperación, API 06.1–06.3, datos 05.1/05.3–05.6,
+aceptación, diseño 02 y preservación 17. Se inspeccionaron las tres imágenes de
+Visual Proposal de M06, incluida la corrección 2026; no se usan como interfaz.
+Snapshots adicionales:
+
+- [M06 — Recovery, Leaderboard & Championships](43754992a5b081a69249d6ff3042516b.md)
+- [12 — Championships & Achievements](43754992a5b0811fb07aefa537dcd2fd.md)
+- [15 — Edge Cases & Recovery](43754992a5b081518d2cdb61f0a447bd.md)
+- [17 — Backup & Historical Preservation](43754992a5b0816cb00dfbafd670082c.md)
+
+No se modificó Notion. El estado pendiente de las fuentes no sustituye la evidencia
+local del [reporte M06](../runbooks/m06-report.md).

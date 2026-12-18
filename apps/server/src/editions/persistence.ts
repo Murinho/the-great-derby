@@ -3,6 +3,8 @@ import type pg from "pg";
 import { tokenDigest } from "../auth/credentials.js";
 import { AuthError } from "../auth/security.js";
 export interface EditionRow {
+  final_snapshot: unknown | null;
+  initial_leaderboard: unknown | null;
   id: number;
   year: number;
   title: string;
@@ -59,6 +61,7 @@ export interface MatchRow {
   provisional_result_kind: "physical" | "forfeit" | null;
   provisional_finish_ms: number | null;
   provisional_timing_method: string | null;
+  latest_revision_number?: number | null;
   attempts?: import("zod").infer<
     typeof import("@derby/contracts/tournament").AttemptDTO
   >[];
