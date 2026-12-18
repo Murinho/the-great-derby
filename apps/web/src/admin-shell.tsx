@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { AdminBroadcast } from "./admin-broadcast.js";
 import { Directory } from "./admin-directory.js";
 import { AdminEditionPage } from "./admin-edition.js";
 import { editionStatus, FocusPanel } from "./admin-ui.js";
@@ -24,6 +25,7 @@ const views = {
   race: "Control de carrera",
   recovery: "Recuperación y cierre",
   leaderboard: "Clasificación",
+  broadcast: "Transmisión",
   new: "Nueva edición",
 };
 export type AdminView = keyof typeof views;
@@ -127,6 +129,7 @@ function AdminShell({
           "draw",
           "race",
           "leaderboard",
+          "broadcast",
           "recovery",
         ] as const
       ).map((v) => (
@@ -300,7 +303,7 @@ function AdminShell({
               <p>Selecciona una edición en Ediciones para continuar.</p>
             ) : query.isPending ? (
               <p role="status">Cargando edición…</p>
-            ) : query.isError || !query.data?.admin ? (
+            ) : !query.data?.admin ? (
               <div className="notice">
                 <p role="alert">
                   No se pudo consultar la edición. Las acciones están bloqueadas
@@ -312,13 +315,31 @@ function AdminShell({
               </div>
             ) : (
               <>
+                {query.isError && (
+                  <div className="notice">
+                    <p role="alert">
+                      No se pudo actualizar la edición. Mostrando el último
+                      estado.
+                    </p>
+                    <button type="button" onClick={() => void query.refetch()}>
+                      Reconsultar edición
+                    </button>
+                  </div>
+                )}
                 <p className="connection-state">
                   {query.fresh
                     ? "● Conectado"
-                    : "Estado pendiente de actualizar"}{" "}
+                    : "Reconectando… · Mostrando el último estado"}{" "}
                   · Versión {query.data.state.stateVersion}
                 </p>
-                {view === "recovery" ? (
+                {view === "broadcast" ? (
+                  <AdminBroadcast
+                    actor={actor}
+                    id={id}
+                    command={command}
+                    fresh={query.fresh && !query.isFetching}
+                  />
+                ) : view === "recovery" ? (
                   <Recovery
                     state={query.data.state}
                     admin={query.data.admin}
@@ -342,7 +363,9 @@ function AdminShell({
                     state={query.data.state}
                     adminState={query.data.admin}
                     command={command}
-                    disabled={creation.blocked || directoryBlocked}
+                    disabled={
+                      creation.blocked || directoryBlocked || !query.fresh
+                    }
                     identity={`account:${actor}`}
                     navigate={navigate}
                   />

@@ -526,6 +526,7 @@ export const AdminSnapshot = z.strictObject({
   }),
 });
 export const CommandType = z.enum([
+  "broadcast.changed",
   "edition.paused",
   "edition.resumed",
   "edition.closed",
@@ -677,3 +678,136 @@ export const LogicalExport = z.strictObject({
     }),
   ),
 });
+
+/** Exact persisted scene catalog. Optional P1 entries remain visible but disabled. */
+export const BroadcastScene = z.enum([
+  "welcome",
+  "participant_intro",
+  "draw",
+  "bracket",
+  "versus",
+  "betting_open",
+  "betting_closed",
+  "countdown",
+  "racing",
+  "repeat",
+  "victory",
+  "upset",
+  "leaderboard",
+  "grand_final",
+  "race_champion",
+  "coin_champion",
+  "awards",
+  "closing",
+  "intermission",
+  "correction",
+]);
+export const PresentationMode = z.enum(["automatic", "manual"]);
+export const BroadcastRefs = z.strictObject({
+  matchId: Id.nullable(),
+  attemptId: Id.nullable(),
+  revisionId: Id.nullable(),
+  participantId: Id.nullable(),
+});
+const sceneGuard = { expectedSceneVersion: SceneVersion };
+export const BroadcastInput = z.discriminatedUnion("command", [
+  z.strictObject({
+    command: z.literal("set_scene"),
+    ...sceneGuard,
+    scene: BroadcastScene,
+    ...BroadcastRefs.shape,
+  }),
+  z.strictObject({
+    command: z.literal("replay"),
+    ...sceneGuard,
+    matchId: Id,
+    attemptId: Id.nullable(),
+    revisionId: Id,
+  }),
+  z.strictObject({
+    command: z.literal("neutral"),
+    ...sceneGuard,
+    mode: PresentationMode.optional(),
+  }),
+]);
+const matchScene = { match: MatchDTO };
+export const BroadcastSceneData = z.discriminatedUnion("scene", [
+  z.strictObject({ scene: z.literal("welcome"), title: z.string() }),
+  z.strictObject({
+    scene: z.literal("participant_intro"),
+    participant: PublicParticipant,
+  }),
+  z.strictObject({ scene: z.literal("draw"), tournament: TournamentDTO }),
+  z.strictObject({ scene: z.literal("bracket"), tournament: TournamentDTO }),
+  z.strictObject({ scene: z.literal("versus"), ...matchScene }),
+  z.strictObject({ scene: z.literal("betting_open"), ...matchScene }),
+  z.strictObject({ scene: z.literal("betting_closed"), ...matchScene }),
+  z.strictObject({ scene: z.literal("countdown"), ...matchScene }),
+  z.strictObject({ scene: z.literal("racing"), ...matchScene }),
+  z.strictObject({ scene: z.literal("repeat"), ...matchScene }),
+  z.strictObject({
+    scene: z.literal("victory"),
+    ...matchScene,
+    winner: PublicParticipant,
+  }),
+  z.strictObject({
+    scene: z.literal("upset"),
+    ...matchScene,
+    winner: PublicParticipant,
+  }),
+  z.strictObject({
+    scene: z.literal("leaderboard"),
+    ranking: z.array(RankingRow),
+    transition: z
+      .strictObject({
+        revisionId: Id,
+        before: z.array(RankingRow),
+        after: z.array(RankingRow),
+      })
+      .nullable(),
+  }),
+  z.strictObject({ scene: z.literal("grand_final"), ...matchScene }),
+  z.strictObject({
+    scene: z.literal("race_champion"),
+    championships: Championships,
+  }),
+  z.strictObject({
+    scene: z.literal("coin_champion"),
+    championships: Championships,
+  }),
+  z.strictObject({ scene: z.literal("awards"), championships: Championships }),
+  z.strictObject({ scene: z.literal("closing"), championships: Championships }),
+  z.strictObject({ scene: z.literal("intermission"), message: z.string() }),
+  z.strictObject({ scene: z.literal("correction"), message: z.string() }),
+]);
+export const SceneEligibility = z.strictObject({
+  scene: BroadcastScene,
+  allowed: z.boolean(),
+  reason: z.string().nullable(),
+  refs: BroadcastRefs,
+});
+export const BroadcastSnapshot = z
+  .strictObject({
+    editionId: Id,
+    stateVersion: StateVersion,
+    sceneVersion: SceneVersion,
+    serverTime: Timestamp,
+    sceneStartedAt: Timestamp,
+    mode: PresentationMode,
+    scene: BroadcastScene,
+    sceneData: BroadcastSceneData,
+    refs: BroadcastRefs,
+    currentCompetitionState: EditionSnapshot,
+    eligibility: z.array(SceneEligibility),
+  })
+  .refine(
+    (v) =>
+      v.scene === v.sceneData.scene &&
+      v.stateVersion === v.currentCompetitionState.stateVersion &&
+      v.sceneVersion === v.currentCompetitionState.sceneVersion,
+  );
+export type BroadcastScene = z.infer<typeof BroadcastScene>;
+export type BroadcastInput = z.infer<typeof BroadcastInput>;
+export type BroadcastRefs = z.infer<typeof BroadcastRefs>;
+export type BroadcastSnapshot = z.infer<typeof BroadcastSnapshot>;
+export type SceneEligibility = z.infer<typeof SceneEligibility>;

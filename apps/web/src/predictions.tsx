@@ -17,6 +17,7 @@ import { compactRating, FocusPanel } from "./admin-ui.js";
 import { CharacterPreview } from "./character.js";
 import { useSession } from "./lib/auth.js";
 import { request } from "./lib/http.js";
+import { monotonic } from "./lib/synchronization.js";
 import {
   type EditionCommandController,
   useCommand,
@@ -141,6 +142,7 @@ function usePrivate(actor: number, id: number, owner?: number) {
             undefined,
             signal,
           ),
+    structuralSharing: monotonic,
     retry: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -519,7 +521,9 @@ function PredictionForm({
     parsed.success && multiplier
       ? predictionPreview(BigInt(amount), BigInt(multiplier), power)
       : null;
-  const compatible = person.stateVersion === state.stateVersion;
+  const compatible =
+    person.stateVersion === state.stateVersion &&
+    person.sceneVersion === state.sceneVersion;
   const blocked = command.blocked || !open || !fresh || !compatible;
   const eligible =
     selected &&
@@ -940,6 +944,16 @@ function PlayerWorkspace({
           </button>
         ))}
       </nav>
+      {tab !== "tournament" && (
+        <p className="continuity-status" role="status">
+          {state.fresh
+            ? "Actualizado"
+            : "Reconectando… · Mostrando el último estado"}
+        </p>
+      )}
+      {command.blocked && tab !== "predict" && (
+        <CommandStatus command={command} />
+      )}
       {tab === "tournament" ? (
         <Tournament
           personalSummary={
@@ -961,6 +975,12 @@ function PlayerWorkspace({
         />
       ) : (
         <div className="prediction-page">
+          {(state.isError || person.isError) && (
+            <p role="alert">
+              No se pudo actualizar. Mostrando el último estado; las acciones
+              están bloqueadas.
+            </p>
+          )}
           <label>
             Edición
             <select
@@ -977,7 +997,8 @@ function PlayerWorkspace({
           </label>
           {state.isPending || person.isPending ? (
             <p role="status">Cargando datos privados…</p>
-          ) : state.isError || person.isError ? (
+          ) : (state.isError && !state.data) ||
+            (person.isError && !person.data) ? (
             <p role="alert">
               No se pudieron consultar tus datos. Revisa tu conexión y vuelve a
               abrir esta vista.

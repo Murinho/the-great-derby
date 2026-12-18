@@ -214,13 +214,17 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
     await page
       .getByRole("button", { name: "Confirmar reversión", exact: true })
       .click();
+    const rollbackDialog = page.getByRole("dialog", {
+      name: `Revertir resultado de C${m.id}`,
+      exact: true,
+    });
     await expect(
-      page.getByText(
+      rollbackDialog.getByText(
         "Resultado desconocido. Consulta el comprobante antes de repetir.",
       ),
     ).toBeVisible();
-    await page.reload();
-    await page
+    // Receipt recovery must be reachable inside the modal without a reload.
+    await rollbackDialog
       .getByRole("button", { name: "Consultar comprobante", exact: true })
       .click();
     await page.unroute(`**/matches/${m.id}/rollback`);

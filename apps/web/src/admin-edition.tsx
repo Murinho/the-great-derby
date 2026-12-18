@@ -388,7 +388,7 @@ function Enrollments({
         title={
           row ? `Editar inscripción · ${row.displayName}` : "Añadir inscripción"
         }
-        blocked={blocked}
+        blocked={command.blocked}
         onClose={close}
       >
         <CommandStatus command={command} />
@@ -722,7 +722,7 @@ function Draw({
       <FocusPanel
         open={start}
         title="Confirmación de inicio"
-        blocked={blocked}
+        blocked={command.blocked}
         onClose={() => setStart(false)}
       >
         <h3>Iniciar «{state.edition.title}»</h3>
@@ -743,7 +743,7 @@ function Draw({
         </button>
         <button
           type="button"
-          disabled={blocked}
+          disabled={command.blocked}
           onClick={() => setStart(false)}
         >
           Volver a revisar

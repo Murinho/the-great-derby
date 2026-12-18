@@ -4,6 +4,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { registerBroadcastCases } from "./broadcast-cases.js";
+import {
+  checkDatabaseSchema,
+  SchemaNotReady,
+} from "../../apps/server/src/db/readiness.js";
 import { registerAuthCases } from "./auth-cases.js";
 import { registerEconomyCases } from "./economy-cases.js";
 import { registerRaceCases } from "./race-cases.js";
@@ -61,6 +66,21 @@ test("migration creates exactly the approved tables, types and scoped foreign ke
     "select count(distinct enumtypid)::int n from pg_enum where enumtypid in (select oid from pg_type where typnamespace='public'::regnamespace)",
   );
   expect(enums.rows[0].n).toBe(12);
+});
+test("runtime schema readiness rejects a pre-M07 schema without reading or changing event rows", async () => {
+  await checkDatabaseSchema(pool);
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query(
+      "ALTER TABLE broadcast_state RENAME COLUMN presentation_mode TO pending_presentation_mode",
+    );
+    await expect(checkDatabaseSchema(c)).rejects.toBeInstanceOf(SchemaNotReady);
+  } finally {
+    await c.query("ROLLBACK");
+    c.release();
+  }
+  await checkDatabaseSchema(pool);
 });
 test("real constraints reject invalid numeric, scope, duplicates, null bypass and ledger modification", async () => {
   const c = await pool.connect();
@@ -468,7 +488,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       (await restarted.session(String(freshCookie).split("=")[1] ?? "")).kind,
     ).toBe("account");
     await authPool.query(
-      "UPDATE sessions SET expires_at=created_at+interval '1 millisecond' WHERE account_id=$1",
+      "UPDATE sessions SET created_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE account_id=$1",
       [aid],
     );
     expect(
@@ -588,7 +608,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       /00004|BCDEFGHJKL|fictional-admin-secret/,
     );
     await app.ready();
-    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(45);
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(47);
     expect(
       Object.values(app.swagger().paths ?? {}).reduce(
         (total, path) =>
@@ -598,7 +618,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
           ).length,
         0,
       ),
-    ).toBe(48);
+    ).toBe(50);
   } finally {
     await app.close();
     await authPool.end();
@@ -614,3 +634,5 @@ registerEconomyCases(url);
 registerRaceCases(url);
 
 registerRecoveryCases(url);
+
+registerBroadcastCases(url);

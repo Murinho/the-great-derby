@@ -5,6 +5,8 @@ import {
   AdminSnapshot,
   AttemptInput,
   BetInput,
+  BroadcastInput,
+  BroadcastSnapshot,
   CloseBettingInput,
   CommandHeaders,
   CommandReceipt,
@@ -41,6 +43,7 @@ import { requestToken } from "../auth/routes.js";
 import { AuthError } from "../auth/security.js";
 import type { AuthService } from "../auth/service.js";
 import { EditionService } from "./service.js";
+import { writeSse } from "./sse.js";
 export async function registerEditions(
   app: FastifyInstance,
   auth: AuthService,
@@ -104,6 +107,36 @@ export async function registerEditions(
   );
   const A = "/api/admin/editions/:editionId",
     E = "/api/editions/:editionId";
+  api.get(
+    `${E}/broadcast`,
+    {
+      schema: {
+        params: EditionParams,
+        response: { 200: BroadcastSnapshot, ...errors },
+      },
+    },
+    (req) => service.broadcast(requestToken(req), req.params.editionId),
+  );
+  api.post(
+    `${A}/broadcast`,
+    {
+      schema: {
+        params: EditionParams,
+        body: BroadcastInput,
+        headers: CommandHeaders,
+        response: { 200: CommandReceipt, ...errors },
+      },
+    },
+    async (req) =>
+      (
+        await service.command(
+          requestToken(req),
+          req.params.editionId,
+          req.headers["idempotency-key"],
+          { type: "broadcast.changed", body: req.body },
+        )
+      ).receipt,
+  );
   api.patch(
     A,
     {
@@ -598,13 +631,7 @@ export async function registerEditions(
       }
       function send(event: string, value: unknown) {
         if (closed) return;
-        if (
-          reply.raw.writableLength > 65536 ||
-          !reply.raw.write(
-            `event: ${event}\ndata: ${JSON.stringify(value)}\n\n`,
-          )
-        )
-          close();
+        writeSse(reply.raw, event, value, close);
       }
       async function heartbeat() {
         if (closed || busy) return;

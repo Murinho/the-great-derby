@@ -52,24 +52,23 @@ export function useSession() {
       ? `account:${result.data.accountId}`
       : `family:${result.data.editionId}`
     : "anonymous";
+  const sessionIdentity = `${identity}:${result.data?.expiresAt ?? ""}`;
   useEffect(() => {
     if (
       previous.current !== undefined &&
-      previous.current !== "anonymous" &&
-      previous.current !== identity
+      !previous.current.startsWith("anonymous:") &&
+      previous.current !== sessionIdentity
     ) {
       clearIntents();
       void client.cancelQueries({
-        predicate: (q) =>
-          q.queryKey[0] !== "session" && q.queryKey[1] !== identity,
+        predicate: (q) => q.queryKey[0] !== "session",
       });
       client.removeQueries({
-        predicate: (q) =>
-          q.queryKey[0] !== "session" && q.queryKey[1] !== identity,
+        predicate: (q) => q.queryKey[0] !== "session",
       });
     }
-    previous.current = identity;
-  }, [client, identity]);
+    previous.current = sessionIdentity;
+  }, [client, sessionIdentity]);
   return result;
 }
 export function AuthSurface({
@@ -137,12 +136,20 @@ export function AuthSurface({
     );
   if (session.data) {
     const allowed =
-      mode !== "admin" ||
-      (session.data.kind === "account" && session.data.role === "admin");
+      mode === "family"
+        ? session.data.kind === "family_viewer"
+        : mode !== "admin" ||
+          (session.data.kind === "account" && session.data.role === "admin");
+    if (allowed && mode === "family" && children)
+      return (
+        <>
+          {typeof children === "function" ? children(logoutControl) : children}
+        </>
+      );
     if (allowed && mode === "admin" && typeof children === "function")
       return (
         <div
-          key={`account:${session.data.kind === "account" ? session.data.accountId : ""}`}
+          key={`account:${session.data.kind === "account" ? session.data.accountId : ""}:${session.data.expiresAt}`}
         >
           {children(logoutControl)}
         </div>
@@ -153,8 +160,8 @@ export function AuthSurface({
           <div
             key={
               session.data.kind === "account"
-                ? `account:${session.data.accountId}`
-                : `family:${session.data.editionId}`
+                ? `account:${session.data.accountId}:${session.data.expiresAt}`
+                : `family:${session.data.editionId}:${session.data.expiresAt}`
             }
           >
             {typeof children === "function"
@@ -181,8 +188,8 @@ export function AuthSurface({
           <div
             key={
               session.data.kind === "account"
-                ? `account:${session.data.accountId}`
-                : `family:${session.data.editionId}`
+                ? `account:${session.data.accountId}:${session.data.expiresAt}`
+                : `family:${session.data.editionId}:${session.data.expiresAt}`
             }
           >
             {(typeof children === "function"
@@ -195,7 +202,11 @@ export function AuthSurface({
             )}
           </div>
         ) : (
-          <p role="alert">No tienes permiso para administrar cuentas.</p>
+          <p role="alert">
+            {mode === "family"
+              ? "TV requiere acceso familiar. Usa otro navegador o perfil e inicia la sesión familiar de la edición."
+              : "No tienes permiso para administrar cuentas."}
+          </p>
         )}
         {logoutControl}
       </section>

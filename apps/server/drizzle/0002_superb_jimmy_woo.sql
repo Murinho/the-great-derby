@@ -1,0 +1,2 @@
+ALTER TABLE "broadcast_state" ADD COLUMN "presentation_mode" varchar(16) DEFAULT 'automatic' NOT NULL;--> statement-breakpoint
+ALTER TABLE "broadcast_state" ADD CONSTRAINT "ck_broadcast_state_presentation_mode" CHECK (presentation_mode IN ('automatic','manual'));

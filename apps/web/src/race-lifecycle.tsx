@@ -1,3 +1,4 @@
+import { CommandStatus } from "./command-status.js";
 import {
   type AdminSnapshot,
   type EditionSnapshot,
@@ -10,6 +11,7 @@ import { compactRating, FocusPanel } from "./admin-ui.js";
 import { CharacterPreview } from "./character.js";
 import type { EditionCommandController } from "./lib/tournament.js";
 import "./race-lifecycle.css";
+import { useServerNow } from "./lib/clock.js";
 
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
 const reasons: Record<string, string> = {
@@ -21,29 +23,6 @@ const reasons: Record<string, string> = {
   arbitration_uncertain: "Llegada incierta",
   other: "Otro motivo",
 };
-function useServerNow(serverTime: string) {
-  const [anchor, setAnchor] = useState(() => ({
-      server: Date.parse(serverTime),
-      local: Date.now(),
-    })),
-    [now, setNow] = useState(() => Date.parse(serverTime));
-  useEffect(() => {
-    setAnchor({ server: Date.parse(serverTime), local: Date.now() });
-  }, [serverTime]);
-  useEffect(() => {
-    const tick = () => setNow(anchor.server + Date.now() - anchor.local);
-    tick();
-    const timer = setInterval(tick, 200);
-    document.addEventListener("visibilitychange", tick);
-    window.addEventListener("focus", tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-      window.removeEventListener("focus", tick);
-    };
-  }, [anchor]);
-  return now;
-}
 export function RaceClock({
   match,
   serverTime,
@@ -386,6 +365,7 @@ export function RaceLifecycle({
             blocked={command.blocked}
             onClose={() => setPanel(null)}
           >
+            <CommandStatus command={command} />
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -545,6 +525,7 @@ export function RaceLifecycle({
             blocked={command.blocked}
             onClose={() => setPanel(null)}
           >
+            <CommandStatus command={command} />
             <form
               onSubmit={(e) => {
                 e.preventDefault();

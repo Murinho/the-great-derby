@@ -1,0 +1,884 @@
+@font-face {
+  font-family: "Broadcast Cinzel";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/cinzel/files/cinzel-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Broadcast Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/inter/files/inter-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Broadcast Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/inter/files/inter-latin-600-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Broadcast Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2")
+    format("woff2");
+}
+:root {
+  --color-derby-midnight: #0c1c18;
+  --color-derby-warm-cream: #f8f2e4;
+}
+.broadcast-stage {
+  container-type: inline-size;
+  width: 100%;
+  color: var(--color-derby-cream);
+}
+.broadcast-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 3% 5%;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 12% 0%, #d4af6720, transparent 33%),
+    radial-gradient(ellipse at 85% 10%, #d4af671c, transparent 35%),
+    radial-gradient(
+      ellipse at 50% 45%,
+      var(--color-derby-green),
+      var(--color-derby-midnight) 85%
+    );
+  font-family: "Broadcast Inter", system-ui, sans-serif;
+  font-size: 2cqw;
+}
+.tv-frame-line {
+  position: absolute;
+  inset: 1.8%;
+  border: 0.1cqw solid var(--color-derby-gold);
+  border-radius: 1cqw;
+  pointer-events: none;
+}
+.tv-masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 6cqw;
+  padding-bottom: 1cqw;
+  border-bottom: 0.06cqw solid #d4af6760;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  font-size: 1.8cqw;
+}
+.derby-crest {
+  width: 7cqw;
+  height: 6cqw;
+  color: var(--color-derby-gold);
+}
+.tv-content {
+  position: relative;
+  height: 41cqw;
+  padding-top: 1cqw;
+}
+.tv-ribbon {
+  display: inline-block;
+  background: linear-gradient(
+    100deg,
+    #67212b,
+    var(--color-derby-burgundy),
+    #67212b
+  );
+  padding: 0.6cqw 2.8cqw;
+  border: 0.09cqw solid var(--color-derby-gold);
+  color: var(--color-derby-cream);
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  font-size: 2.5cqw;
+  font-weight: 700;
+  text-align: center;
+}
+.tv-versus {
+  display: grid;
+  grid-template-columns: 1fr 14cqw 1fr;
+  height: 30cqw;
+  align-items: center;
+}
+.tv-opponent {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 17cqw 1fr;
+  align-items: center;
+  height: 29cqw;
+}
+.tv-opponent-0 {
+  grid-column: 1;
+  grid-row: 1;
+}
+.tv-opponent-1 {
+  grid-column: 3;
+  grid-row: 1;
+  grid-template-columns: 1fr 17cqw;
+}
+.tv-portrait {
+  width: 100%;
+  height: auto;
+}
+.tv-nameplate {
+  grid-column: 2;
+  z-index: 1;
+  text-align: center;
+  padding-left: 1cqw;
+}
+.tv-odds {
+  grid-column: 2;
+  position: absolute;
+  bottom: 1cqw;
+  right: 0;
+  width: 19cqw;
+  text-align: center;
+}
+.tv-center {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+  align-self: center;
+  z-index: 2;
+}
+.tv-vs {
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  font-size: 4.6cqw;
+  color: var(--color-derby-gold);
+}
+.tv-race-status {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  bottom: 0;
+}
+.tv-live {
+  position: absolute;
+  right: 4cqw;
+  bottom: 2.5cqw;
+  font-size: 1.25cqw;
+  color: #b8dc9b;
+}
+.tv-stale {
+  color: var(--color-derby-cream);
+  background: var(--color-derby-burgundy);
+  padding: 0.5cqw 1cqw;
+}
+.with-clock {
+  grid-template-columns: 25% 50% 25%;
+}
+.tv-timer {
+  display: block;
+  font-family: "Broadcast Barlow Condensed", Impact, system-ui, sans-serif;
+  font-size: 11cqw;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+}
+.tv-repeat-symbol {
+  font-size: 8cqw;
+  color: var(--color-derby-gold);
+}
+.tv-welcome {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.8cqw;
+  text-align: center;
+}
+.tv-track {
+  position: absolute;
+  bottom: -5cqw;
+  width: 130%;
+  height: 9cqw;
+  border: 0.7cqw double var(--color-derby-gold);
+  border-radius: 50%;
+  opacity: 0.25;
+  transform: rotate(-4deg);
+  z-index: -1;
+}
+.tv-victory {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+  height: 100%;
+}
+.tv-confetti {
+  position: absolute;
+  top: 2cqw;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  letter-spacing: 10cqw;
+  color: var(--color-derby-gold);
+  pointer-events: none;
+  animation: tv-confetti 2.5s ease-out both;
+}
+.tv-leaderboard {
+  background: var(--color-derby-cream);
+  border: 0.12cqw solid var(--color-derby-gold);
+  border-radius: 0.8cqw;
+  padding: 0.7cqw 1.4cqw;
+  color: var(--color-derby-midnight);
+}
+.tv-ranking-head,
+.tv-ranking-row {
+  display: grid;
+  grid-template-columns: 10% 41% 34% 15%;
+  align-items: center;
+  gap: 0.5cqw;
+}
+.tv-ranking-head {
+  font:
+    700 1.8cqw Georgia,
+    serif;
+  padding: 0.5cqw 0;
+  border-bottom: 0.1cqw solid var(--color-derby-gold);
+}
+.tv-ranking-row {
+  height: 4.3cqw;
+  font-size: 2.3cqw;
+  border-bottom: 0.06cqw solid #183d2c30;
+}
+.tv-ranking-person {
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+  min-width: 0;
+}
+.tv-coins {
+  font-family: "Broadcast Barlow Condensed", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  font-size: 2.3cqw;
+  line-height: 1;
+}
+.tv-rank-change {
+  text-align: center;
+}
+.tv-bracket-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6cqw;
+  padding: 0.5cqw 3cqw;
+}
+.tv-match-node {
+  position: relative;
+  color: var(--color-derby-midnight);
+  background: var(--color-derby-cream);
+  border: 0.1cqw solid var(--color-derby-gold);
+  padding: 2cqw 1cqw 0.5cqw;
+  border-radius: 0.6cqw;
+}
+.tv-awards {
+  display: flex;
+  justify-content: center;
+  gap: 2cqw;
+}
+.tv-award {
+  flex: 1;
+  max-width: 42cqw;
+  min-width: 0;
+  text-align: center;
+  border: 0.15cqw solid var(--color-derby-gold);
+  padding: 1cqw;
+  border-radius: 1cqw;
+}
+.tv-trophy {
+  width: 6cqw;
+  height: 6cqw;
+  color: var(--color-derby-gold);
+}
+.tv-champions {
+  display: flex;
+  justify-content: center;
+}
+.tv-double-crown {
+  text-align: center;
+}
+.tv-journey {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-size: 1.4cqw;
+  text-align: center;
+  background: var(--color-derby-cream);
+  color: var(--color-derby-midnight);
+  padding: 0.5cqw;
+}
+.tv-output {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-derby-midnight);
+}
+.tv-local-controls {
+  position: fixed;
+  z-index: 20;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: 95vw;
+  flex-wrap: wrap;
+  padding: 0.8rem;
+  background: var(--color-derby-midnight);
+  border: 1px solid var(--color-derby-gold);
+  border-radius: 0.5rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.tv-access {
+  max-width: 40rem;
+  margin: 2rem auto;
+}
+.broadcast-console {
+  color: var(--color-derby-green);
+}
+.broadcast-console-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.preview-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  color: var(--color-derby-cream);
+  background: var(--color-derby-green);
+  border-radius: 0.4rem 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+.console-caption {
+  font-size: 0.85rem;
+  font-style: italic;
+  text-align: center;
+  margin: 0.65rem 0 1rem;
+}
+.presentation-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.presentation-mode {
+  display: flex;
+}
+.button-link {
+  display: block;
+  padding: 0.65rem;
+  text-align: center;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  color: var(--color-derby-green);
+}
+.tv-session-help {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.scene-picker {
+  margin-top: 1rem;
+}
+.scene-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+.continuity-status {
+  padding: 0.6rem 1rem;
+  border-radius: 0.4rem;
+  background: #d4af6726;
+  color: var(--color-derby-green);
+  font-size: 0.85rem;
+}
+.blocked-scenes {
+  margin: 0.8rem 0;
+  font-size: 0.85rem;
+}
+.tv-masthead > div {
+  display: flex;
+  align-items: center;
+  gap: 1.3cqw;
+}
+.broadcast-frame h2,
+.broadcast-frame p {
+  margin: 0;
+}
+.broadcast-frame h2 {
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  font-size: 3.6cqw;
+  line-height: 1.15;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.tv-nameplate h2 {
+  font-size: 2.7cqw;
+}
+.tv-nameplate p {
+  font-family: Georgia, serif;
+  font-size: 1.8cqw;
+  margin-top: 0.6cqw;
+  overflow-wrap: anywhere;
+}
+.tv-odds strong {
+  display: block;
+  background: var(--color-derby-cream);
+  color: var(--color-derby-midnight);
+  font:
+    700 3.2cqw "Broadcast Barlow Condensed",
+    system-ui,
+    sans-serif;
+  border: 0.14cqw solid var(--color-derby-gold);
+}
+.tv-odds small {
+  display: block;
+  font-size: 1.15cqw;
+  margin-top: 0.5cqw;
+}
+.tv-center > span {
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  font-size: 2cqw;
+  text-transform: uppercase;
+}
+.tv-center h2 {
+  font-size: 3.2cqw;
+}
+.tv-welcome h2 {
+  max-width: 65cqw;
+  font-size: 5cqw;
+}
+.tv-welcome > p {
+  font-size: 2.2cqw;
+}
+.tv-victory h2 {
+  font-size: 5cqw;
+  margin: 2cqw 0;
+  color: var(--color-derby-cream);
+}
+.tv-victory p {
+  font:
+    italic 2.5cqw Georgia,
+    serif;
+}
+.tv-ranking-row > strong {
+  text-align: center;
+}
+.tv-ranking-person b {
+  font-size: 2cqw;
+  overflow-wrap: anywhere;
+  line-height: 1;
+}
+.tv-coins small {
+  font-size: 1.4cqw;
+}
+.tv-match-node > div {
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+  font-family: Georgia, serif;
+  font-size: 2cqw;
+  min-height: 4.4cqw;
+}
+.tv-match-node strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+  line-height: 1;
+}
+.tv-award h2 {
+  font-size: 2.4cqw;
+}
+.tv-champions > div {
+  flex: 1;
+  min-width: 0;
+}
+.tv-champions b {
+  display: block;
+  padding-top: 0.4cqw;
+  font-size: 1.7cqw;
+}
+.tv-award > p {
+  font-size: 2cqw;
+  margin: 3cqw 1cqw;
+}
+.tv-double-crown > div {
+  display: flex;
+  justify-content: center;
+  gap: 3cqw;
+}
+.tv-double-crown h2 {
+  font-size: 2.8cqw;
+}
+.tv-local-controls label {
+  display: flex;
+  gap: 0.5rem;
+}
+.tv-local-controls input {
+  width: 6rem;
+}
+.tv-local-controls button {
+  min-height: 44px;
+}
+.tv-local-controls span {
+  font-size: 0.8rem;
+}
+.presentation-controls h2,
+.scene-picker h2 {
+  font-size: 1.35rem;
+}
+.presentation-controls p {
+  margin: 0.2rem 0;
+}
+.presentation-mode button {
+  flex: 1;
+}
+.scene-options button {
+  width: 100%;
+  min-height: 52px;
+}
+.scene-options small {
+  display: block;
+  padding: 0.3rem;
+  font-size: 0.7rem;
+}
+fieldset.presentation-mode {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.blocked-scenes summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  text-decoration: underline;
+}
+.tv-match-node > div + div {
+  border-top: 0.07cqw solid var(--color-derby-gold);
+}
+.broadcast-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.04;
+  background-image: repeating-linear-gradient(
+    30deg,
+    transparent,
+    transparent 3px,
+    #d4af6730 4px,
+    transparent 5px
+  );
+}
+.broadcast-frame .tv-round {
+  position: relative;
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.35cqw 3cqw;
+  font-size: 1.8cqw;
+  z-index: 2;
+}
+.tv-opponent-1 .tv-portrait {
+  grid-column: 2;
+}
+.tv-opponent-1 .tv-nameplate {
+  grid-column: 1;
+}
+.tv-opponent > .tv-portrait {
+  position: absolute;
+  width: 23cqw;
+  height: 28cqw;
+  bottom: 0;
+  left: -1.5cqw;
+  mask-image: linear-gradient(black 80%, transparent);
+}
+.tv-opponent-1 > .tv-portrait {
+  left: auto;
+  right: -1.5cqw;
+  transform: scaleX(-1);
+}
+.tv-opponent-1 .tv-odds {
+  left: 0;
+  right: auto;
+}
+.with-clock .tv-opponent {
+  display: block;
+  height: 29cqw;
+}
+.with-clock .tv-nameplate {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.6cqw;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--color-derby-midnight);
+  border: 0.1cqw solid var(--color-derby-gold);
+}
+.scene-countdown .tv-timer {
+  font-size: 18cqw;
+  line-height: 1.1;
+}
+.scene-racing .tv-timer {
+  font-size: clamp(2px, 10cqw, 500px);
+}
+.broadcast-frame .tv-title {
+  text-align: center;
+  margin: 0.3cqw auto 1.7cqw;
+  font-size: 3.5cqw;
+  color: var(--color-derby-cream);
+}
+.tv-welcome .derby-crest {
+  width: 17cqw;
+  height: 14cqw;
+}
+.tv-welcome .tv-ribbon {
+  font-size: 2.3cqw;
+  margin-top: 1cqw;
+}
+.tv-victory > .tv-portrait {
+  max-height: 40cqw;
+  mask-image: linear-gradient(black 85%, transparent);
+}
+.tv-victory .tv-ribbon {
+  font:
+    700 1.8cqw "Broadcast Cinzel",
+    Georgia,
+    serif;
+}
+.tv-ranking-person .tv-portrait {
+  width: 4cqw;
+  height: 4cqw;
+  object-fit: cover;
+}
+.broadcast-frame .tv-page {
+  text-align: center;
+  font:
+    1.6cqw Georgia,
+    serif;
+  margin-top: 1cqw;
+}
+.tv-match-node .tv-ribbon {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: -0.4cqw;
+  font-size: 1.5cqw;
+  padding: 0.3cqw;
+}
+.tv-match-node .tv-portrait {
+  width: 5cqw;
+  height: 4.5cqw;
+}
+.tv-match-node.active {
+  outline: 0.3cqw solid var(--color-derby-gold);
+}
+.tv-champions .tv-portrait {
+  max-height: 13cqw;
+}
+.tv-champions .tv-ribbon {
+  font-size: 2cqw;
+  display: block;
+  padding: 0.4cqw;
+}
+.tv-double-crown .tv-portrait {
+  height: 19cqw;
+  width: 18cqw;
+  display: block;
+  margin: auto;
+}
+.broadcast-frame .tv-closing-title {
+  font-size: 4cqw;
+}
+.scene-closing .tv-trophy {
+  width: 5cqw;
+  height: 5cqw;
+}
+.tv-output > .broadcast-stage {
+  width: min(100vw, 177.7778dvh);
+}
+.tv-local-controls.visible,
+.tv-local-controls:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.scene-picker > .primary {
+  display: block;
+  margin: 1rem auto 0;
+  min-width: 16rem;
+}
+.scene-racing .tv-start-signal {
+  font-size: 4.7cqw;
+  letter-spacing: -0.04em;
+}
+.tv-opponent > .tv-portrait {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.tv-opponent-1 > .tv-portrait {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.tv-race-status > p:last-child {
+  font-size: 1.6cqw;
+  margin-top: 0.5cqw;
+}
+.with-clock .tv-nameplate h2 {
+  font-size: 2.3cqw;
+}
+.tv-double-crown > p:last-child {
+  font-size: 1.5cqw;
+  margin-top: 0.5cqw;
+}
+.scene-closing .tv-award h2 {
+  font-size: 2cqw;
+}
+.presentation-mode button[aria-pressed="true"],
+.scene-options button[aria-pressed="true"] {
+  background: var(--color-derby-burgundy);
+  color: var(--color-derby-warm-cream);
+}
+.tv-double-crown > .tv-portrait {
+  width: 16cqw;
+  height: 15cqw;
+}
+.with-clock .tv-opponent > .tv-portrait {
+  width: 26cqw;
+  height: 28cqw;
+}
+.scene-closing .tv-champions .tv-portrait {
+  max-height: 11cqw;
+}
+body:has(.tv-output) > #root > header,
+body:has(.tv-output) > #root > footer {
+  display: none;
+}
+body:has(.tv-output) > #root > main {
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+@keyframes tv-confetti {
+  from {
+    opacity: 0;
+    transform: translateY(-2cqw);
+  }
+  35% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(27cqw);
+  }
+}
+@media (max-width: 1000px) {
+  .broadcast-console-grid {
+    grid-template-columns: 1fr;
+  }
+  .scene-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .scene-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .preview-label {
+    font-size: 0.7rem;
+  }
+  .tv-local-controls {
+    gap: 0.5rem;
+  }
+  .scene-picker > .primary {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-confetti {
+    display: none;
+  }
+  .broadcast-frame *,
+  .tv-local-controls {
+    animation: none;
+    transition: none;
+  }
+}
+
+.tv-bracket-tree {
+  display: grid;
+  grid-template-columns: 52% 48%;
+  gap: 1cqw;
+  padding: 1cqw 0;
+}
+.tv-bracket-tree .tv-bracket-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+  padding: 0.5cqw 2cqw 0 0;
+}
+.tv-bracket-next {
+  display: flex;
+  align-items: center;
+  padding-left: 3cqw;
+  position: relative;
+}
+.tv-bracket-next::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 3cqw;
+  top: 25%;
+  bottom: 25%;
+  border: 0.1cqw solid var(--color-derby-gold);
+  border-left: 0;
+}
+.tv-bracket-next .tv-match-node {
+  width: 100%;
+}
+.tv-bracket-tree .tv-page {
+  grid-column: 1 / -1;
+}
+
+.tv-opponent .tv-odds {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.tv-double-crown .tv-trophy {
+  width: 6cqw;
+  height: 6cqw;
+}
+
+.tv-double-crown > .tv-ribbon {
+  max-width: 75cqw;
+  font-size: 2cqw;
+  padding: 0.4cqw 2cqw;
+}
+.tv-rank-change {
+  transition: opacity 0.5s;
+}
+
+.tv-award > .tv-shared-page {
+  font-size: 1.3cqw;
+  margin: 0.5cqw 0 0;
+}

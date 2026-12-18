@@ -1,26 +1,30 @@
 import { OperationId, StateVersion } from "@derby/contracts";
 import {
   AdminSnapshot,
+  BroadcastSnapshot,
   CommandReceipt,
   EditionSnapshot,
   EditionsDTO,
-  Heartbeat,
   OperationDTO,
-  SessionRevoked,
-  StateChanged,
 } from "@derby/contracts/tournament";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { HttpError, request } from "./http.js";
+import {
+  EditionSynchronization,
+  monotonic,
+  type SyncStatus,
+  versionsOf,
+} from "./synchronization.js";
 export const INTENT_PREFIX = "derby.intent:";
 const Intent = z.strictObject({
   operationId: OperationId,
   path: z
     .string()
     .regex(
-      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/(?:start|pause|resume|close)|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets|start-attempt|cancel-countdown|repeat|provisional-result|settle|void|reschedule|rollback))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
+      /^\/api\/(admin\/editions(?:\/\d+(?:\/participants(?:\/\d+)?|\/bracket\/(?:generate|confirm|order)|\/(?:start|pause|resume|close|broadcast)|\/matches\/\d+\/(?:present|open-betting|close-betting|delegated-bets|start-attempt|cancel-countdown|repeat|provisional-result|settle|void|reschedule|rollback))?)?|editions\/\d+\/(?:me\/profile|matches\/\d+\/bets))$/,
     ),
   method: z.enum(["POST", "PATCH", "DELETE"]),
   body: z.json().optional(),
@@ -49,7 +53,6 @@ export function useSelectedEdition(identity: string) {
       setParams({ edition: String(id) }, { replace: true }),
   };
 }
-type SnapshotRead = { state: EditionSnapshot; admin: AdminSnapshot | null };
 /** Multiple readers share one query; only useEdition owns the SSE subscription. */
 export function useEditionSnapshot(
   identity: string,
@@ -82,19 +85,133 @@ export function useEditionSnapshot(
         admin: null,
       };
     },
-    structuralSharing: (oldValue, newValue) => {
-      const previous = oldValue as SnapshotRead | undefined,
-        next = newValue as SnapshotRead;
-      return previous &&
-        BigInt(previous.state.stateVersion) > BigInt(next.state.stateVersion)
-        ? previous
-        : next;
-    },
+    structuralSharing: monotonic,
     retry: false,
     staleTime: 15000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+}
+export function useSynchronization(
+  identity: string,
+  id: number,
+  enabled = true,
+) {
+  const client = useQueryClient();
+  const [status, setStatus] = useState<SyncStatus>({
+    connected: false,
+    fresh: false,
+    stale: false,
+  });
+  useEffect(() => {
+    setStatus({ connected: false, fresh: false, stale: false });
+    if (id <= 0 || !enabled) return;
+    // Edition changes discard identity-scoped cached reads and pending ownership.
+    try {
+      for (const key of Object.keys(sessionStorage))
+        if (
+          key.startsWith(INTENT_PREFIX) &&
+          key !== `${INTENT_PREFIX}${identity.split(":")[1]}:${id}`
+        )
+          sessionStorage.removeItem(key);
+    } catch {
+      /* Reads still recover when browser storage is unavailable. */
+    }
+    void client.cancelQueries({
+      predicate: (q) =>
+        q.queryKey[0] === "edition" &&
+        (q.queryKey[1] !== identity || q.queryKey[2] !== id),
+    });
+    client.removeQueries({
+      predicate: (q) =>
+        q.queryKey[0] === "edition" &&
+        (q.queryKey[1] !== identity || q.queryKey[2] !== id),
+    });
+    const queries = () =>
+      client
+        .getQueryCache()
+        .findAll({ queryKey: ["edition", identity, id] })
+        .filter((q) => q.getObserversCount() > 0 && q.isActive());
+    const sync = new EditionSynchronization({
+      editionId: id,
+      source: () => new EventSource(`/api/editions/${id}/events`),
+      reads: () =>
+        queries().map((q) => ({
+          versions: versionsOf(q.state.data),
+          fetching: q.state.fetchStatus === "fetching",
+          failed: q.state.status === "error",
+        })),
+      active: () =>
+        queries().some((q) => {
+          const d = q.state.data as
+            | {
+                state?: EditionSnapshot;
+                currentCompetitionState?: EditionSnapshot;
+              }
+            | undefined;
+          return (
+            (d?.state ?? d?.currentCompetitionState)?.edition.status ===
+            "in_progress"
+          );
+        }),
+      refresh: async () => {
+        await client.invalidateQueries(
+          { queryKey: ["edition", identity, id] },
+          { cancelRefetch: false },
+        );
+        if (identity.startsWith("account:"))
+          void client.invalidateQueries(
+            { queryKey: ["participants", identity] },
+            { cancelRefetch: false },
+          );
+      },
+      status: (next) => {
+        client.setQueryData(["synchronization", identity, id], next);
+        setStatus((old) =>
+          old.connected === next.connected &&
+          old.fresh === next.fresh &&
+          old.stale === next.stale
+            ? old
+            : next,
+        );
+      },
+      revoke: () => window.dispatchEvent(new Event("auth-lost")),
+    });
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      const key = event.query.queryKey;
+      if (key[0] === "edition" && key[1] === identity && key[2] === id) {
+        const error = event.query.state.error;
+        if (
+          ["admin", "snapshot", "broadcast"].includes(String(key[3])) &&
+          error instanceof HttpError &&
+          [401, 403, 404].includes(error.status)
+        ) {
+          sync.stop();
+          window.dispatchEvent(new Event("auth-lost"));
+        } else sync.changed();
+      }
+    });
+    const foreground = () => {
+      if (document.visibilityState === "visible") sync.request();
+    };
+    window.addEventListener("focus", sync.request);
+    window.addEventListener("online", sync.request);
+    window.addEventListener("offline", sync.request);
+    document.addEventListener("visibilitychange", foreground);
+    const stop = () => sync.stop();
+    window.addEventListener("auth-lost", stop);
+    sync.changed();
+    return () => {
+      stop();
+      unsubscribe();
+      window.removeEventListener("focus", sync.request);
+      window.removeEventListener("online", sync.request);
+      window.removeEventListener("offline", sync.request);
+      window.removeEventListener("auth-lost", stop);
+      document.removeEventListener("visibilitychange", foreground);
+    };
+  }, [client, identity, id, enabled]);
+  return status;
 }
 export function useEdition(
   identity: string,
@@ -102,113 +219,30 @@ export function useEdition(
   admin: boolean,
   subscribe = true,
 ) {
-  const client = useQueryClient(),
-    highest = useRef(0n),
-    [fresh, setFresh] = useState(false),
-    last = useRef(0);
   const query = useEditionSnapshot(identity, id, admin);
-  useEffect(() => {
-    highest.current = 0n;
-    last.current = 0;
-    setFresh(false);
-    let stopped = false,
-      scheduled = false;
-    if (id <= 0 || !subscribe) return;
-    const source = new EventSource(`/api/editions/${id}/events`);
-    function refresh() {
-      if (scheduled || stopped) return;
-      scheduled = true;
-      queueMicrotask(() => {
-        scheduled = false;
-        if (!stopped) {
-          void client.invalidateQueries({
-            queryKey: ["edition", identity, id],
-          });
-          if (admin)
-            void client.invalidateQueries({
-              queryKey: ["participants", identity],
-            });
-        }
-      });
-    }
-    function version(raw: MessageEvent, heartbeat = false) {
-      const parsed = (heartbeat ? Heartbeat : StateChanged).safeParse(
-        JSON.parse(raw.data),
-      );
-      if (!parsed.success || parsed.data.editionId !== id) return;
-      last.current = Date.now();
-      setFresh(true);
-      const incoming = BigInt(parsed.data.stateVersion);
-      if (incoming > highest.current) {
-        highest.current = incoming;
-        refresh();
-      }
-    }
-    source.addEventListener("state.changed", (event) => {
-      try {
-        version(event as MessageEvent);
-      } catch {
-        /* malformed event cannot replace state */
-      }
-    });
-    source.addEventListener("heartbeat", (event) => {
-      try {
-        version(event as MessageEvent, true);
-      } catch {
-        /* next authoritative fetch recovers */
-      }
-    });
-    source.addEventListener("session.revoked", (event) => {
-      try {
-        if (
-          !SessionRevoked.safeParse(JSON.parse((event as MessageEvent).data))
-            .success
-        )
-          return;
-      } catch {
-        return;
-      }
-      source.close();
-      window.dispatchEvent(new Event("auth-lost"));
-    });
-    source.onopen = () => {
-      last.current = Date.now();
-      setFresh(true);
-      refresh();
-    };
-    source.onerror = () => {
-      setFresh(false);
-      last.current = 0;
-    };
-    const foreground = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
-    document.addEventListener("visibilitychange", foreground);
-    const timer = setInterval(() => {
-      if (Date.now() - last.current > 30000) {
-        setFresh(false);
-        refresh();
-      }
-    }, 2000);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-      source.close();
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("online", refresh);
-      document.removeEventListener("visibilitychange", foreground);
-    };
-  }, [client, identity, id, admin, subscribe]);
-  useEffect(() => {
-    if (!query.data) return;
-    const version = BigInt(query.data.state.stateVersion);
-    if (version > highest.current) highest.current = version;
-    else if (version < highest.current && !query.isFetching)
-      void query.refetch();
-  }, [query]);
-  return { ...query, fresh };
+  const sync = useSynchronization(identity, id, subscribe);
+  return { ...query, ...sync, fresh: sync.fresh && navigator.onLine };
+}
+export function useBroadcast(identity: string, id: number, subscribe = false) {
+  const query = useQuery({
+    queryKey: ["edition", identity, id, "broadcast"],
+    enabled: id > 0,
+    queryFn: ({ signal }) =>
+      request(
+        `/api/editions/${id}/broadcast`,
+        BroadcastSnapshot,
+        "GET",
+        undefined,
+        signal,
+      ),
+    structuralSharing: monotonic,
+    retry: false,
+    staleTime: 15000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+  const sync = useSynchronization(identity, id, subscribe);
+  return { ...query, ...sync, fresh: sync.fresh && navigator.onLine };
 }
 export function useCommand(
   actor: number,
@@ -314,6 +348,17 @@ export function useCommand(
     version?: string,
   ) {
     if (busy.current || intent) return;
+    const synchronization = client.getQueryData<SyncStatus>([
+      "synchronization",
+      `account:${actor}`,
+      editionId,
+    ]);
+    if (editionId > 0 && synchronization && !synchronization.fresh) {
+      setMessage(
+        "Reconectando… Consulta el estado antes de confirmar una nueva operación.",
+      );
+      return;
+    }
     if (!navigator.onLine) {
       setMessage("Sin conexión. Reconsulta el estado al volver a conectarte.");
       return;
@@ -341,6 +386,7 @@ export function useCommand(
     if (!intent || busy.current) return;
     busy.current = true;
     setStatus("pending");
+    setMessage("Verificando confirmación…");
     try {
       const value = await request(
         `/api/operations/${intent.operationId}`,
