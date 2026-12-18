@@ -141,3 +141,24 @@ Cloud sigue sin autorización ni ejecución. No se modificó Notion, contrató r
 publicó, fusionó ni avanzó a M07. La exportación lógica no sustituye el paquete de
 respaldo PostgreSQL ni restaura automáticamente datos. La historia cerrada no tiene
 una vía de edición competitiva por API.
+
+## Seguimiento CI — recuperación de lecturas
+
+Se reprodujo el timeout de `admin-ui.spec.ts` al forzar un evento `online` después
+de retirar el mock de fallo y antes del clic en «Reconsultar directorio»: el
+refetch automático recuperaba la tabla y retiraba el botón antes de que Playwright
+pudiera pulsarlo. El mismo intervalo existía en «Reconsultar edición».
+
+La inyección de fallo ahora se mantiene hasta observar el clic real mediante un
+listener de captura en el documento de prueba, anterior al handler React. Solo
+entonces el interceptor permite la lectura real. Los mocks se retiran después de
+verificar la recuperación. El test fuerza además un refetch de fondo mientras el
+fallo sigue activo y comprueba que el error persiste y no aparece la tabla.
+Se aislaron los años ficticios por repeatEachIndex para repetir este caso sobre la
+misma base de pruebas. No cambia el código de aplicación ni los timeouts.
+
+Verificación local: el caso corregido pasó diez veces consecutivas con
+`pnpm test:e2e --workers=1 --grep 'loading and rejected reads' --repeat-each=10`.
+La suite completa también pasó: `CI=true pnpm test:e2e --workers=1`, 20/20
+pruebas en 58 s. También pasaron build, lint, format:check, typecheck y las 94
+pruebas unitarias. El resultado remoto requiere volver a ejecutar CI con este cambio.
