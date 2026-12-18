@@ -9,6 +9,7 @@ import {
   type EditionPatch,
   type EditionProfilePatch,
   EditionSnapshot,
+  FinalSnapshot,
   InitialRating,
   OperationDTO,
   type OrderInput,
@@ -33,6 +34,8 @@ import {
   privateBets,
   privateParticipant,
 } from "./economy.js";
+import { logicalExport } from "./export.js";
+import { reconcile } from "./integrity.js";
 import {
   editionDTO,
   participantDTO,
@@ -53,12 +56,19 @@ import {
 } from "./persistence.js";
 import {
   applyRace,
+  ranking as currentRanking,
   provisionalReason,
   type RaceCommand,
   raceProjections,
-  ranking as currentRanking,
 } from "./race.js";
+import {
+  applyRecovery,
+  pausedForfeit,
+  type RecoveryCommand,
+} from "./recovery.js";
+import { statistics } from "./statistics.js";
 export type EditionCommand =
+  | RecoveryCommand
   | RaceCommand
   | EconomyCommand
   | { type: "edition.updated"; body: z.infer<typeof EditionPatch> }
@@ -187,7 +197,10 @@ export class EditionService {
     status: 200 | 201,
     participantId?: number,
     extra: Partial<
-      Pick<CommandReceipt["result"], "matchId" | "bet" | "attempt" | "revision">
+      Pick<
+        CommandReceipt["result"],
+        "matchId" | "bet" | "attempt" | "revision" | "recoveryRevision"
+      >
     > = {},
   ) {
     const e = (
@@ -326,7 +339,51 @@ export class EditionService {
           BigInt(command.body.expectedStateVersion) !== BigInt(e.state_version)
         )
           fail("STALE_COMMAND");
-        if (e.paused_at) fail("EDITION_PAUSED");
+        if (
+          command.type === "edition.paused" ||
+          command.type === "edition.resumed" ||
+          command.type === "edition.closed" ||
+          command.type === "match.voided" ||
+          command.type === "match.rescheduled" ||
+          command.type === "settlement.reversed"
+        ) {
+          const extra = await applyRecovery(
+            c,
+            e,
+            command,
+            actor,
+            key,
+            this.clock(),
+          );
+          return this.complete(
+            c,
+            key,
+            actor,
+            id,
+            command.type,
+            200,
+            undefined,
+            extra,
+          );
+        }
+        if (e.paused_at) {
+          const recoveryForfeit =
+            (command.type === "result.provisional" &&
+              command.body.kind === "forfeit") ||
+            command.type === "settlement.confirmed";
+          const m =
+            "matchId" in command
+              ? (await bracket(c, id)).find((m) => m.id === command.matchId)
+              : null;
+          if (
+            !recoveryForfeit ||
+            !m ||
+            !(await pausedForfeit(c, id, m.id)) ||
+            (command.type === "settlement.confirmed" &&
+              m.provisional_result_kind !== "forfeit")
+          )
+            fail("EDITION_PAUSED");
+        }
         if (
           command.type === "race.started" ||
           command.type === "race.cancelled" ||
@@ -793,6 +850,9 @@ export class EditionService {
       await raceProjections(c, matches, this.clock());
       const tournament = tournamentDTO(e, matches);
       const ranking = await currentRanking(c, id);
+      const liveStatistics = await statistics(c, e);
+      const frozen =
+        e.status === "completed" ? FinalSnapshot.parse(e.final_snapshot) : null;
       const ordered = tournament.rounds.flatMap((r) => r.matches);
       const state = EditionSnapshot.parse({
         editionId: id,
@@ -808,35 +868,43 @@ export class EditionService {
           raceDurationSeconds: e.race_duration_seconds,
           countdownSeconds: e.countdown_seconds,
         },
-        participants: people.map((p) => {
-          const dto = participantDTO(p);
-          if (
-            ordered.some(
-              (m) =>
-                m.result?.revisionId &&
-                m.result.winnerId !== p.participant_id &&
-                [m.a, m.b].some(
-                  (s) =>
-                    s.kind === "participant" &&
-                    s.participantId === p.participant_id,
-                ),
+        participants:
+          frozen?.participantProfiles ??
+          people.map((p) => {
+            const dto = participantDTO(p);
+            if (
+              p.participant_id === liveStatistics.championships.raceChampionId
             )
-          )
-            dto.sportingStatus = "eliminated";
-          return dto;
-        }),
+              dto.sportingStatus = "champion";
+            if (
+              ordered.some(
+                (m) =>
+                  m.result?.revisionId &&
+                  m.result.winnerId !== p.participant_id &&
+                  [m.a, m.b].some(
+                    (s) =>
+                      s.kind === "participant" &&
+                      s.participantId === p.participant_id,
+                  ),
+              )
+            )
+              dto.sportingStatus = "eliminated";
+            return dto;
+          }),
         tournament,
         currentMatch:
           ordered.find(
             (m) => !["scheduled", "settled", "locked"].includes(m.status),
           ) ?? null,
         nextMatch: ordered.find((m) => m.status === "scheduled") ?? null,
-        ranking,
-        championships: {
-          final: false,
-          raceChampionId: null,
-          coinChampionIds: [],
-        },
+        ranking:
+          frozen?.leaderboard.map(
+            ({ statistics: _statistics, delta: _delta, ...r }) => r,
+          ) ?? ranking,
+        championships: frozen?.championships ?? liveStatistics.championships,
+        leaderboard: frozen?.leaderboard ?? liveStatistics.leaderboard,
+        runnerStatistics:
+          frozen?.finalRatings ?? liveStatistics.runnerStatistics,
       });
       if (!admin) return state;
       const preparing = e.status === "draft" || e.status === "prepared",
@@ -857,9 +925,13 @@ export class EditionService {
           raceMatch.attempt?.phase !== "countdown",
         "provisional-result":
           !!raceMatch &&
-          (["presented", "betting_closed", "repeat", "provisional"].includes(
-            raceMatch.status,
-          ) ||
+          ([
+            "presented",
+            "betting_closed",
+            "repeat",
+            "provisional",
+            "voided_pending_resolution",
+          ].includes(raceMatch.status) ||
             (raceMatch.status === "attempt_active" &&
               raceMatch.attempt?.phase !== "countdown")),
         settle: raceMatch?.status === "provisional",
@@ -879,6 +951,44 @@ export class EditionService {
           e.status === "in_progress" &&
           currentMatch(matches)?.status === "betting_open",
       };
+      const latestResult = (
+        await c.query(
+          "SELECT r.id,m.id match_id,m.status FROM settlement_revisions r JOIN matches m ON m.id=r.match_id WHERE r.edition_id=$1 AND r.is_effective ORDER BY r.id DESC LIMIT 1",
+          [id],
+        )
+      ).rows[0];
+      const recoveryForfeit =
+        !!raceMatch && (await pausedForfeit(c, id, raceMatch.id));
+      const diagnostic =
+        e.status === "in_progress" ? await reconcile(c, e) : null;
+      const recoveryAvailable = {
+        pause: e.status === "in_progress" && !e.paused_at,
+        resume:
+          e.status === "in_progress" &&
+          !!e.paused_at &&
+          !matches.some((m) => m.status === "voided_pending_resolution") &&
+          !!diagnostic?.ok,
+        void:
+          e.status === "in_progress" &&
+          !!currentMatch(matches)?.participant_a_id &&
+          !!currentMatch(matches)?.participant_b_id &&
+          currentMatch(matches)?.status !== "voided_pending_resolution",
+        reschedule:
+          !!e.paused_at && raceMatch?.status === "voided_pending_resolution",
+        rollback:
+          e.status === "in_progress" && latestResult?.status === "settled",
+        close:
+          e.status === "in_progress" &&
+          !!state.championships.raceChampionId &&
+          matches.every((m) => ["settled", "locked"].includes(m.status)) &&
+          !!diagnostic?.ok &&
+          !(
+            await c.query(
+              "SELECT 1 FROM wallets WHERE edition_id=$1 AND committed_balance<>0",
+              [id],
+            )
+          ).rowCount,
+      };
       const activeBets = (
         await privateBets(c, id, undefined, state.currentMatch?.id ?? 0)
       ).filter((b) => b.status === "confirmed");
@@ -891,14 +1001,30 @@ export class EditionService {
             state.participants.find((s) => s.id === p.participant_id)
               ?.sportingStatus ?? "spectator",
         })),
-        allowedActions: Object.entries(available).map(([command, allowed]) => ({
-          command,
-          allowed: allowed && !e.paused_at,
-          reason:
-            allowed && !e.paused_at
+        allowedActions: Object.entries({
+          ...available,
+          ...recoveryAvailable,
+        }).map(([command, enabled]) => {
+          const exception =
+            command in recoveryAvailable ||
+            (recoveryForfeit &&
+              (command === "provisional-result" ||
+                (command === "settle" &&
+                  raceMatch?.result?.kind === "forfeit")));
+          const allowed = enabled && (!e.paused_at || exception);
+          return {
+            command,
+            allowed,
+            reason: allowed
               ? null
-              : "No disponible en el estado actual",
-        })),
+              : command === "resume" &&
+                  raceMatch?.status === "voided_pending_resolution"
+                ? "Reprograma o resuelve el retiro antes de reanudar"
+                : e.paused_at && !exception
+                  ? "Edición pausada"
+                  : "No disponible en el estado actual",
+          };
+        }),
         activeAttempt:
           state.currentMatch?.attempt?.status === "active"
             ? state.currentMatch.attempt
@@ -914,13 +1040,13 @@ export class EditionService {
         bettingCount: activeBets.length,
         activeBets,
         rollbackEligibility: {
-          targetRevisionId:
-            ordered.find((m) => m.status === "settled")?.result?.revisionId ??
-            null,
-          allowed: false,
-          reason: ordered.some((m) => m.result?.revisionId)
-            ? "Rollback pendiente de M06"
-            : "No hay resultados",
+          targetRevisionId: latestResult?.id ?? null,
+          allowed: recoveryAvailable.rollback,
+          reason: recoveryAvailable.rollback
+            ? "Último resultado reversible"
+            : latestResult
+              ? "Resultado bloqueado por apertura, anulación, resolución posterior o cierre"
+              : "No hay resultados",
         },
         recentSettlements: ordered.flatMap((m) =>
           m.result?.revisionId ? [m.result] : [],
@@ -1003,6 +1129,18 @@ export class EditionService {
         owner,
         target !== undefined,
       );
+    });
+  }
+  async export(token: string, id: number) {
+    return readTransaction(this.pool, async (c) => {
+      await authorizeRead(c, token, id, true);
+      return logicalExport(c, await edition(c, id), this.clock());
+    });
+  }
+  async reconciliation(token: string, id: number) {
+    return readTransaction(this.pool, async (c) => {
+      await authorizeRead(c, token, id, true);
+      return reconcile(c, await edition(c, id));
     });
   }
   async streamState(token: string, id: number) {

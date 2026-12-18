@@ -1,25 +1,25 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import {
+  afterAll,
   beforeAll,
   beforeEach,
-  afterAll,
   describe,
   expect,
   test,
 } from "vitest";
 import { buildApp } from "../../apps/server/src/app.js";
-import { AuthService } from "../../apps/server/src/auth/service.js";
 import {
-  tokenDigest,
   generateSessionToken,
+  tokenDigest,
 } from "../../apps/server/src/auth/credentials.js";
+import { AuthService } from "../../apps/server/src/auth/service.js";
 import { parseConfig } from "../../apps/server/src/config.js";
-import {
-  EditionService,
-  type EditionCommand,
-} from "../../apps/server/src/editions/service.js";
 import { readTransaction } from "../../apps/server/src/editions/persistence.js";
+import {
+  type EditionCommand,
+  EditionService,
+} from "../../apps/server/src/editions/service.js";
 import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
 import {
   AdminSnapshot,
@@ -303,15 +303,16 @@ export function registerTournamentCases(url: string | undefined) {
       const selected = await prepared(),
         other = await setup(2027),
         previous = await setup(2025);
+      const historical = await state(previous);
       const frozen = {
         schemaVersion: 1,
-        participantProfiles: [
-          {
-            participantId: pid,
-            displayName: "Ficción A",
-            character: DEFAULT_CHARACTER,
-          },
-        ],
+        stateVersion: historical.stateVersion,
+        sceneVersion: historical.sceneVersion,
+        championships: { ...historical.championships, final: true },
+        leaderboard: historical.leaderboard,
+        finalRatings: historical.runnerStatistics,
+        participantProfiles: historical.participants,
+        achievements: [],
       };
       await run(previous, "bracket.generated");
       await pool.query(
@@ -1140,7 +1141,7 @@ export function registerTournamentCases(url: string | undefined) {
             (sum, methods) => sum + Object.keys(methods ?? {}).length,
             0,
           ),
-        ).toBe(40);
+        ).toBe(48);
       } finally {
         await app.close();
       }

@@ -16,18 +16,23 @@ import {
   EditionProfilePatch,
   EditionSnapshot,
   EditionsDTO,
+  LogicalExport,
   MatchParams,
   OperationDTO,
   OperationParams,
   OrderInput,
   ParticipantSnapshot,
+  PauseInput,
   ProvisionalInput,
+  Reconciliation,
   RepeatInput,
+  RollbackInput,
   RosterParams,
   RosterPatch,
   SettleInput,
   StartAttemptInput,
   VersionInput,
+  VoidInput,
 } from "@derby/contracts/tournament";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -458,6 +463,92 @@ export async function registerEditions(
         return reply.code(r.status).send(r.receipt);
       },
     );
+  for (const [path, type, body] of [
+    ["pause", "edition.paused", PauseInput],
+    ["resume", "edition.resumed", VersionInput],
+    ["close", "edition.closed", VersionInput],
+  ] as const) {
+    api.post(
+      `${A}/${path}`,
+      {
+        schema: {
+          params: EditionParams,
+          body,
+          headers: CommandHeaders,
+          response: { 200: CommandReceipt, ...errors },
+        },
+      },
+      async (req) =>
+        (
+          await service.command(
+            requestToken(req),
+            req.params.editionId,
+            req.headers["idempotency-key"],
+            { type, body: req.body } as import("./recovery.js").RecoveryCommand,
+          )
+        ).receipt,
+    );
+  }
+  for (const [path, type, body] of [
+    ["void", "match.voided", VoidInput],
+    ["reschedule", "match.rescheduled", VersionInput],
+    ["rollback", "settlement.reversed", RollbackInput],
+  ] as const) {
+    api.post(
+      `${A}/matches/:matchId/${path}`,
+      {
+        schema: {
+          params: MatchParams,
+          body,
+          headers: CommandHeaders,
+          response: { 200: CommandReceipt, ...errors },
+        },
+      },
+      async (req) =>
+        (
+          await service.command(
+            requestToken(req),
+            req.params.editionId,
+            req.headers["idempotency-key"],
+            {
+              type,
+              matchId: req.params.matchId,
+              body: req.body,
+            } as import("./recovery.js").RecoveryCommand,
+          )
+        ).receipt,
+    );
+  }
+  api.get(
+    `${A}/reconciliation`,
+    {
+      schema: {
+        params: EditionParams,
+        response: { 200: Reconciliation, ...errors },
+      },
+    },
+    (req) => service.reconciliation(requestToken(req), req.params.editionId),
+  );
+  api.get(
+    `${A}/export`,
+    {
+      schema: {
+        params: EditionParams,
+        response: { 200: LogicalExport, ...errors },
+      },
+    },
+    async (req, reply) => {
+      const archive = await service.export(
+        requestToken(req),
+        req.params.editionId,
+      );
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="derby-${req.params.editionId}.json"`,
+      );
+      return archive;
+    },
+  );
   const closeStreams = new Set<() => void>();
   // close before Fastify waits for long-lived sockets.
   app.addHook("preClose", async () => {

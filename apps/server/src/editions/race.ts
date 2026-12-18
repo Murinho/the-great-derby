@@ -1,7 +1,7 @@
 import {
   AttemptDTO,
-  LeaderboardSnapshot,
   type AttemptInput,
+  LeaderboardSnapshot,
   type ProvisionalInput,
   type RepeatInput,
   ResultDTO,
@@ -105,7 +105,7 @@ export function resultDTO(m: MatchRow, r?: Record<string, unknown>) {
     observedFinishMs: r ? r.observed_finish_ms : m.provisional_finish_ms,
     timingMethod: r ? r.timing_method : m.provisional_timing_method,
     revisionId: r?.id ?? null,
-    revisionNumber: r?.revision_number ?? null,
+    revisionNumber: r?.revision_number ?? m.latest_revision_number ?? null,
     ratingABefore: m.rating_a_before,
     ratingBBefore: m.rating_b_before,
     ratingAAfter: r?.elo_a_after ?? null,
@@ -144,6 +144,12 @@ export async function raceProjections(
     m.attempts = attempts
       .filter((a) => a.match_id === m.id)
       .map((a) => attemptDTO(a, now));
+    m.latest_revision_number = (
+      await c.query(
+        "SELECT max(revision_number)::int n FROM settlement_revisions WHERE match_id=$1",
+        [m.id],
+      )
+    ).rows[0].n;
     m.result = resultDTO(
       m,
       revisions.find((r) => r.match_id === m.id),
@@ -274,7 +280,7 @@ export async function applyRace(
       if (
         !["attempt_active", "provisional"].includes(m.status) ||
         !latest ||
-        latest.status !== "active" ||
+        !["active", "completed"].includes(latest.status) ||
         now < latest.starts_at
       )
         reject();
@@ -293,6 +299,7 @@ export async function applyRace(
           "repeat",
           "attempt_active",
           "provisional",
+          "voided_pending_resolution",
         ].includes(m.status) ||
         (m.betting_opened_at && !m.betting_closed_at)
       )
@@ -361,9 +368,10 @@ export async function applyRace(
   const physical = m.provisional_result_kind === "physical";
   if (
     physical &&
-    (!active ||
-      active.id !== m.provisional_attempt_id ||
-      now < active.starts_at)
+    (!latest ||
+      !["active", "completed"].includes(latest.status) ||
+      latest.id !== m.provisional_attempt_id ||
+      now < latest.starts_at)
   )
     reject();
   const before = await ranking(c, e.id);

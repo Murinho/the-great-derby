@@ -35,6 +35,31 @@ async function edition(page: Page, year: number) {
   expect(response.status()).toBe(201);
   return (await response.json()).result.editionId as number;
 }
+// Background SSE/reconnect reads must remain failed until the actual retry click.
+// Capture runs before React's onClick starts the request; the marker lives only
+// in this test document and is discarded by navigation.
+async function armReadRetry(page: Page, buttonName: string) {
+  await page.evaluate((name) => {
+    document.addEventListener(
+      "click",
+      (event) => {
+        const button =
+          event.target instanceof Element
+            ? event.target.closest("button")
+            : null;
+        if (button?.textContent?.trim() === name)
+          document.documentElement.setAttribute("data-e2e-read-retry", name);
+      },
+      { capture: true },
+    );
+  }, buttonName);
+}
+async function retryWasClicked(page: Page, buttonName: string) {
+  return (
+    (await page.locator("html").getAttribute("data-e2e-read-retry")) ===
+    buttonName
+  );
+}
 async function noOverflow(page: Page) {
   const layout = await page.evaluate(() => ({
     viewport: innerWidth,
@@ -173,7 +198,7 @@ test("directory search, keyboard focus, access availability, deep links and resp
 
 test("loading and rejected reads offer recovery without exposing an empty editable profile", async ({
   page,
-}) => {
+}, info) => {
   await login(page);
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -181,7 +206,9 @@ test("loading and rejected reads offer recovery without exposing an empty editab
   });
   await page.route("**/api/admin/participants", async (route) => {
     await gate;
-    await route.abort("failed");
+    if (await retryWasClicked(page, "Reconsultar directorio"))
+      await route.continue();
+    else await route.abort("failed");
   });
   await page.reload();
   await expect(
@@ -191,25 +218,41 @@ test("loading and rejected reads offer recovery without exposing an empty editab
   await expect(page.getByRole("alert")).toHaveText(
     "No se pudo cargar el directorio.",
   );
-  await page.unroute("**/api/admin/participants");
+  await armReadRetry(page, "Reconsultar directorio");
+  // Deliberately run the background refresh that used to remove the retry button
+  // after the mock was removed, reproducing the CI ordering without sleeps.
+  const backgroundFailure = page.waitForEvent("requestfailed", {
+    predicate: (request) =>
+      new URL(request.url()).pathname === "/api/admin/participants",
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await backgroundFailure;
+  await expect(page.getByRole("alert")).toHaveText(
+    "No se pudo cargar el directorio.",
+  );
+  await expect(page.locator(".people-table")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Reconsultar directorio", exact: true })
     .click();
   await expect(page.locator(".people-table")).toBeVisible();
-  const id = await edition(page, 2050);
-  await page.route(`**/api/admin/editions/${id}/snapshot`, (route) =>
-    route.abort("failed"),
-  );
+  await page.unroute("**/api/admin/participants");
+  const id = await edition(page, 2050 + info.repeatEachIndex * 10);
+  await page.route(`**/api/admin/editions/${id}/snapshot`, async (route) => {
+    if (await retryWasClicked(page, "Reconsultar edición"))
+      await route.continue();
+    else await route.abort("failed");
+  });
   await page.goto(`/admin?edition=${id}&view=data`);
   await expect(page.getByRole("alert")).toContainText(
     "No se pudo consultar la edición",
   );
   await expect(page.getByLabel("Título del torneo")).toHaveCount(0);
-  await page.unroute(`**/api/admin/editions/${id}/snapshot`);
+  await armReadRetry(page, "Reconsultar edición");
   await page
     .getByRole("button", { name: "Reconsultar edición", exact: true })
     .click();
   await expect(page.getByLabel("Título del torneo")).toBeEnabled();
+  await page.unroute(`**/api/admin/editions/${id}/snapshot`);
   await expect(page.getByLabel("Año", { exact: true })).toHaveAttribute(
     "readonly",
     "",

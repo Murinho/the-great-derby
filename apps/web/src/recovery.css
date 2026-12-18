@@ -1,0 +1,320 @@
+.recovery-space {
+  display: grid;
+  gap: 24px;
+  max-width: 1120px;
+}
+.recovery-context {
+  font-weight: 600;
+  padding: 16px;
+  border: 1px solid var(--border, #d8cbb4);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.recovery-actions,
+.recovery-space form {
+  display: grid;
+  gap: 16px;
+}
+.recovery-option,
+.recovery-buttons {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.recovery-option {
+  border: 1px solid #d8cbb4;
+  padding: 20px;
+  border-radius: 8px;
+}
+.recovery-space details {
+  margin-block: 16px;
+}
+.recovery-space summary,
+.leaderboard summary {
+  cursor: pointer;
+  padding-block: 12px;
+  min-height: 44px;
+}
+.closure-checklist li {
+  margin-block: 12px;
+}
+.champion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-block: 24px;
+}
+.champion-card {
+  border: 1px solid #8a6a3b;
+  border-radius: 12px;
+  padding: 24px;
+  text-align: center;
+  background: #fbf5e9;
+}
+.champion-card h3 {
+  color: #762632;
+  overflow-wrap: anywhere;
+}
+.champion-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.champion-person svg {
+  width: 100px;
+  height: 110px;
+}
+.champion-trophy {
+  width: 86px;
+  height: 80px;
+  color: #947022;
+}
+.double-crown {
+  padding: 20px;
+  text-align: center;
+  border: 1px solid #8a6a3b;
+  background: #f2e6c9;
+  font-weight: 600;
+}
+.leaderboard-rows {
+  border: 1px solid #d8cbb4;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(80px, 0.65fr) 52px;
+  gap: 12px;
+  padding: 16px;
+  align-items: center;
+  border-bottom: 1px solid #d8cbb4;
+}
+.leaderboard-row:last-child {
+  border-bottom: 0;
+}
+.leaderboard-row.heading {
+  background: #eee1c8;
+  font-weight: 600;
+}
+.rank-identity {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.rank-identity svg {
+  width: 46px;
+  height: 54px;
+  flex-shrink: 0;
+}
+.rank-identity strong,
+.rank-identity small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rank-identity small {
+  font-size: 0.8rem;
+  margin-top: 6px;
+}
+.exact-coins {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.own-row {
+  background: #f6e5e3;
+}
+.own-position {
+  background: #183d2c;
+  color: #fff9e9;
+  padding: 16px;
+  border-radius: 8px;
+}
+.statistics-summary {
+  margin-block: 24px;
+}
+.statistics-summary strong {
+  display: block;
+  font-size: 1.3rem;
+  color: #183d2c;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639px) {
+  .champion-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .leaderboard-row {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(72px, 0.65fr) 32px;
+    gap: 8px;
+    padding: 12px 8px;
+  }
+  .rank-identity svg {
+    display: none;
+  }
+  .recovery-option {
+    padding: 16px;
+  }
+  .recovery-buttons > button {
+    flex: 1;
+  }
+}
+.leaderboard table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.leaderboard th,
+.leaderboard td {
+  padding: 16px 12px;
+  border-bottom: 1px solid #d8cbb4;
+  overflow-wrap: anywhere;
+}
+.leaderboard th {
+  background: #eee1c8;
+  text-align: left;
+}
+.leaderboard th:first-child {
+  width: 42px;
+}
+.leaderboard th:nth-child(2) {
+  width: 45%;
+}
+.leaderboard th:last-child {
+  width: 65px;
+}
+@media (max-width: 639px) {
+  .leaderboard th,
+  .leaderboard td {
+    padding: 12px 6px;
+  }
+  .leaderboard th:first-child {
+    width: 28px;
+  }
+  .leaderboard th:nth-child(2) {
+    width: 40%;
+  }
+  .leaderboard th:last-child {
+    width: 45px;
+  }
+}
+.mobile-nav-icon,
+.mobile-nav-label {
+  display: none;
+}
+@media (max-width: 639px) {
+  .player-space {
+    padding-bottom: 88px;
+  }
+  .player-space .prediction-nav {
+    position: fixed;
+    z-index: 20;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 8px 4px max(8px, env(safe-area-inset-bottom));
+    background: #f8f2e4;
+    border-top: 1px solid #d8cbb4;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(64px, 1fr));
+    overflow-x: auto;
+    gap: 2px;
+  }
+  .player-space .prediction-nav button {
+    min-height: 60px;
+    padding: 4px 2px;
+    color: #183d2c;
+    font-size: 12px;
+  }
+  .player-space .prediction-nav button[aria-current="page"] {
+    background: #8e2d38;
+    color: #fff9e9;
+  }
+  .mobile-nav-label,
+  .mobile-nav-icon {
+    display: block;
+  }
+  .mobile-nav-icon {
+    font-size: 22px;
+  }
+  .desktop-nav-label {
+    display: none;
+  }
+}
+.recovery-space form label:not(.consent) {
+  display: grid;
+  gap: 8px;
+}
+.recovery-space textarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid #8a6a3b;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: #24251f;
+  resize: vertical;
+}
+.recovery-space textarea:focus-visible {
+  outline: 3px solid #24577b;
+  outline-offset: 2px;
+}
+.recovery-space button.danger {
+  background: #a12632;
+  border-color: #a12632;
+  color: #fffaf0;
+}
+.recovery-space button.danger:disabled {
+  background: #e0cccc;
+  color: #573f41;
+  border-color: #bba7a8;
+}
+.recovery-space a {
+  color: #762632;
+  text-decoration: underline;
+}
+.leaderboard {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mobile-nav-label {
+  overflow-wrap: normal;
+}
+@container (max-width: 300px) {
+  .leaderboard-rows,
+  .leaderboard-rows tbody {
+    display: block;
+  }
+  .leaderboard-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .leaderboard-rows tr {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    padding: 12px 4px;
+    border-bottom: 1px solid #d8cbb4;
+  }
+  .leaderboard-rows td {
+    border: 0;
+    padding: 6px;
+    min-width: 0;
+  }
+  .leaderboard-rows td:nth-child(3),
+  .leaderboard-rows td:nth-child(4) {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .leaderboard-rows td:nth-child(3)::after {
+    content: " DC";
+  }
+  .leaderboard-rows td:nth-child(4)::before {
+    content: "Cambio: ";
+  }
+}

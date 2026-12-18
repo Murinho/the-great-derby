@@ -1,16 +1,18 @@
-import { RaceControl } from "./predictions.js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Directory } from "./admin-directory.js";
-import { FocusPanel, editionStatus } from "./admin-ui.js";
 import { AdminEditionPage } from "./admin-edition.js";
-import { CommandStatus, NewEdition } from "./tournament.js";
+import { editionStatus, FocusPanel } from "./admin-ui.js";
+import { Leaderboard } from "./championships.js";
 import {
+  type EditionCommandController,
   useCommand,
   useEdition,
   useSelectedEdition,
-  type EditionCommandController,
 } from "./lib/tournament.js";
+import { RaceControl } from "./predictions.js";
+import { Recovery } from "./recovery.js";
+import { CommandStatus, NewEdition } from "./tournament.js";
 
 const views = {
   editions: "Ediciones",
@@ -20,6 +22,8 @@ const views = {
   roster: "Inscripciones",
   draw: "Sorteo e inicio",
   race: "Control de carrera",
+  recovery: "Recuperación y cierre",
+  leaderboard: "Clasificación",
   new: "Nueva edición",
 };
 export type AdminView = keyof typeof views;
@@ -115,7 +119,17 @@ function AdminShell({
         </strong>
         {status && <span>{editionStatus[status]}</span>}
       </div>
-      {(["summary", "data", "roster", "draw", "race"] as const).map((v) => (
+      {(
+        [
+          "summary",
+          "data",
+          "roster",
+          "draw",
+          "race",
+          "leaderboard",
+          "recovery",
+        ] as const
+      ).map((v) => (
         <button
           type="button"
           key={v}
@@ -304,7 +318,16 @@ function AdminShell({
                     : "Estado pendiente de actualizar"}{" "}
                   · Versión {query.data.state.stateVersion}
                 </p>
-                {view === "race" ? (
+                {view === "recovery" ? (
+                  <Recovery
+                    state={query.data.state}
+                    admin={query.data.admin}
+                    command={command}
+                    fresh={query.fresh && !query.isFetching}
+                  />
+                ) : view === "leaderboard" ? (
+                  <Leaderboard state={query.data.state} />
+                ) : view === "race" ? (
                   <RaceControl
                     state={query.data.state}
                     admin={query.data.admin}

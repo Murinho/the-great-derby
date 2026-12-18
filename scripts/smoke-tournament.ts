@@ -270,3 +270,143 @@ assert.equal(
 console.log(
   "Docker M03/M04/M05 setup, prediction, atomic forfeit refund and settlement replay passed with restricted runtime",
 );
+// M06 uses the same restricted runtime: compensations append to the ledger.
+const rollbackKey = randomUUID(),
+  rollbackBody = {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    targetRevisionId: settled.result.revision?.revisionId,
+    reason: "Corrección de ensayo Docker",
+    confirm: true,
+  };
+const reversed = CommandReceipt.parse(
+  await (
+    await call(
+      `${A}/matches/${match.id}/rollback`,
+      "POST",
+      rollbackBody,
+      rollbackKey,
+    )
+  ).json(),
+);
+assert.equal(reversed.result.recoveryRevision?.kind, "reversal");
+const restored = AdminParticipantDetail.parse(
+  await (await call(`${A}/participants/${owner.id}`)).json(),
+);
+assert.deepEqual(restored.wallet, {
+  available: "900",
+  committed: "100",
+  wealth: "1000",
+});
+assert.equal(restored.powers.find((p) => p.factor === 2)?.status, "reserved");
+assert.equal(
+  restored.walletTransactions.filter((t) => t.kind === "settlement_reversed")
+    .length,
+  1,
+);
+await call(
+  `${A}/matches/${match.id}/settle`,
+  "POST",
+  {
+    ...settleBody,
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    expectedRevision: 2,
+  },
+  randomUUID(),
+);
+await call(
+  `${A}/pause`,
+  "POST",
+  {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    reason: "Pausa de ensayo Docker",
+  },
+  randomUUID(),
+);
+await call(
+  `${A}/resume`,
+  "POST",
+  { expectedStateVersion: (await snapshot()).publicState.stateVersion },
+  randomUUID(),
+);
+const finalMatch = (await snapshot()).publicState.nextMatch;
+assert.ok(finalMatch);
+await call(
+  `${A}/matches/${finalMatch.id}/void`,
+  "POST",
+  {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    expectedAttemptId: null,
+    reason: "Anulación de ensayo Docker",
+    confirm: true,
+  },
+  randomUUID(),
+);
+await call(
+  `${A}/matches/${finalMatch.id}/reschedule`,
+  "POST",
+  { expectedStateVersion: (await snapshot()).publicState.stateVersion },
+  randomUUID(),
+);
+assert.equal((await snapshot()).publicState.currentMatch?.odds, null);
+assert.equal(finalMatch.a.kind, "participant");
+assert.equal(finalMatch.b.kind, "participant");
+const finalWinner =
+  finalMatch.a.kind === "participant" ? finalMatch.a.participantId : 0;
+await call(
+  `${A}/matches/${finalMatch.id}/provisional-result`,
+  "POST",
+  {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    kind: "forfeit",
+    winnerId: finalWinner,
+    expectedAttemptId: null,
+    reason: "Retiro válido de ensayo Docker",
+  },
+  randomUUID(),
+);
+await call(
+  `${A}/matches/${finalMatch.id}/settle`,
+  "POST",
+  {
+    expectedStateVersion: (await snapshot()).publicState.stateVersion,
+    expectedWinnerId: finalWinner,
+    expectedAttemptId: null,
+    expectedRevision: 1,
+  },
+  randomUUID(),
+);
+assert.equal((await (await call(`${A}/reconciliation`)).json()).ok, true);
+await call(
+  `${A}/close`,
+  "POST",
+  { expectedStateVersion: (await snapshot()).publicState.stateVersion },
+  randomUUID(),
+);
+const finalState = (await snapshot()).publicState;
+assert.equal(finalState.edition.status, "completed");
+assert.equal(finalState.championships.final, true);
+assert.equal(finalState.championships.raceChampionId, finalWinner);
+assert.deepEqual(finalState.championships.coinChampionIds, []);
+const exportResponse = await call(`${A}/export`);
+assert.equal(exportResponse.headers.get("cache-control"), "no-store");
+const archive = await exportResponse.json();
+assert.equal(archive.schemaVersion, 1);
+assert.equal(archive.reconciliation.ok, true);
+assert.doesNotMatch(
+  JSON.stringify(archive),
+  /pin_hash|token_hash|access_code_digest|payload_fingerprint|response_body/,
+);
+assert.deepEqual(
+  await (
+    await call(
+      `${A}/matches/${match.id}/rollback`,
+      "POST",
+      rollbackBody,
+      rollbackKey,
+    )
+  ).json(),
+  reversed,
+);
+console.log(
+  "Docker M06 recovery, compensation, reconciliation, sanitized export and immutable closure passed with restricted runtime",
+);
