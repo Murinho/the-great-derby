@@ -1,3 +1,4 @@
+import { CommandStatus } from "./command-status.js";
 import {
   type AdminSnapshot,
   type EditionSnapshot,
@@ -367,6 +368,7 @@ export function Recovery({
         blocked={command.blocked}
         onClose={() => setPanel(null)}
       >
+        <CommandStatus command={command} />
         <form
           onSubmit={(event) => {
             event.preventDefault();

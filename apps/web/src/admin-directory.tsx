@@ -465,7 +465,7 @@ export function Directory({
               ? "Nuevo participante"
               : "Participante"
         }
-        blocked={blocked}
+        blocked={legacyBlocked || command.blocked}
         onClose={() => {
           setParams((p) => {
             p.delete("person");

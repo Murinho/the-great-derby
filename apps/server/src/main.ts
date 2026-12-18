@@ -1,10 +1,9 @@
-import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { buildApp } from "./app.js";
 import { parseAuthSettings } from "./auth/security.js";
 import { AuthService } from "./auth/service.js";
 import { parseConfig } from "./config.js";
+import { checkDatabaseSchema, SchemaNotReady } from "./db/readiness.js";
 
 async function main() {
   let pool: pg.Pool | undefined;
@@ -21,14 +20,18 @@ async function main() {
     });
     pool = databasePool;
     pool.on("error", () => app?.log.error("Database pool connection failed"));
-    const db = drizzle(pool),
-      auth = new AuthService(pool, settings);
+    try {
+      await checkDatabaseSchema(databasePool);
+    } catch (error) {
+      if (error instanceof SchemaNotReady) throw error;
+      // A transient database outage must not take down independent liveness.
+      // Readiness continues probing the required schema and returns 503 until ready.
+    }
+    const auth = new AuthService(pool, settings);
     await auth.initialize();
     const server = buildApp(
       config,
-      async () => {
-        await db.execute(sql`select 1`);
-      },
+      () => checkDatabaseSchema(databasePool),
       async () => {
         await databasePool.end();
       },
@@ -43,9 +46,11 @@ async function main() {
         });
       });
     await server.listen({ host: config.HOST, port: config.PORT });
-  } catch {
+  } catch (error) {
     console.error(
-      "No se pudo iniciar el servidor. Revisa la configuración en el entorno confiable.",
+      error instanceof SchemaNotReady
+        ? "No se pudo iniciar el servidor. Aplica las migraciones pendientes con pnpm db:migrate y vuelve a iniciar."
+        : "No se pudo iniciar el servidor. Revisa la configuración en el entorno confiable.",
     );
     try {
       if (app) await app.close();

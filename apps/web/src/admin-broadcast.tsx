@@ -62,6 +62,15 @@ export function AdminBroadcast({
               cambios.
             </p>
           )}
+          {(query.isError || !fresh) && (
+            <button
+              type="button"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Consultar estado de transmisión
+            </button>
+          )}
         </div>
         <section className="panel presentation-controls">
           <h2>Presentación</h2>

@@ -145,6 +145,13 @@ torneo, personajes, cliente HTTP/queries/SSE. `packages/contracts`: Zod comparti
 - Docker no conecta: iniciar Docker Desktop y esperar `docker info`.
 - Puerto ocupado: ajustar Compose y URL correspondiente; no matar procesos ajenos.
 - Ready 503: comprobar URL, rol runtime, grants y `docker compose ps`.
+- Servidor pide migraciones pendientes: ejecutar `pnpm db:migrate` con el rol
+  migrador configurado y reiniciar; no resetear la base. M07 requiere
+  `broadcast_state.presentation_mode`.
+- Controles bloqueados tras una respuesta incierta: usar «Consultar comprobante»
+  o «Reintentar misma intención», también disponibles dentro del diálogo activo.
+  No borrar la intención guardada ni generar otra para la misma operación.
+  [Diagnóstico y verificación](docs/runbooks/m07-admin-continuity-fix.md).
 - Error de migración: usar MIGRATION_DATABASE_URL, revisar SQL y permisos; no resetear datos útiles.
 - SPA sin assets: ejecutar `pnpm build` antes de start/integración.
 - E2E sin navegador: `pnpm exec playwright install chromium`.

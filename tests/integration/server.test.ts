@@ -102,3 +102,75 @@ test("startup configuration failure exits safely without secrets or stack traces
   expect(result.stderr).not.toContain(" at ");
   expect(result.stderr).not.toContain("private-startup-fixture");
 });
+
+test("runtime keeps independent liveness during a database outage while schema readiness fails safely", async () => {
+  const { spawn } = await import("node:child_process");
+  const { once } = await import("node:events");
+  const { createServer } = await import("node:net");
+  const reservation = createServer();
+  reservation.listen(0, "127.0.0.1");
+  await once(reservation, "listening");
+  const address = reservation.address();
+  if (!address || typeof address === "string")
+    throw new Error("Missing fixture port");
+  await new Promise<void>((resolve, reject) =>
+    reservation.close((error) => (error ? reject(error) : resolve())),
+  );
+  const child = spawn(process.execPath, ["apps/server/dist/main.js"], {
+    env: {
+      ...process.env,
+      NODE_ENV: "test",
+      HOST: "127.0.0.1",
+      PORT: String(address.port),
+      DATABASE_URL: "postgres://fixture:fixture@127.0.0.1:1/fixture_test",
+      APP_ORIGIN: "http://localhost",
+      AUTH_HMAC_KEY: "h".repeat(32),
+      AUTH_PEPPER: "p".repeat(32),
+      FAMILY_ACCESS_KEY: "f".repeat(24),
+    },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let exited = false,
+    stderr = "";
+  child.once("exit", () => {
+    exited = true;
+  });
+  child.stderr.on("data", (data) => {
+    stderr += String(data);
+  });
+  const ended = once(child, "exit");
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    await expect
+      .poll(async () => {
+        if (exited) return 0;
+        try {
+          return (
+            await fetch(`${base}/health/live`, {
+              signal: AbortSignal.timeout(1000),
+            })
+          ).status;
+        } catch {
+          return 0;
+        }
+      })
+      .toBe(200);
+    const ready = await fetch(`${base}/health/ready`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    expect(ready.status).toBe(503);
+    expect((await ready.json()).code).toBe("SERVICE_UNAVAILABLE");
+    expect(stderr.includes("fixture")).toBe(false);
+    child.kill("SIGTERM");
+    const [code] = await ended;
+    expect(code).toBe(0);
+  } finally {
+    if (!exited) {
+      child.kill("SIGTERM");
+      const timeout = setTimeout(() => child.kill("SIGKILL"), 2000);
+      timeout.unref();
+      await ended;
+      clearTimeout(timeout);
+    }
+  }
+});

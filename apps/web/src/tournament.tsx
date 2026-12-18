@@ -1,3 +1,5 @@
+import { CommandStatus } from "./command-status.js";
+export { CommandStatus } from "./command-status.js";
 import type { SessionDTO } from "@derby/contracts/auth";
 import {
   CreateEditionInput,
@@ -82,27 +84,6 @@ function EditionSelector({
           personalSummary={personalSummary}
           id={id}
         />
-      )}
-    </div>
-  );
-}
-export function CommandStatus({
-  command,
-}: {
-  command: ReturnType<typeof useCommand>;
-}) {
-  return (
-    <div aria-live="polite">
-      {command.message && <p role="status">{command.message}</p>}
-      {command.status === "unknown" && (
-        <>
-          <button type="button" onClick={() => void command.recover()}>
-            Consultar comprobante
-          </button>
-          <button type="button" onClick={() => void command.retry()}>
-            Reintentar misma intención
-          </button>
-        </>
       )}
     </div>
   );

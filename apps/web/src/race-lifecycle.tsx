@@ -1,3 +1,4 @@
+import { CommandStatus } from "./command-status.js";
 import {
   type AdminSnapshot,
   type EditionSnapshot,
@@ -364,6 +365,7 @@ export function RaceLifecycle({
             blocked={command.blocked}
             onClose={() => setPanel(null)}
           >
+            <CommandStatus command={command} />
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -523,6 +525,7 @@ export function RaceLifecycle({
             blocked={command.blocked}
             onClose={() => setPanel(null)}
           >
+            <CommandStatus command={command} />
             <form
               onSubmit={(e) => {
                 e.preventDefault();

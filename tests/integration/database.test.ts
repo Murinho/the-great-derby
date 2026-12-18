@@ -5,6 +5,10 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { registerBroadcastCases } from "./broadcast-cases.js";
+import {
+  checkDatabaseSchema,
+  SchemaNotReady,
+} from "../../apps/server/src/db/readiness.js";
 import { registerAuthCases } from "./auth-cases.js";
 import { registerEconomyCases } from "./economy-cases.js";
 import { registerRaceCases } from "./race-cases.js";
@@ -62,6 +66,21 @@ test("migration creates exactly the approved tables, types and scoped foreign ke
     "select count(distinct enumtypid)::int n from pg_enum where enumtypid in (select oid from pg_type where typnamespace='public'::regnamespace)",
   );
   expect(enums.rows[0].n).toBe(12);
+});
+test("runtime schema readiness rejects a pre-M07 schema without reading or changing event rows", async () => {
+  await checkDatabaseSchema(pool);
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query(
+      "ALTER TABLE broadcast_state RENAME COLUMN presentation_mode TO pending_presentation_mode",
+    );
+    await expect(checkDatabaseSchema(c)).rejects.toBeInstanceOf(SchemaNotReady);
+  } finally {
+    await c.query("ROLLBACK");
+    c.release();
+  }
+  await checkDatabaseSchema(pool);
 });
 test("real constraints reject invalid numeric, scope, duplicates, null bypass and ledger modification", async () => {
   const c = await pool.connect();

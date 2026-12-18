@@ -892,3 +892,9 @@ main:has(.admin-shell) {
     transition: none;
   }
 }
+
+/* The active dialog owns command recovery. Keep the inert background copy out
+   of both visual and accessible navigation while the native modal is open. */
+.admin-content:has(dialog[open]) > .command-status {
+  display: none;
+}
