@@ -229,7 +229,7 @@ export function Bracket({
         Bracket {state.tournament.confirmedAt ? "confirmado" : "en borrador"}
       </h3>
       {!state.tournament.rounds.length ? (
-        <p>Aún no hay sorteo.</p>
+        <p></p>
       ) : (
         <>
           {byRound && (

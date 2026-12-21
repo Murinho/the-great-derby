@@ -140,7 +140,7 @@ export function ParticipantBracket({
         )}
       </div>
       {!layout.nodes.length ? (
-        <p>Aún no hay sorteo.</p>
+        <p></p>
       ) : (
         <>
           <section
