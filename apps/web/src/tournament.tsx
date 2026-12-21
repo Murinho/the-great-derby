@@ -201,18 +201,6 @@ function EditionView({
           </li>
         ))}
       </ul>
-      <h3>Clasificación</h3>
-      {state.ranking.length ? (
-        <ol>
-          {state.ranking.map((p) => (
-            <li key={p.participantId}>
-              Puesto {p.rank} · {p.displayName} · {p.wealth} DC
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p>Sin clasificación inicial hasta el inicio oficial.</p>
-      )}
     </>
   );
 }
