@@ -132,50 +132,6 @@ export function Leaderboard({
       )}
       <p>Los empates comparten posición. Total = disponible + reservado.</p>
       {own && <StatisticsSummary statistics={own.statistics} />}
-      <details className="panel">
-        <summary>Trayectorias y estadísticas de corredores</summary>
-        {state.runnerStatistics.map((r) => (
-          <article key={r.participantId}>
-            <h3>
-              {
-                state.participants.find((p) => p.id === r.participantId)
-                  ?.displayName
-              }
-            </h3>
-            <p>
-              Victorias / derrotas físicas: {r.physicalWins} /{" "}
-              {r.physicalLosses} · Intentos: {r.attempts}
-            </p>
-            <p>
-              Pases directos: {r.byes} · Retiros a favor / en contra:{" "}
-              {r.forfeitsWon} / {r.forfeitsLost}
-            </p>
-            <p>
-              Elo inicial: {r.initialElo} · {r.finalElo ? "Final" : "Actual"}:{" "}
-              {r.finalElo ?? r.currentElo}
-            </p>
-            <p>
-              Tiempo físico fiable:{" "}
-              {r.fastestFinishMs === null
-                ? "Sin datos"
-                : `${r.fastestFinishMs} ms`}
-            </p>
-            <ol>
-              {r.path.map((m) => (
-                <li key={m.matchId}>
-                  C{m.matchId} ·{" "}
-                  {
-                    state.participants.find((p) => p.id === m.opponentId)
-                      ?.displayName
-                  }{" "}
-                  · {m.kind === "forfeit" ? "Retiro" : "Carrera física"} ·{" "}
-                  {m.won ? "Victoria" : "Derrota"}
-                </li>
-              ))}
-            </ol>
-          </article>
-        ))}
-      </details>
     </section>
   );
 }
