@@ -17,6 +17,7 @@ import {
   useEdition,
   useSelectedEdition,
 } from "./lib/tournament.js";
+import { ParticipantBracket } from "./participant-bracket.js";
 import { LatestRaceWinner } from "./latest-race-winner.js";
 import { RaceClock } from "./race-lifecycle.js";
 export function Tournament({
@@ -141,6 +142,7 @@ function EditionView({
   id: number;
   personalSummary?: ReactNode;
 }) {
+  const session = useSession();
   const query = useEdition(identity, id, false);
   if (query.isPending) return <p>Cargando torneo…</p>;
   if (query.isError && !query.data)
@@ -185,7 +187,12 @@ function EditionView({
       )}
       <LatestRaceWinner state={state} />
       {personalSummary}
-      <Bracket state={state} />
+      <ParticipantBracket
+        state={state}
+        participantId={
+          session.data?.kind === "account" ? session.data.participantId : null
+        }
+      />
       <h3>Participantes de la edición</h3>
       <ul className="roster-list">
         {state.participants.map((p) => (
