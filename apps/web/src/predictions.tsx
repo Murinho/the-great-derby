@@ -754,57 +754,6 @@ function PredictionForm({
     </div>
   );
 }
-function OwnPending({
-  person,
-  state,
-}: {
-  person: Private;
-  state: EditionSnapshot;
-}) {
-  const bet = person.betHistory.find(
-    (b) => b.matchId === state.currentMatch?.id,
-  );
-  return (
-    <article className="panel">
-      <h3>Tu pronóstico</h3>
-      {bet ? (
-        <>
-          <p>
-            Tu selección:{" "}
-            {
-              state.participants.find((p) => p.id === bet.selectedParticipantId)
-                ?.displayName
-            }
-          </p>
-          <p>
-            {coins(bet.amount)} DC · {odds(bet.multiplierCents)} ·{" "}
-            {bet.powerFactor === 1 ? "Sin poder" : `×${bet.powerFactor}`}
-          </p>
-          <p>
-            Retorno posible:{" "}
-            {coins(
-              predictionPreview(
-                BigInt(bet.amount),
-                BigInt(bet.multiplierCents),
-                bet.powerFactor,
-              ).totalReturn.toString(),
-            )}{" "}
-            DC
-          </p>
-          <p>Se aplicará solo al confirmar el resultado.</p>
-        </>
-      ) : (
-        <p>No registraste un pronóstico para esta carrera.</p>
-      )}
-      {person.wallet && (
-        <p>
-          Disponible {coins(person.wallet.available)} DC · Reservado{" "}
-          {coins(person.wallet.committed)} DC
-        </p>
-      )}
-    </article>
-  );
-}
 function Balance({
   person,
   state,
@@ -1082,11 +1031,6 @@ function PlayerWorkspace({
                 person={person.data}
                 onMovements={() => setTab("balance")}
               />
-            ) : person.data &&
-              state.data?.state.currentMatch?.result &&
-              !state.data.state.currentMatch.result.revisionId &&
-              person.data.stateVersion === state.data.state.stateVersion ? (
-              <OwnPending person={person.data} state={state.data.state} />
             ) : undefined
           }
         />
