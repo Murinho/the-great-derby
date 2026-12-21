@@ -693,9 +693,13 @@ function PredictionForm({
             <dt>Retorno si gana</dt>
             <dd>{coins(preview.totalReturn.toString())} DC</dd>
             <dt>Ganancia neta</dt>
-            <dd>+{coins(preview.netGain.toString())} DC</dd>
+            <dd className="prediction-gain">
+              +{coins(preview.netGain.toString())} DC
+            </dd>
             <dt>Pérdida si pierde</dt>
-            <dd>{coins(preview.loss.toString())} DC</dd>
+            <dd className="prediction-loss">
+              -{coins(preview.loss.toString())} DC
+            </dd>
             {enough && (
               <>
                 <dt>Saldo restante</dt>

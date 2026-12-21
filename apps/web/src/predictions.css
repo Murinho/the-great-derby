@@ -146,6 +146,12 @@
 .exact-preview {
   padding: 16px;
 }
+.exact-preview .prediction-gain {
+  color: #24713b;
+}
+.exact-preview .prediction-loss {
+  color: var(--color-derby-danger);
+}
 .owner-results {
   display: flex;
   gap: 8px;
