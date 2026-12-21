@@ -835,7 +835,6 @@ function Balance({
           <PredictionCard key={bet.id} bet={bet} state={state} />
         ))}
         <h3 id="movements-heading">Movimientos</h3>
-        <p className="history-caption">Tu saldo después de cada movimiento</p>
         {!person.walletTransactions.length ? (
           <p>Aún no hay movimientos.</p>
         ) : (
