@@ -54,7 +54,7 @@ function EditionSelector({
         <p>Sesión activa. Aún no hay ediciones autorizadas para esta cuenta.</p>
       ) : (
         <label>
-          Edición del torneo
+          Edición
           <select
             value={id ?? ""}
             onChange={(e) => select(Number(e.target.value))}
