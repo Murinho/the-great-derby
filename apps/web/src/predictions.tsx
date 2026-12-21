@@ -631,9 +631,19 @@ function PredictionForm({
                 value={amount}
                 disabled={blocked}
                 onChange={(e) => setAmount(e.target.value)}
-                aria-describedby="stake-help"
+                aria-invalid={parsed.success && !enough}
+                aria-describedby={
+                  parsed.success && !enough
+                    ? "stake-error stake-help"
+                    : "stake-help"
+                }
               />
             </label>
+            {parsed.success && !enough && (
+              <p id="stake-error" className="stake-error" role="alert">
+                Saldo insuficiente.
+              </p>
+            )}
           </div>
           <p id="stake-help">Un entero positivo, hasta tu saldo disponible.</p>
           <fieldset disabled={blocked}>
@@ -663,7 +673,6 @@ function PredictionForm({
               iniciales.
             </p>
           )}
-          {parsed.success && !enough && <p role="alert">Saldo insuficiente.</p>}
           {delegated && (
             <label className="consent">
               <input
