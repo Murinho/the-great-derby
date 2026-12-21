@@ -6,11 +6,7 @@ import {
   type EditionSnapshot,
 } from "@derby/contracts/tournament";
 import { type ReactNode, useState } from "react";
-import {
-  CharacterEditor,
-  CharacterPreview,
-  characterFromForm,
-} from "./character.js";
+import { CharacterEditor, characterFromForm } from "./character.js";
 import { useSession } from "./lib/auth.js";
 import {
   type EditionCommandController,
@@ -18,6 +14,7 @@ import {
   useSelectedEdition,
 } from "./lib/tournament.js";
 import { ParticipantBracket } from "./participant-bracket.js";
+import { ParticipantRoster } from "./participant-roster.js";
 import { LatestRaceWinner } from "./latest-race-winner.js";
 import { RaceClock } from "./race-lifecycle.js";
 export function Tournament({
@@ -193,21 +190,12 @@ function EditionView({
           session.data?.kind === "account" ? session.data.participantId : null
         }
       />
-      <h3>Participantes de la edición</h3>
-      <ul className="roster-list">
-        {state.participants.map((p) => (
-          <li key={p.id}>
-            <CharacterPreview value={p.character} />
-            <strong>{p.displayName}</strong>
-            {p.nickname && ` · ${p.nickname}`}
-            <p>
-              {p.canRace ? "Corredor" : "Sin carrera"} ·{" "}
-              {p.canBet ? "Pronosticador" : "Sin pronósticos"}
-            </p>
-            {p.rating && <p>Elo: {p.rating}</p>}
-          </li>
-        ))}
-      </ul>
+      <ParticipantRoster
+        participants={state.participants}
+        participantId={
+          session.data?.kind === "account" ? session.data.participantId : null
+        }
+      />
     </>
   );
 }
