@@ -295,7 +295,7 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
     await expect(
       participant.getByText("Estado: En curso", { exact: true }),
     ).toBeVisible();
-    await expect(participant.locator(".match")).toHaveCount(5);
+    await expect(participant.locator("button[data-race-id]")).toHaveCount(5);
     await expect(
       participant.getByRole("textbox", { name: "Mi nombre", exact: true }),
     ).toHaveCount(0);
@@ -332,7 +332,7 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
         ),
       ),
     ).toEqual([]);
-    await expect(participant.locator(".match")).toHaveCount(0);
+    await expect(participant.locator("button[data-race-id]")).toHaveCount(0);
   } finally {
     await context.close();
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Character, ProfileInput } from "./auth.js";
+import { ELO_K, ELO_MAX, ELO_MIN } from "./elo-policy.js";
 import {
   Coins,
   Elo,
@@ -32,7 +33,7 @@ export const RatingSource = z.enum([
 export const InitialRating = Elo.refine((v) => {
   if (!/^[0-9]+\.[0-9]{12}$/.test(v)) return false;
   const n = BigInt(v.replace(".", ""));
-  return n >= 100000000000000n && n <= 4000000000000000n;
+  return n >= BigInt(ELO_MIN) * 10n ** 12n && n <= BigInt(ELO_MAX) * 10n ** 12n;
 });
 export const VersionInput = z.strictObject({
   expectedStateVersion: StateVersion,
@@ -167,7 +168,7 @@ export const PublicParticipant = z.strictObject({
   sportingStatus: z.enum(["spectator", "competing", "eliminated", "champion"]),
 });
 export const RosterDTO = PublicParticipant.extend({
-  initialRating: InitialRating.nullable(),
+  initialRating: Elo.nullable(),
   ratingSource: RatingSource.nullable(),
   ratingSourceEditionId: Id.nullable(),
 });
@@ -457,8 +458,8 @@ export const EditionSnapshot = z.strictObject({
   rules: z.strictObject({
     rulesVersion: z.string(),
     initialCoins: z.literal(1000),
-    eloK: z.literal(32),
-    eloScale: z.literal(400),
+    eloK: z.literal(ELO_K),
+    eloScale: z.number().int().positive(),
     raceDurationSeconds: z.literal(120),
     countdownSeconds: z.literal(3),
   }),

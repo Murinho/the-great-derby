@@ -254,7 +254,7 @@ refinación en [reporte UI M03](docs/runbooks/m03-admin-ui-report.md).
 Con sesión admin en `/admin`: crear edición con año único y título; preparar las
 cuentas en el directorio M02; añadir identidades al roster y elegir modalidades.
 Ambas desmarcadas significan espectador. Los nuevos corredores empiezan en 1500;
-se puede asignar rating 100..4000 explícitamente antes de iniciar. El formulario pide
+se puede asignar rating 1200..1800 (sugerido 1300–1700) explícitamente antes de iniciar. El formulario pide
 solo el Elo y maneja su procedencia internamente; no pide IDs históricos. Un Elo
 existente sin cambios conserva su fuente validada; un valor modificado se registra
 como asignación del organizador. La API conserva la validación de fuentes históricas
@@ -306,6 +306,14 @@ Simplificación del Elo: [M03-DR-002](docs/decisions/2026-12-16-enrollment-ratin
 Los campos de procedencia se retiraron de la UI; sus datos y validaciones permanecen
 en el backend. Cambiar únicamente la elegibilidad no descarta una fuente histórica
 válida; cambiar explícitamente el Elo lo registra como una nueva asignación manual.
+
+## Modelo Elo vigente
+
+Para nuevas ediciones, reglas 1.1: rango 1200–1800, default 1500, escala 1000,
+K=32 y cuotas base máximas 5.00x. Los poderes multiplican la ganancia neta sin
+limitar el retorno. [Reglas, compatibilidad y migración](docs/decisions/2026-12-21-elo-base-odds.md).
+Las notas de implementación M01–M07 y snapshots v1.0 son históricos donde describen
+el modelo anterior. No continuar una edición antigua cambiándole solo la versión.
 
 ## M04 — Economía, Elo y pronósticos
 

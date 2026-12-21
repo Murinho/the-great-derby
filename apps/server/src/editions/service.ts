@@ -1,9 +1,15 @@
 import { createHash, randomInt } from "node:crypto";
+import {
+  ELO_DEFAULT,
+  ELO_K,
+  ELO_RULES_VERSION,
+  ELO_SCALE,
+} from "@derby/contracts";
 import { Character } from "@derby/contracts/auth";
 import {
   type AddRosterInput,
-  type BroadcastInput,
   AdminSnapshot,
+  type BroadcastInput,
   CommandReceipt,
   type CommandType,
   type CreateEditionInput,
@@ -29,12 +35,19 @@ import {
 import { AuthError } from "../auth/security.js";
 import { updateParticipantProfile } from "../participants/profile.js";
 import {
+  applyBroadcast,
+  broadcastDTO,
+  broadcastRow,
+  reconcileBroadcast,
+} from "./broadcast.js";
+import {
   applyEconomy,
   currentMatch,
   type EconomyCommand,
   privateBets,
   privateParticipant,
 } from "./economy.js";
+import { requireEloModel, validateCurrentRatings } from "./elo-policy.js";
 import { logicalExport } from "./export.js";
 import { reconcile } from "./integrity.js";
 import {
@@ -68,12 +81,6 @@ import {
   type RecoveryCommand,
 } from "./recovery.js";
 import { statistics } from "./statistics.js";
-import {
-  applyBroadcast,
-  broadcastDTO,
-  broadcastRow,
-  reconcileBroadcast,
-} from "./broadcast.js";
 export type EditionCommand =
   | { type: "broadcast.changed"; body: BroadcastInput }
   | RecoveryCommand
@@ -284,8 +291,8 @@ export class EditionService {
         if (replay) return replay;
         const e = (
           await c.query<{ id: number }>(
-            "INSERT INTO editions(year,title,rules_version) VALUES($1,$2,'1.0') RETURNING id",
-            [body.year, body.title],
+            "INSERT INTO editions(year,title,rules_version,elo_k,elo_scale) VALUES($1,$2,$3,$4,$5) RETURNING id",
+            [body.year, body.title, ELO_RULES_VERSION, ELO_K, ELO_SCALE],
           )
         ).rows[0];
         if (!e) throw new Error("Creation failed");
@@ -347,6 +354,12 @@ export class EditionService {
         );
         if (replay) return replay;
         if (
+          e.status === "in_progress" &&
+          command.type !== "broadcast.changed" &&
+          command.type !== "profile.updated"
+        )
+          requireEloModel(e);
+        if (
           "expectedStateVersion" in command.body &&
           BigInt(command.body.expectedStateVersion) !== BigInt(e.state_version)
         )
@@ -383,6 +396,11 @@ export class EditionService {
             extra,
           );
         }
+        if (
+          command.type === "match.betting_opened" ||
+          command.type === "settlement.confirmed"
+        )
+          await validateCurrentRatings(c, e);
         if (e.paused_at) {
           const recoveryForfeit =
             (command.type === "result.provisional" &&
@@ -641,18 +659,26 @@ export class EditionService {
               [id],
             );
           else {
+            requireEloModel(e);
             if (e.status !== "prepared" || !e.bracket_confirmed_at)
               fail("BRACKET_NOT_CONFIRMED");
             if (
-              e.rules_version !== "1.0" ||
+              e.rules_version !== ELO_RULES_VERSION ||
               e.initial_coins !== 1000 ||
-              e.elo_k !== 32 ||
-              e.elo_scale !== 400 ||
+              e.elo_k !== ELO_K ||
+              e.elo_scale !== ELO_SCALE ||
               e.race_duration_seconds !== 120 ||
               e.countdown_seconds !== 3
             )
               fail("INVALID_EDITION_STATE");
-            for (const p of people)
+            for (const p of people) {
+              if (
+                p.can_race &&
+                (!InitialRating.safeParse(p.initial_rating).success ||
+                  (p.current_rating !== null &&
+                    !InitialRating.safeParse(p.current_rating).success))
+              )
+                fail("ELO_RATING_OUT_OF_RANGE");
               await this.validateRating(c, e, {
                 participantId: p.participant_id,
                 canRace: p.can_race,
@@ -660,6 +686,7 @@ export class EditionService {
                 ratingSource: p.rating_source,
                 ratingSourceEditionId: p.rating_source_edition_id,
               });
+            }
             if (
               (
                 await c.query(
@@ -816,7 +843,7 @@ export class EditionService {
       if (
         p.ratingSourceEditionId !== null ||
         (p.ratingSource === "new_default" &&
-          p.initialRating !== "1500.000000000000")
+          p.initialRating !== `${ELO_DEFAULT}.000000000000`)
       )
         throw new AuthError(400, "VALIDATION_ERROR");
     } else {

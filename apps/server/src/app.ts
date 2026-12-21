@@ -16,8 +16,8 @@ import { HashCapacityError } from "./auth/credentials.js";
 import { registerAuth } from "./auth/routes.js";
 import { AuthError } from "./auth/security.js";
 import type { AuthService } from "./auth/service.js";
-import { registerEditions } from "./editions/routes.js";
 import type { Config } from "./config.js";
+import { registerEditions } from "./editions/routes.js";
 
 export function buildApp(
   config: Config,
@@ -105,7 +105,12 @@ export function buildApp(
           );
         return reply.status(error.status).send({
           code: error.code,
-          message: "No se pudo completar la solicitud",
+          message:
+            error.code === "ELO_MODEL_INCOMPATIBLE"
+              ? "Esta edición usa reglas Elo anteriores. Requiere una conversión explícita o una nueva edición; no puede continuar con el modelo actual."
+              : error.code === "ELO_RATING_OUT_OF_RANGE"
+                ? "Los ratings de la edición deben estar entre 1200 y 1800. No se ha aplicado la operación."
+                : "No se pudo completar la solicitud",
           requestId: request.id,
         });
       }

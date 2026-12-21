@@ -1,6 +1,7 @@
+import { ELO_DEFAULT } from "@derby/contracts";
 import {
-  InitialRating,
   type AddRosterInput,
+  InitialRating,
   type RosterDTO,
 } from "@derby/contracts/tournament";
 import type { z } from "zod";
@@ -10,7 +11,7 @@ type RatingFields = Pick<
   "initialRating" | "ratingSource" | "ratingSourceEditionId"
 >;
 type ExistingRating = Pick<z.infer<typeof RosterDTO>, keyof RatingFields>;
-const NEW_RATING = "1500.000000000000";
+const NEW_RATING = `${ELO_DEFAULT}.000000000000`;
 
 /** The form asks only for Elo. Preserve an unchanged rating's validated source;
  * an explicit numerical override is an organizer assignment, never invented history. */

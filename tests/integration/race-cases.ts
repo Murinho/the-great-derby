@@ -121,6 +121,28 @@ export function registerRaceCases(url: string | undefined) {
       if (!context.task.name.startsWith("unopened"))
         await run("match.betting_opened");
     });
+    test("invalid persisted rating rejects physical settlement without partial writes", async () => {
+      await provisional();
+      await pool.query(
+        "UPDATE edition_participants SET current_rating='1801' WHERE edition_id=$1 AND participant_id=$2",
+        [id, a],
+      );
+      await expect(
+        run("settlement.confirmed", { expectedState: "provisional" }),
+      ).rejects.toMatchObject({ code: "ELO_RATING_OUT_OF_RANGE" });
+      expect(
+        (
+          await pool.query(
+            "SELECT 1 FROM settlement_revisions WHERE edition_id=$1",
+            [id],
+          )
+        ).rowCount,
+      ).toBe(0);
+      expect(
+        (await pool.query("SELECT status FROM matches WHERE id=$1", [match]))
+          .rows[0].status,
+      ).toBe("provisional");
+    });
     async function predict(
       index = 2,
       amount = "100",

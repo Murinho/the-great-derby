@@ -687,6 +687,34 @@ export function registerTournamentCases(url: string | undefined) {
         "INVALID_MATCH_STATE",
       );
     });
+    test.each(["initial_rating", "current_rating"] as const)(
+      "new Elo policy rejects invalid persisted %s at start atomically",
+      async (column) => {
+        const id = await prepared();
+        await pool.query(
+          `UPDATE edition_participants SET ${column}='1199',rating_source='custom' WHERE edition_id=$1 AND participant_id=$2`,
+          [id, pid],
+        );
+        const before = await version(id);
+        await reject(run(id, "edition.started"), "ELO_RATING_OUT_OF_RANGE");
+        expect(await version(id)).toBe(before);
+        expect(
+          (await pool.query("SELECT 1 FROM wallets WHERE edition_id=$1", [id]))
+            .rowCount,
+        ).toBe(0);
+        expect((await state(id)).edition.status).toBe("prepared");
+      },
+    );
+    test("new Elo policy rejects legacy draft start without changing its configuration", async () => {
+      const id = await prepared();
+      await pool.query(
+        "UPDATE editions SET rules_version='1.0',elo_scale=400 WHERE id=$1",
+        [id],
+      );
+      await reject(run(id, "edition.started"), "ELO_MODEL_INCOMPATIBLE");
+      expect((await state(id)).rules.eloScale).toBe(400);
+      expect((await state(id)).edition.status).toBe("prepared");
+    });
     test("rating range/provenance and frozen history; no invented historic participants", async () => {
       const id = (await create()).receipt.result.editionId;
       for (const invalid of [

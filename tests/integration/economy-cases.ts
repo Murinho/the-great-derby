@@ -1,24 +1,24 @@
-import { AuthService } from "../../apps/server/src/auth/service.js";
-import { buildApp } from "../../apps/server/src/app.js";
-import { parseConfig } from "../../apps/server/src/config.js";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import {
+  afterAll,
   beforeAll,
   beforeEach,
-  afterAll,
   describe,
-  test,
   expect,
+  test,
 } from "vitest";
-import {
-  EditionService,
-  type EditionCommand,
-} from "../../apps/server/src/editions/service.js";
+import { buildApp } from "../../apps/server/src/app.js";
 import {
   generateSessionToken,
   tokenDigest,
 } from "../../apps/server/src/auth/credentials.js";
+import { AuthService } from "../../apps/server/src/auth/service.js";
+import { parseConfig } from "../../apps/server/src/config.js";
+import {
+  type EditionCommand,
+  EditionService,
+} from "../../apps/server/src/editions/service.js";
 import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
 import type { EditionSnapshot } from "../../packages/contracts/src/tournament.js";
 export function registerEconomyCases(url: string | undefined) {
@@ -120,7 +120,45 @@ export function registerEconomyCases(url: string | undefined) {
       a = m.participant_a_id;
       b = m.participant_b_id;
       await run("match.presented");
-      await run("match.betting_opened");
+      if (!context.task.name.startsWith("unopened"))
+        await run("match.betting_opened");
+    });
+    test("unopened: invalid persisted ratings reject opening atomically", async () => {
+      await pool.query(
+        "UPDATE edition_participants SET current_rating='1199' WHERE edition_id=$1 AND participant_id=$2",
+        [id, a],
+      );
+      const before = (
+        await pool.query("SELECT state_version FROM editions WHERE id=$1", [id])
+      ).rows[0];
+      await expect(run("match.betting_opened")).rejects.toMatchObject({
+        code: "ELO_RATING_OUT_OF_RANGE",
+      });
+      expect(
+        (
+          await pool.query("SELECT state_version FROM editions WHERE id=$1", [
+            id,
+          ])
+        ).rows[0],
+      ).toEqual(before);
+      expect(
+        (
+          await pool.query(
+            "SELECT betting_opened_at FROM matches WHERE id=$1",
+            [match],
+          )
+        ).rows[0].betting_opened_at,
+      ).toBeNull();
+    });
+    test("unopened: legacy running edition is readable but cannot open under new rules", async () => {
+      await pool.query(
+        "UPDATE editions SET rules_version='1.0',elo_scale=400 WHERE id=$1",
+        [id],
+      );
+      await expect(service.snapshot(admin, id, true)).resolves.toBeDefined();
+      await expect(run("match.betting_opened")).rejects.toMatchObject({
+        code: "ELO_MODEL_INCOMPATIBLE",
+      });
     });
     function ownerAt(index: number) {
       const owner = owners[index];

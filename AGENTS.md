@@ -48,7 +48,10 @@ No modificar reglas aprobadas sin decisión explícita del organizador.
 - Versiones: BIGINT/string canónico; jamás convertirlas a JavaScript Number.
 - Elo NUMERIC(20,12), probabilidad NUMERIC(31,30), strings fijos 12/30 decimales.
 - Validar escala antes de persistir; decimal.js precisión 60 cuando se implemente Elo.
-- Elo inicial 100..4000; no clamp posterior. No floats para pagos.
+- Elo inicial y evolucionado 1200..1800; default 1500, escala 1000, K=32.
+  Transferencia común limitada por ambos márgenes; base máxima 5.00x, sin cap de
+  poderes. Decisión vigente: docs/decisions/2026-12-21-elo-base-odds.md.
+  No floats para pagos.
 - Rollback compensatorio limitado; no borrar historia ni reabrir apuestas.
 
 ## Desarrollo y verificaciones

@@ -1,5 +1,8 @@
 # M03-DR-002 — Simplificar los campos de Elo en la inscripción
 
+Nota histórica: el rango y modelo Elo descritos aquí fueron sustituidos para nuevos
+cálculos por la [decisión Elo 1.1](../decisions/2026-12-21-elo-base-odds.md).
+
 Fecha: 2026-12-16. El organizador pidió explícitamente retirar «Origen del rating»
 y «ID de edición histórica validada (sólo histórico)» e implementar la simplificación.
 Esta decisión complementa M03-DR-001. No modifica Notion ni los snapshots normativos.

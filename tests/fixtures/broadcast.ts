@@ -91,10 +91,10 @@ export function visualBroadcast(
       pausedAt: null,
     },
     rules: {
-      rulesVersion: "1",
+      rulesVersion: "1.1",
       initialCoins: 1000,
       eloK: 32,
-      eloScale: 400,
+      eloScale: 1000,
       raceDurationSeconds: 120,
       countdownSeconds: 3,
     },

@@ -1,3 +1,4 @@
+import { ELO_K, ELO_SCALE } from "@derby/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -205,8 +206,8 @@ export const editions = pgTable(
     status: editionStatus("status").notNull().default("draft"),
     rulesVersion: varchar("rules_version", { length: 40 }).notNull(),
     initialCoins: integer("initial_coins").notNull().default(1000),
-    eloK: smallint("elo_k").notNull().default(32),
-    eloScale: smallint("elo_scale").notNull().default(400),
+    eloK: smallint("elo_k").notNull().default(ELO_K),
+    eloScale: smallint("elo_scale").notNull().default(ELO_SCALE),
     raceDurationSeconds: smallint("race_duration_seconds")
       .notNull()
       .default(120),

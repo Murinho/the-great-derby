@@ -21,6 +21,7 @@ import {
   FinalSnapshot,
   LogicalExport,
 } from "../../packages/contracts/src/tournament.js";
+import { predictionPreview } from "../../packages/domain/src/economy.js";
 
 export function registerRecoveryCases(url: string | undefined) {
   if (!url || !new URL(url).pathname.endsWith("_test"))
@@ -281,6 +282,69 @@ export function registerRecoveryCases(url: string | undefined) {
       });
       return settle(match);
     }
+    test("new Elo policy freezes unequal quotes, pays preview exactly and restores recorded ratings", async () => {
+      const match = ms[0];
+      if (!match) throw new Error("fixture");
+      const m = (
+        await pool.query(
+          "SELECT participant_a_id a,participant_b_id b FROM matches WHERE id=$1",
+          [match],
+        )
+      ).rows[0];
+      await pool.query(
+        "UPDATE edition_participants SET initial_rating=CASE participant_id WHEN $2 THEN 1700 ELSE 1300 END,current_rating=CASE participant_id WHEN $2 THEN 1700 ELSE 1300 END,rating_source='custom' WHERE edition_id=$1 AND participant_id IN($2,$3)",
+        [id, m.a, m.b],
+      );
+      await open(match);
+      const frozen = (
+        await pool.query(
+          "SELECT rating_a_before,rating_b_before,probability_a,multiplier_a_cents,multiplier_b_cents FROM matches WHERE id=$1",
+          [match],
+        )
+      ).rows[0];
+      expect(frozen.multiplier_a_cents).toBe("140");
+      expect(frozen.multiplier_b_cents).toBe("351");
+      await bet(m.b, m.b, "100", 3, match);
+      const preview = predictionPreview(
+        100n,
+        BigInt(frozen.multiplier_b_cents),
+        3,
+      );
+      await physical(m.b, match);
+      await settle(match);
+      const ratings = async () =>
+        (
+          await pool.query(
+            "SELECT current_rating FROM edition_participants WHERE edition_id=$1 AND participant_id IN($2,$3) ORDER BY participant_id",
+            [id, m.a, m.b],
+          )
+        ).rows.map((r) => r.current_rating);
+      expect(await ratings()).toEqual([
+        "1677.111911966426",
+        "1322.888088033574",
+      ]);
+      expect(
+        (
+          await pool.query(
+            "SELECT available_delta FROM wallet_transactions WHERE edition_id=$1 AND kind='bet_won'",
+            [id],
+          )
+        ).rows[0].available_delta,
+      ).toBe(preview.totalReturn.toString());
+      await rollback(match);
+      expect(await ratings()).toEqual([
+        "1700.000000000000",
+        "1300.000000000000",
+      ]);
+      expect(
+        (
+          await pool.query(
+            "SELECT rating_a_before,rating_b_before,probability_a,multiplier_a_cents,multiplier_b_cents FROM matches WHERE id=$1",
+            [match],
+          )
+        ).rows[0],
+      ).toEqual(frozen);
+    });
     test("canonical six runners: wrong rev1 → exact reversal rev2 → correct rev3 → five matches → immutable archive", async () => {
       await open();
       await run("bet.delegated", ms[0], {

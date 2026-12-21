@@ -1,3 +1,5 @@
+import { ELO_RULES_VERSION } from "@derby/contracts";
+import { InitialRating } from "@derby/contracts/tournament";
 import { Champions, Leaderboard } from "./championships.js";
 import { RaceClock, RaceLifecycle, RaceResult } from "./race-lifecycle.js";
 import "./predictions.css";
@@ -17,12 +19,12 @@ import { compactRating, FocusPanel } from "./admin-ui.js";
 import { CharacterPreview } from "./character.js";
 import { LatestRaceWinner } from "./latest-race-winner.js";
 import { useSession } from "./lib/auth.js";
-import { request } from "./lib/http.js";
 import {
   amountTone,
   movementPresentation,
   predictionNet,
 } from "./lib/balance-history.js";
+import { request } from "./lib/http.js";
 import { monotonic } from "./lib/synchronization.js";
 import {
   type EditionCommandController,
@@ -82,7 +84,14 @@ function Competitors({
   const people = riders(state, match),
     [a, b] = people;
   const estimate =
-    a?.rating && b?.rating ? matchEstimates(a.rating, b.rating) : null;
+    !match.odds &&
+    state.rules.rulesVersion === ELO_RULES_VERSION &&
+    a?.rating &&
+    b?.rating &&
+    InitialRating.safeParse(a.rating).success &&
+    InitialRating.safeParse(b.rating).success
+      ? matchEstimates(a.rating, b.rating)
+      : null;
   const context = match.odds ?? estimate;
   return (
     <div className="competitors">

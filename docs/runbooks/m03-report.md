@@ -1,5 +1,8 @@
 # M03 — Edition & Tournament Management
 
+Nota histórica: el rango y modelo Elo descritos aquí fueron sustituidos para nuevos
+cálculos por la [decisión Elo 1.1](../decisions/2026-12-21-elo-base-odds.md).
+
 Fecha: 2026-12-16. **M03 implementado y validado localmente:** las 15 rutas, sin M04+.
 Rama `feat/m03-tournament`, creada desde `main` actualizado en `9f2a23a`
 (PR #2 fusionado). El checkout estaba limpio; no se descartaron cambios.
