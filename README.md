@@ -371,7 +371,13 @@ ratings, clasificación y ambos títulos. Un timeout conserva la intención y su
 consultar comprobante o repetir exactamente la misma intención; 404 no prueba fallo.
 
 Participantes: pausa/devolución confirmada, saldo propio, **Clasificación** y
-**Campeones**, navegación inferior en móvil. P=D+C, posiciones compartidas, deltas
+**Perfil**, navegación inferior en móvil. Clasificación reúne la tabla y, únicamente
+con estado oficial `completed`, ambos campeonatos encima de ella. Perfil contiene el
+editor existente por edición; Torneo conserva el bracket y participantes sin edición
+de perfil. Las pestañas siguen usando estado local; la edición conserva su parámetro
+de URL y la actualización en vivo usa la sincronización SSE existente.
+[Evidencia de la clasificación móvil](docs/evidence/participant-navigation/classification-390.png).
+P=D+C, posiciones compartidas, deltas
 por rank y estadísticas válidas. Campeón deportivo independiente del financiero;
 este último admite empate o ausencia, y puede coincidir con el primero (Doble Corona).
 Antes del cierre se indica provisional; después se lee el archivo definitivo.

@@ -1,6 +1,5 @@
 import { CommandStatus } from "./command-status.js";
 export { CommandStatus } from "./command-status.js";
-import type { SessionDTO } from "@derby/contracts/auth";
 import {
   CreateEditionInput,
   EditionProfilePatch,
@@ -15,7 +14,6 @@ import {
 import { useSession } from "./lib/auth.js";
 import {
   type EditionCommandController,
-  useCommand,
   useEdition,
   useSelectedEdition,
 } from "./lib/tournament.js";
@@ -35,18 +33,15 @@ export function Tournament({
     <EditionSelector
       key={identity}
       identity={identity}
-      session={s}
       personalSummary={personalSummary}
     />
   );
 }
 function EditionSelector({
   identity,
-  session,
   personalSummary,
 }: {
   identity: string;
-  session: SessionDTO;
   personalSummary?: ReactNode;
 }) {
   const { editions: list, id, select } = useSelectedEdition(identity);
@@ -81,7 +76,6 @@ function EditionSelector({
         <EditionView
           key={`${identity}:${id}`}
           identity={identity}
-          session={session}
           personalSummary={personalSummary}
           id={id}
         />
@@ -143,12 +137,10 @@ export function NewEdition({
 }
 function EditionView({
   identity,
-  session,
   id,
   personalSummary,
 }: {
   identity: string;
-  session: SessionDTO;
   id: number;
   personalSummary?: ReactNode;
 }) {
@@ -197,14 +189,6 @@ function EditionView({
       <LatestRaceWinner state={state} />
       {personalSummary}
       <Bracket state={state} />
-      {session.kind === "account" && (
-        <OwnProfile
-          key={state.editionId}
-          state={state}
-          actor={session.accountId}
-          participantId={session.participantId}
-        />
-      )}
       <h3>Participantes de la edición</h3>
       <ul className="roster-list">
         {state.participants.map((p) => (
@@ -348,21 +332,19 @@ export function Bracket({
     </>
   );
 }
-function OwnProfile({
+export function OwnProfile({
   state,
-  actor,
+  command,
   participantId,
 }: {
   state: EditionSnapshot;
-  actor: number;
+  command: EditionCommandController;
   participantId: number | null;
 }) {
-  const own = state.participants.find((p) => p.id === participantId),
-    command = useCommand(actor, state.editionId);
+  const own = state.participants.find((p) => p.id === participantId);
   if (!own) return null;
   return (
-    <details>
-      <summary>Mi perfil de esta edición</summary>
+    <>
       <form
         key={state.stateVersion}
         onSubmit={(e) => {
@@ -410,6 +392,6 @@ function OwnProfile({
         </fieldset>
       </form>
       <CommandStatus command={command} />
-    </details>
+    </>
   );
 }

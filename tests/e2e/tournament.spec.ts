@@ -296,9 +296,15 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
       participant.getByText("Estado: En curso", { exact: true }),
     ).toBeVisible();
     await expect(participant.locator(".match")).toHaveCount(5);
+    await expect(
+      participant.getByRole("textbox", { name: "Mi nombre", exact: true }),
+    ).toHaveCount(0);
     await participant
-      .getByText("Mi perfil de esta edición", { exact: true })
+      .getByRole("button", { name: "Perfil", exact: true })
       .click();
+    await expect(
+      participant.getByRole("textbox", { name: "Mi nombre", exact: true }),
+    ).toBeVisible();
     await participant
       .getByLabel("Mi apodo", { exact: true })
       .fill("Jinete de prueba");

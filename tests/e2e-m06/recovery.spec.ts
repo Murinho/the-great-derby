@@ -342,9 +342,9 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       path: `${dir}/participant-leaderboard-390.png`,
       fullPage: true,
     });
-    await mobile
-      .getByRole("button", { name: "Campeones", exact: true })
-      .click();
+    await expect(
+      mobile.getByRole("button", { name: "Campeones", exact: true }),
+    ).toHaveCount(0);
     await expect(
       mobile.getByText("Resultado definitivo", { exact: true }),
     ).toBeVisible();

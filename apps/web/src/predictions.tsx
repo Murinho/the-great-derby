@@ -30,7 +30,7 @@ import {
   useEdition,
   useSelectedEdition,
 } from "./lib/tournament.js";
-import { CommandStatus, Tournament } from "./tournament.js";
+import { CommandStatus, OwnProfile, Tournament } from "./tournament.js";
 
 type Private = z.infer<typeof ParticipantSnapshot>;
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
@@ -1009,7 +1009,7 @@ function PlayerWorkspace({
           ["predict", "Pronosticar"],
           ["balance", "Mi saldo"],
           ["leaderboard", "Clasificación"],
-          ["champions", "Campeones"],
+          ["profile", "Perfil"],
         ].map(([key, label]) => (
           <button
             type="button"
@@ -1026,7 +1026,7 @@ function PlayerWorkspace({
                   predict: "▤",
                   balance: "◉",
                   leaderboard: "▥",
-                  champions: "♜",
+                  profile: "♙",
                 }[key ?? "tournament"]
               }
             </span>
@@ -1038,7 +1038,7 @@ function PlayerWorkspace({
                   predict: "Apuestas",
                   balance: "Saldo",
                   leaderboard: "Tabla",
-                  champions: "Campeones",
+                  profile: "Perfil",
                 }[key ?? "tournament"]
               }
             </span>
@@ -1052,7 +1052,7 @@ function PlayerWorkspace({
             : "Reconectando… · Mostrando el último estado"}
         </p>
       )}
-      {command.blocked && tab !== "predict" && (
+      {command.blocked && tab !== "predict" && tab !== "profile" && (
         <CommandStatus command={command} />
       )}
       {tab === "tournament" ? (
@@ -1108,21 +1108,24 @@ function PlayerWorkspace({
             state.data &&
             person.data &&
             (tab === "leaderboard" ? (
-              <Leaderboard
-                state={state.data.state}
-                ownId={person.data.identity.id}
-              />
-            ) : tab === "champions" ? (
               <>
-                <Champions state={state.data.state} />
-                <div className="recovery-buttons">
-                  <button type="button" onClick={() => setTab("leaderboard")}>
-                    Ver clasificación
-                  </button>
-                  <button type="button" onClick={() => setTab("tournament")}>
-                    Ver bracket
-                  </button>
-                </div>
+                {state.data.state.edition.status === "completed" && (
+                  <Champions state={state.data.state} />
+                )}
+                <Leaderboard
+                  state={state.data.state}
+                  ownId={person.data.identity.id}
+                />
+              </>
+            ) : tab === "profile" ? (
+              <>
+                <h2>Perfil</h2>
+                <OwnProfile
+                  key={id}
+                  state={state.data.state}
+                  command={command}
+                  participantId={person.data.identity.id}
+                />
               </>
             ) : tab === "balance" ? (
               <Balance person={person.data} state={state.data.state} />
