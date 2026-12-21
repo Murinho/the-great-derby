@@ -5,7 +5,7 @@ const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("M06 admin recovery, lost rollback response, corrected final, integrity and permanent championships", async ({
   page,
   browser,
-}) => {
+}, info) => {
   test.setTimeout(120000);
   page.setDefaultTimeout(15000);
   await page.goto("/admin");
@@ -159,6 +159,28 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       path: `${dir}/participant-refunded-390.png`,
       fullPage: true,
     });
+    await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
+    await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
+      "Anulado · Reembolsado",
+    );
+    await expect(mobile.locator(".prediction-result dd")).toHaveText("0 DC");
+    await expect(mobile.locator(".prediction-power")).toContainText("Liberado");
+    await expect(
+      mobile.locator(".ledger-entry").first().locator(".outcome-badge"),
+    ).toHaveCount(0);
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Cambio+100 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Disponible1,000 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").nth(1)).toContainText(
+      "Disponible900 DC",
+    );
+    await mobile
+      .locator(".balance-history")
+      .screenshot({ path: info.outputPath("balance-annulled-390.png") });
+    await mobile.getByRole("button", { name: "Torneo", exact: true }).click();
     await page
       .getByRole("button", { name: "Reprogramar", exact: true })
       .click();

@@ -242,6 +242,7 @@ export const ParticipantSnapshot = z.strictObject({
       ]),
       availableDelta: LedgerDelta,
       committedDelta: LedgerDelta,
+      availableAfter: Coins,
       matchId: Id.nullable(),
       betId: Id.nullable(),
       revisionId: Id.nullable(),

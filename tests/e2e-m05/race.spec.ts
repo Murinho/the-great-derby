@@ -6,7 +6,7 @@ const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("M05 physical result, correction, lost response, retry, forfeit and private outcomes", async ({
   page,
   browser,
-}) => {
+}, info) => {
   test.setTimeout(90000);
   page.setDefaultTimeout(10000);
   await page.goto("/admin");
@@ -160,6 +160,24 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
       delegatedConsent: true,
     });
     await login(losing, "ABCDEFABCJ");
+    await losing.getByRole("button", { name: "Mi saldo", exact: true }).click();
+    await expect(losing.locator(".prediction-card")).toContainText("Pendiente");
+    await expect(losing.locator(".prediction-card .outcome-badge")).toHaveText(
+      "Pendiente",
+    );
+    await expect(losing.locator(".prediction-power")).toContainText(
+      "Reservado",
+    );
+    await expect(losing.locator(".ledger-entry").first()).toContainText(
+      "Reservado100 DC",
+    );
+    await expect(losing.locator(".ledger-entry").first()).toContainText(
+      "Disponible900 DC",
+    );
+    await losing.locator(".balance-history").screenshot({
+      path: info.outputPath("balance-pending-360.png"),
+      style: ".prediction-nav { visibility: hidden; }",
+    });
     await page
       .getByRole("button", { name: "Cerrar apuestas", exact: true })
       .click();
@@ -273,18 +291,49 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await shot("admin-settled");
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
     await expect(mobile.locator(".wallet-card")).toContainText("1,100");
-    await expect(mobile.getByText(/C\d+ · Pronóstico ganado/)).toBeVisible();
+    await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
+      "Ganado",
+    );
+    await expect(mobile.locator(".prediction-result dd")).toHaveText("+100 DC");
+    await expect(mobile.locator(".prediction-details")).toContainText(
+      "Retorno total200 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Cambio+100 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Disponible1,100 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").nth(1)).toContainText(
+      "Disponible900 DC",
+    );
     await mobile.screenshot({
       path: `${dir}/participant-won.png`,
       fullPage: true,
     });
     await losing.getByRole("button", { name: "Mi saldo", exact: true }).click();
-    await expect(losing.getByText(/C\d+ · Pronóstico perdido/)).toBeVisible();
+    await expect(losing.locator(".prediction-card .outcome-badge")).toHaveText(
+      "Perdido",
+    );
+    await expect(losing.locator(".prediction-result dd")).toHaveText("−100 DC");
+    await expect(losing.locator(".prediction-power")).toContainText(
+      "Poder ×2Consumido",
+    );
+    await expect(losing.locator(".ledger-entry").first()).toContainText(
+      "Cambio−100 DC",
+    );
+    await expect(losing.locator(".ledger-entry").first()).toContainText(
+      "Disponible900 DC",
+    );
     await losing.screenshot({
       path: `${dir}/participant-lost.png`,
       fullPage: true,
     });
-    for (const width of [360, 390, 430]) {
+    await losing.locator(".balance-history").screenshot({
+      path: info.outputPath("balance-lost-power-360.png"),
+      style: ".prediction-nav { visibility: hidden; }",
+    });
+    for (const width of [320, 360, 390, 430, 1440]) {
       await mobile.setViewportSize({ width, height: 844 });
       expect(
         await mobile.evaluate(
@@ -294,6 +343,10 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
       await mobile.screenshot({
         path: `${dir}/balance-${width}.png`,
         fullPage: true,
+      });
+      await mobile.locator(".balance-history").screenshot({
+        path: info.outputPath(`balance-won-${width}.png`),
+        style: ".prediction-nav { visibility: hidden; }",
       });
     }
     await mobile.evaluate(() => {
@@ -311,6 +364,7 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await mobile.evaluate(() => {
       document.documentElement.style.zoom = "1";
     });
+    await mobile.setViewportSize({ width: 390, height: 844 });
     state = await snapshot();
     match = state.nextMatch;
     await page
@@ -356,10 +410,34 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
         "Pronósticos reembolsados, poderes disponibles y Elo sin cambios.",
       ),
     ).toBeVisible();
-    await expect(mobile.getByText(/Pronóstico reembolsado/)).toBeVisible();
+    await expect(
+      mobile.locator(".prediction-card").first().locator(".outcome-badge"),
+    ).toHaveText("Reembolsado");
+    await expect(
+      mobile
+        .locator(".prediction-card")
+        .first()
+        .locator(".prediction-result dd"),
+    ).toHaveText("0 DC");
+    await expect(mobile.locator(".prediction-power").first()).toContainText(
+      "Poder ×3Liberado",
+    );
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Cambio+100 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Disponible1,100 DC",
+    );
+    await expect(
+      mobile.locator(".ledger-entry").first().locator(".outcome-badge"),
+    ).toHaveCount(0);
     await mobile.screenshot({
       path: `${dir}/participant-refunded.png`,
       fullPage: true,
+    });
+    await mobile.locator(".balance-history").screenshot({
+      path: info.outputPath("balance-refunded-390.png"),
+      style: ".prediction-nav { visibility: hidden; }",
     });
     // A runner who abstained sees the official result with no fabricated financial receipt.
     const noBet = await browser.newContext({
@@ -478,10 +556,56 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await shot("admin-final-waiting");
     // A read-only projection fixture exercises extreme typography; PG tests settle huge values separately.
     const huge = "9".repeat(268);
+    const longName =
+      "Nombre de ensayo extraordinariamente largo para una pantalla móvil";
+    await mobile.route(`**/api/editions/${edition}/snapshot`, async (route) => {
+      const response = await route.fetch(),
+        data = await response.json();
+      data.participants = data.participants.map(
+        (participant: Record<string, unknown>) => ({
+          ...participant,
+          displayName: longName,
+        }),
+      );
+      await route.fulfill({ response, json: data });
+    });
     await mobile.route(`**/api/editions/${edition}/me`, async (route) => {
       const response = await route.fetch(),
         data = await response.json();
       data.wallet = { available: huge, committed: "0", wealth: huge };
+      // Isolated visual stress data; never persisted or used as financial evidence.
+      data.betHistory = data.betHistory.map((bet: Record<string, unknown>) => ({
+        ...bet,
+        amount: huge,
+        payout:
+          bet.status === "confirmed"
+            ? null
+            : bet.status === "lost"
+              ? "0"
+              : bet.status === "won"
+                ? (BigInt(huge) * 2n).toString()
+                : huge,
+      }));
+      data.walletTransactions = data.walletTransactions.map(
+        (movement: Record<string, unknown>) => ({
+          ...movement,
+          availableAfter: huge,
+          availableDelta:
+            movement.kind === "bet_won"
+              ? (BigInt(huge) * 2n).toString()
+              : BigInt(String(movement.availableDelta)) < 0n
+                ? `-${huge}`
+                : BigInt(String(movement.availableDelta)) > 0n
+                  ? huge
+                  : "0",
+          committedDelta:
+            BigInt(String(movement.committedDelta)) < 0n
+              ? `-${huge}`
+              : BigInt(String(movement.committedDelta)) > 0n
+                ? huge
+                : "0",
+        }),
+      );
       await route.fulfill({ response, json: data });
     });
     await mobile.reload();
@@ -489,7 +613,10 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await expect(mobile.locator(".wallet-card")).toContainText(
       BigInt(huge).toLocaleString("es-MX"),
     );
-    await mobile.setViewportSize({ width: 360, height: 844 });
+    await mobile.setViewportSize({ width: 320, height: 844 });
+    await expect(
+      mobile.locator(".prediction-choice strong").first(),
+    ).toHaveText(longName);
     expect(
       await mobile.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -498,6 +625,10 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await mobile.screenshot({
       path: `${dir}/participant-huge.png`,
       fullPage: true,
+    });
+    await mobile.locator(".balance-history").screenshot({
+      path: info.outputPath("balance-huge-320.png"),
+      style: ".prediction-nav { visibility: hidden; }",
     });
   } finally {
     await context.close();

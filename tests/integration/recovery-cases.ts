@@ -648,6 +648,14 @@ export function registerRecoveryCases(url: string | undefined) {
       });
       expect(own.powers.find((p) => p.factor === 3)?.status).toBe("reserved");
       expect(own.betHistory[0]?.status).toBe("confirmed");
+      expect(
+        own.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["settlement_reversed", "900"],
+        ["bet_refunded", "1000"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
       expect((await service.reconciliation(admin, id)).ok).toBe(true);
       await forfeit(4);
       expect((await service.reconciliation(admin, id)).ok).toBe(true);

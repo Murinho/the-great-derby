@@ -17,6 +17,11 @@ import { compactRating, FocusPanel } from "./admin-ui.js";
 import { CharacterPreview } from "./character.js";
 import { useSession } from "./lib/auth.js";
 import { request } from "./lib/http.js";
+import {
+  amountTone,
+  movementPresentation,
+  predictionNet,
+} from "./lib/balance-history.js";
 import { monotonic } from "./lib/synchronization.js";
 import {
   type EditionCommandController,
@@ -799,75 +804,158 @@ function Balance({
         .map((m) => (
           <RaceResult key={m.id} match={m} state={state} />
         ))}
-      <h3>Mis pronósticos</h3>
-      {!person.betHistory.length && <p>Aún no hay pronósticos.</p>}
-      {person.betHistory.map((b) => (
-        <article className="panel" key={b.id}>
-          <strong>
-            C{b.matchId} ·{" "}
-            {b.status === "confirmed"
-              ? "Confirmado · Esperando resultado"
-              : {
-                  won: "Pronóstico ganado",
-                  lost: "Pronóstico perdido",
-                  voided: "Pronóstico reembolsado",
-                }[b.status]}
-          </strong>
-          <p>
-            Tu elección:{" "}
-            {
-              state.participants.find((p) => p.id === b.selectedParticipantId)
-                ?.displayName
-            }
-          </p>
-          <p>
-            {coins(b.amount)} DC · {odds(b.multiplierCents)} ·{" "}
-            {b.powerFactor === 1 ? "Sin poder" : `×${b.powerFactor}`}
-          </p>
-          <p>
-            {b.payout === null ? "Retorno posible: " : "Retorno total: "}
-            {coins(
-              b.payout ??
-                predictionPreview(
-                  BigInt(b.amount),
-                  BigInt(b.multiplierCents),
-                  b.powerFactor,
-                ).totalReturn.toString(),
-            )}{" "}
-            DC
-          </p>
-          {b.payout !== null && (
-            <p>
-              {b.status === "voided"
-                ? "Devolución íntegra · Poder disponible"
-                : `Ganancia / pérdida neta: ${coins((BigInt(b.payout) - BigInt(b.amount)).toString())} DC · ${b.powerFactor === 1 ? "Sin poder" : "Poder consumido"}`}
-            </p>
-          )}
-        </article>
-      ))}
-      <h3>Movimientos</h3>
-      {!person.walletTransactions.length && <p>Aún no hay movimientos.</p>}
-      {person.walletTransactions.map((t) => (
-        <article className="panel ledger-entry" key={t.id}>
-          <strong>
-            {t.kind === "initial_credit"
-              ? "Crédito inicial"
-              : t.kind === "bet_reserved"
-                ? "Reserva del pronóstico"
-                : {
-                    bet_won: "Liquidación · Pronóstico ganado",
-                    bet_lost: "Liquidación · Pronóstico perdido",
-                    bet_refunded: "Devolución de pronóstico",
-                    settlement_reversed: "Compensación de liquidación",
-                  }[t.kind]}
-          </strong>
-          <p>
-            {coins(t.availableDelta)} DC disponibles · {coins(t.committedDelta)}{" "}
-            DC reservados
-          </p>
-        </article>
-      ))}
+      <section
+        className="balance-history"
+        aria-labelledby="predictions-heading"
+      >
+        <h3 id="predictions-heading">Mis pronósticos</h3>
+        {!person.betHistory.length && <p>Aún no hay pronósticos.</p>}
+        {person.betHistory.map((bet) => (
+          <PredictionCard key={bet.id} bet={bet} state={state} />
+        ))}
+        <h3 id="movements-heading">Movimientos</h3>
+        <p className="history-caption">Tu saldo después de cada movimiento</p>
+        {!person.walletTransactions.length ? (
+          <p>Aún no hay movimientos.</p>
+        ) : (
+          <ol
+            className="panel movements-panel"
+            aria-labelledby="movements-heading"
+          >
+            {person.walletTransactions.map((movement) => (
+              <MovementEntry key={movement.id} movement={movement} />
+            ))}
+          </ol>
+        )}
+      </section>
     </>
+  );
+}
+function SignedCoins({ amount }: { amount: bigint }) {
+  return (
+    <>
+      {amount > 0n ? "+" : amount < 0n ? "−" : ""}
+      {coins((amount < 0n ? -amount : amount).toString())} DC
+    </>
+  );
+}
+function PredictionCard({
+  bet,
+  state,
+}: {
+  bet: Private["betHistory"][number];
+  state: EditionSnapshot;
+}) {
+  const net = predictionNet(bet);
+  const match = state.tournament.rounds
+    .flatMap((round) => round.matches)
+    .find((m) => m.id === bet.matchId);
+  const label = {
+    confirmed: "Pendiente",
+    won: "Ganado",
+    lost: "Perdido",
+    voided:
+      match?.status === "voided_pending_resolution"
+        ? "Anulado · Reembolsado"
+        : "Reembolsado",
+  }[bet.status];
+  return (
+    <article className="panel prediction-card">
+      <div className="history-entry-heading">
+        <h4>Carrera C{bet.matchId}</h4>
+        <span className={`outcome-badge ${bet.status}`}>{label}</span>
+      </div>
+      <p className="prediction-choice">
+        <span>Tu elección</span>
+        <strong>
+          {
+            state.participants.find((p) => p.id === bet.selectedParticipantId)
+              ?.displayName
+          }
+        </strong>
+      </p>
+      <dl className="prediction-result">
+        <dt>Resultado neto</dt>
+        <dd
+          className={net === null ? "neutral pending-amount" : amountTone(net)}
+        >
+          {net === null ? "Pendiente" : <SignedCoins amount={net} />}
+        </dd>
+      </dl>
+      <dl className="prediction-details">
+        <div>
+          <dt>Apostado</dt>
+          <dd>{coins(bet.amount)} DC</dd>
+        </div>
+        <div>
+          <dt>Cuota</dt>
+          <dd>{odds(bet.multiplierCents)}</dd>
+        </div>
+        <div>
+          <dt>Retorno total</dt>
+          <dd>
+            {bet.payout === null ? "Pendiente" : `${coins(bet.payout)} DC`}
+          </dd>
+        </div>
+      </dl>
+      {bet.powerFactor !== 1 && (
+        <div className="prediction-power">
+          <span className="power-badge">
+            <span aria-hidden="true">ϟ</span> Poder ×{bet.powerFactor}
+          </span>
+          <span>
+            {bet.status === "confirmed"
+              ? "Reservado"
+              : bet.status === "voided"
+                ? "Liberado"
+                : "Consumido"}
+          </span>
+        </div>
+      )}
+    </article>
+  );
+}
+function MovementEntry({
+  movement,
+}: {
+  movement: Private["walletTransactions"][number];
+}) {
+  const entry = movementPresentation(movement);
+  return (
+    <li className="ledger-entry">
+      <div className="history-entry-heading">
+        <h4>{entry.title}</h4>
+        {entry.badge && (
+          <span
+            className={`outcome-badge ${movement.kind === "bet_won" ? "won" : "lost"}`}
+          >
+            {entry.badge}
+          </span>
+        )}
+      </div>
+      <dl className="movement-details">
+        <div>
+          <dt>{entry.label}</dt>
+          <dd className={entry.signed ? amountTone(entry.amount) : "neutral"}>
+            {entry.signed ? (
+              <SignedCoins amount={entry.amount} />
+            ) : (
+              `${coins(entry.amount.toString())} DC`
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Disponible</dt>
+          <dd>{coins(movement.availableAfter)} DC</dd>
+        </div>
+      </dl>
+      {movement.kind === "settlement_reversed" && (
+        <p className="movement-note">
+          Cambio reservado:{" "}
+          <SignedCoins amount={BigInt(movement.committedDelta)} />
+        </p>
+      )}
+    </li>
   );
 }
 export function PredictionsSpace() {

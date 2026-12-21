@@ -349,6 +349,24 @@ export function registerRaceCases(url: string | undefined) {
       });
       expect(p.betHistory[0]?.payout).toBe("200");
       expect(
+        p.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_won", "1100"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
+      const lost = await service.participant(
+        owners[3]?.token ?? "missing-fixture",
+        id,
+      );
+      expect(
+        lost.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_lost", "900"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
+      expect(
         (await service.participant(owners[3]?.token ?? "missing-fixture", id))
           .wallet?.available,
       ).toBe("900");
@@ -374,6 +392,34 @@ export function registerRaceCases(url: string | undefined) {
       expect(
         (await service.participant(loser.token, id)).identity.sportingStatus,
       ).toBe("eliminated");
+    });
+    test("historical available uses the complete scoped ledger ID order, independently of timestamps", async () => {
+      await predict(2, "100", 3);
+      await provisional();
+      await settle();
+      // Deliberately misleading timestamps in the disposable fixture: sequence
+      // order under the Edition lock remains authoritative, not wall-clock time.
+      await pool.query(
+        "UPDATE wallet_transactions SET created_at=now()-id*interval '1 second'",
+      );
+      const own = await service.participant(
+        owners[2]?.token ?? "missing-fixture",
+        id,
+      );
+      expect(
+        own.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_won", "1300"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
+      const untouched = await service.participant(
+        owners[3]?.token ?? "missing-fixture",
+        id,
+      );
+      expect(
+        untouched.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([["initial_credit", "1000"]]);
     });
     test("10 concurrent settlements different keys, replay and changed intent", async () => {
       await predict(2, "100", 3);
@@ -489,6 +535,13 @@ export function registerRaceCases(url: string | undefined) {
       expect(p.wallet?.available).toBe("1000");
       expect(p.powers.find((p) => p.factor === 3)?.status).toBe("available");
       expect(p.betHistory[0]?.payout).toBe("100");
+      expect(
+        p.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_refunded", "1000"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
     });
     test("unopened forfeit has no odds/attempt/opening or Elo", async () => {
       await run("result.provisional", {
@@ -604,6 +657,14 @@ export function registerRaceCases(url: string | undefined) {
         await reconcile();
         const person = await service.participant(owner.token, id);
         expect(person.betHistory[0]?.payout).toBe(total);
+        expect(person.walletTransactions.map((t) => t.availableAfter)).toEqual([
+          (BigInt(amount) > 1000n
+            ? BigInt(total)
+            : 1000n - BigInt(amount) + BigInt(total)
+          ).toString(),
+          (BigInt(amount) > 1000n ? 0n : 1000n - BigInt(amount)).toString(),
+          BigInt(amount) > 1000n ? amount : "1000",
+        ]);
         expect(person.wallet?.available).toBe(
           (BigInt(amount) > 1000n
             ? BigInt(total)
