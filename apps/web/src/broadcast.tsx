@@ -103,6 +103,7 @@ function TV({ id }: { id: number }) {
         role="toolbar"
         aria-label="Controles locales de TV"
         className={`tv-local-controls ${controls ? "visible" : ""}`}
+        hidden={snapshot.scene === "bracket"}
         onFocus={reveal}
       >
         <button

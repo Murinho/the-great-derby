@@ -5,6 +5,7 @@ import type {
 } from "@derby/contracts/tournament";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { BroadcastPortrait, DerbyCrest, Trophy } from "./broadcast-art.js";
+import { TVBracket } from "./tv-bracket.js";
 import { presentationPhase, tvWealth } from "./lib/presentation.js";
 import { useServerNow } from "./lib/clock.js";
 import "./broadcast.css";
@@ -176,90 +177,6 @@ function TVLeaderboard({
     </div>
   );
 }
-function TVBracket({
-  state,
-  now,
-  startedAt,
-}: {
-  state: EditionSnapshot;
-  now: number;
-  startedAt: number;
-}) {
-  const rounds = state.tournament.rounds;
-  const latest = rounds
-    .flatMap((r) => r.matches)
-    .filter((m) => m.result?.revisionId)
-    .sort(
-      (a, b) => (b.result?.revisionId ?? 0) - (a.result?.revisionId ?? 0),
-    )[0];
-  const target =
-    state.currentMatch?.roundNumber ??
-    state.nextMatch?.roundNumber ??
-    latest?.roundNumber ??
-    1;
-  const round = rounds.find((r) => r.roundNumber === target) ?? rounds[0];
-  if (!round) return <p>El cuadro aún no está confirmado.</p>;
-  const pages = Math.ceil(round.matches.length / 4),
-    page = Math.floor(Math.max(0, now - startedAt) / 10000) % pages;
-  const nextRound = rounds.find((r) => r.roundNumber === round.roundNumber + 1);
-  const withNext = round.matches.length <= 2 && nextRound?.matches.length === 1;
-  function node(m: Match) {
-    return (
-      <div
-        key={m.id}
-        className={`tv-match-node ${state.currentMatch?.id === m.id ? "active" : ""}`}
-      >
-        <p className="tv-ribbon">
-          {m.roundNumber === rounds.at(-1)?.roundNumber
-            ? "Final"
-            : `Ronda ${m.roundNumber}`}{" "}
-          · C{m.id}
-        </p>
-        {[m.a, m.b].map((slot, i) => {
-          const p =
-            slot.kind === "participant"
-              ? person(state, slot.participantId)
-              : null;
-          return (
-            <div key={i === 0 ? "a" : "b"}>
-              {p && (
-                <BroadcastPortrait value={p.character} name={p.displayName} />
-              )}
-              <strong>
-                {p?.displayName ??
-                  (slot.kind === "winner"
-                    ? `Ganador C${slot.matchId} · Por definir`
-                    : "Por definir")}
-              </strong>
-              {p?.id === m.result?.winnerId && m.result?.revisionId && (
-                <span role="img" aria-label="Avance confirmado">
-                  ✓
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-  return (
-    <div className={`tv-bracket ${withNext ? "tv-bracket-tree" : ""}`}>
-      <div className="tv-bracket-grid">
-        {round.matches.slice(page * 4, page * 4 + 4).map(node)}
-      </div>
-      {withNext && (
-        <div className="tv-bracket-next">{nextRound.matches.map(node)}</div>
-      )}
-      <p className="tv-page">
-        Ronda {round.roundNumber} de {rounds.length} · Sección {page + 1} de{" "}
-        {pages}
-        {state.tournament.byes.length
-          ? ` · ${state.tournament.byes.length} pases directos en primera ronda`
-          : ""}
-      </p>
-    </div>
-  );
-}
 
 function TVAwards({
   state,
@@ -380,13 +297,14 @@ export function BroadcastRenderer({
   const match = state.tournament.rounds
     .flatMap((r) => r.matches)
     .find((m) => m.id === snapshot.refs.matchId);
-  let scene = safe
-    ? ("correction" as const)
-    : presentationPhase(
-        snapshot.scene,
-        now - startedAt,
-        !!state.championships.raceChampionId,
-      );
+  let scene = presentationPhase(
+    snapshot.scene,
+    now - startedAt,
+    !!state.championships.raceChampionId,
+  );
+  // Keep the static draw mounted during reconciliation, including the bracket
+  // phase after victory. The live indicator still identifies stale snapshots.
+  if (safe && scene !== "bracket") scene = "correction";
   if (
     (scene === "countdown" || scene === "racing") &&
     match?.attempt?.status === "active"
@@ -606,7 +524,7 @@ export function BroadcastRenderer({
           ) : scene === "bracket" ? (
             <>
               <h2 className="tv-title">Camino a la final</h2>
-              <TVBracket state={state} now={now} startedAt={startedAt} />
+              <TVBracket state={state} />
             </>
           ) : scene === "leaderboard" ? (
             <>

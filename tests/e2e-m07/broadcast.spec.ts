@@ -470,7 +470,7 @@ test("M07 isolated TV presentation fixtures: long names, tied ranks, 32-person s
     if (variant === "none")
       await expect(page.getByText(/Sin campeón elegible/)).toBeVisible();
     if (scene === "bracket")
-      await expect(page.getByText(/Sección 1 de 4/)).toBeVisible();
+      await expect(page.locator("[data-race-id]")).toHaveCount(31);
     const frame = await page.locator(".broadcast-frame").boundingBox();
     if (["awards", "coin_champion"].includes(scene)) {
       const status = await page.locator(".tv-content > .tv-page").boundingBox();

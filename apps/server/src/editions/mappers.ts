@@ -73,7 +73,11 @@ export function tournamentDTO(e: EditionRow, rows: MatchRow[]) {
     .filter((m) => m.roundNumber === 2)
     .flatMap((m) =>
       [m.a, m.b].flatMap((s, i) =>
-        s.kind === "participant"
+        s.kind === "participant" &&
+        !rows.some(
+          (source) =>
+            source.next_match_id === m.id && source.next_match_slot === i + 1,
+        )
           ? [
               {
                 participantId: s.participantId,

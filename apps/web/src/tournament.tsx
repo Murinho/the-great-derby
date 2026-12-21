@@ -69,9 +69,6 @@ function EditionSelector({
           </select>
         </label>
       )}
-      <button type="button" onClick={() => void list.refetch()}>
-        Actualizar ediciones
-      </button>
       {id && (
         <EditionView
           key={`${identity}:${id}`}
