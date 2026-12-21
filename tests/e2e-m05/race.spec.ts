@@ -264,9 +264,12 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     ).toBeEnabled();
     await page.setViewportSize({ width: 1440, height: 900 });
     await shot("admin-review");
-    await expect(mobile.locator(".race-result")).toContainText(
-      "Pendiente de confirmación",
-    );
+    await expect(mobile.locator(".latest-winner")).toHaveCount(0);
+    await expect(
+      mobile.getByText("Se aplicará solo al confirmar el resultado.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     await mobile.screenshot({
       path: `${dir}/participant-provisional.png`,
       fullPage: true,
@@ -285,9 +288,8 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
       .click();
     await expect(page.getByText(/Operación confirmada/)).toBeVisible();
     await page.unroute("**/matches/*/settle");
-    await expect(page.locator(".race-result")).toContainText(
-      "Liquidación completada",
-    );
+    await expect(page.locator(".race-result")).toContainText("Último ganador");
+    await expect(page.locator(".latest-winner-elo")).toHaveText("+16 ELO");
     await shot("admin-settled");
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
     await expect(mobile.locator(".wallet-card")).toContainText("1,100");
@@ -406,10 +408,12 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
       .getByRole("button", { name: "Confirmar resultado", exact: true })
       .click();
     await expect(
-      page.getByText(
-        "Pronósticos reembolsados, poderes disponibles y Elo sin cambios.",
-      ),
+      page.getByRole("button", {
+        name: "Presentar siguiente carrera",
+        exact: true,
+      }),
     ).toBeVisible();
+    await expect(page.locator(".latest-winner")).toHaveCount(0);
     await expect(
       mobile.locator(".prediction-card").first().locator(".outcome-badge"),
     ).toHaveText("Reembolsado");

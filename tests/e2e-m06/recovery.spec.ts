@@ -216,8 +216,12 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Confirmar resultado", exact: true })
       .click();
     await expect(
-      page.getByText("Liquidación completada", { exact: true }),
+      page.getByText("Último ganador", { exact: true }),
     ).toBeVisible();
+    await expect(mobile.locator(".latest-winner-name")).toHaveText(
+      people.find((p) => p.id === winner).defaultDisplayName,
+    );
+    await expect(mobile.locator(".latest-winner-elo")).toHaveText("+16 ELO");
     await page.goto(`/admin?edition=${id}&view=recovery`);
     await page
       .getByRole("button", { name: "Revertir último resultado", exact: true })
@@ -250,6 +254,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Consultar comprobante", exact: true })
       .click();
     await page.unroute(`**/matches/${m.id}/rollback`);
+    await expect(mobile.locator(".latest-winner")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Pausar edición", exact: true }),
     ).toBeEnabled();
@@ -270,8 +275,12 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Confirmar resultado", exact: true })
       .click();
     await expect(
-      page.getByText("Liquidación completada", { exact: true }),
+      page.getByText("Último ganador", { exact: true }),
     ).toBeVisible();
+    await expect(mobile.locator(".latest-winner-name")).toHaveText(
+      people.find((p) => p.id === opponent).defaultDisplayName,
+    );
+    await expect(mobile.locator(".latest-winner-elo")).toHaveText("+16 ELO");
     // A failed fresh diagnostic stays visibly failed; close rechecks under lock.
     const pool = new pg.Pool({
       connectionString:
@@ -486,8 +495,12 @@ test("M06 nonpower tournament: official void, closed reschedule, unopened forfei
         .getByRole("button", { name: "Confirmar resultado", exact: true })
         .click();
       await expect(
-        page.getByText("Liquidación completada", { exact: true }),
+        page.getByRole("button", {
+          name: "Presentar siguiente carrera",
+          exact: true,
+        }),
       ).toBeVisible();
+      await expect(page.locator(".latest-winner")).toHaveCount(0);
       const match = (await state()).tournament.rounds
         .flatMap(
           (r: {

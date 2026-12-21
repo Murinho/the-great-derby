@@ -15,6 +15,7 @@ import { useState } from "react";
 import type { z } from "zod";
 import { compactRating, FocusPanel } from "./admin-ui.js";
 import { CharacterPreview } from "./character.js";
+import { LatestRaceWinner } from "./latest-race-winner.js";
 import { useSession } from "./lib/auth.js";
 import { request } from "./lib/http.js";
 import {
@@ -797,13 +798,7 @@ function Balance({
         <p>No tienes billetera en esta edición.</p>
       )}
       <p>Tu total incluye los pronósticos pendientes.</p>
-      {state.tournament.rounds
-        .flatMap((r) => r.matches)
-        .filter((m) => m.result)
-        .slice(-1)
-        .map((m) => (
-          <RaceResult key={m.id} match={m} state={state} />
-        ))}
+      <LatestRaceWinner state={state} />
       <section
         className="balance-history"
         aria-labelledby="predictions-heading"

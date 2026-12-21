@@ -7,8 +7,10 @@ import {
 } from "@derby/contracts/tournament";
 import { attemptPhase } from "@derby/domain";
 import { useEffect, useState } from "react";
-import { compactRating, FocusPanel } from "./admin-ui.js";
+import { FocusPanel } from "./admin-ui.js";
 import { CharacterPreview } from "./character.js";
+import { LatestRaceWinner, WinnerCard } from "./latest-race-winner.js";
+import { latestFinalizedRace } from "./lib/race-result.js";
 import type { EditionCommandController } from "./lib/tournament.js";
 import "./race-lifecycle.css";
 import { useServerNow } from "./lib/clock.js";
@@ -73,14 +75,6 @@ export function RaceClock({
     </div>
   );
 }
-function eloDelta(before: string, after: string | null) {
-  if (after === null) return "No aplica";
-  const delta =
-      BigInt(after.replace(".", "")) - BigInt(before.replace(".", "")),
-    absolute = delta < 0n ? -delta : delta;
-  const fixed = `${delta < 0n ? "-" : "+"}${absolute / 1000000000000n}.${(absolute % 1000000000000n).toString().padStart(12, "0")}`;
-  return compactRating(fixed);
-}
 export function RaceResult({
   match,
 }: {
@@ -89,22 +83,16 @@ export function RaceResult({
 }) {
   const r = match.result;
   if (!r) return null;
-  const winner = [r.profileA, r.profileB].find((p) => p.id === r.winnerId),
-    official = !!r.revisionId;
+  if (r.revisionId) return <WinnerCard match={match} />;
+  const winner = [r.profileA, r.profileB].find((p) => p.id === r.winnerId);
   return (
-    <article
-      className={`panel race-result ${official ? "official" : "provisional"}`}
-    >
+    <article className="panel race-result provisional">
       <p className="status-chip">
-        {official
-          ? "Liquidación completada"
-          : "Resultado provisional · Pendiente de confirmación"}
+        Resultado provisional · Pendiente de confirmación
       </p>
       <div className="winner-ribbon">
         {winner && <CharacterPreview value={winner.character} />}
-        <h3>
-          {winner?.displayName} · {official ? "Avanza" : "Ganador propuesto"}
-        </h3>
+        <h3>{winner?.displayName} · Ganador propuesto</h3>
       </div>
       <dl className="result-facts">
         <div>
@@ -124,28 +112,7 @@ export function RaceResult({
           </dd>
         </div>
       </dl>
-      {official && (
-        <p>
-          {r.processedPredictions ?? 0}{" "}
-          {(r.processedPredictions ?? 0) === 1
-            ? "pronóstico procesado"
-            : "pronósticos procesados"}{" "}
-          · Bracket actualizado
-        </p>
-      )}
-      {!official ? (
-        <p>Aún no se han liquidado los pronósticos.</p>
-      ) : r.kind === "physical" ? (
-        <p>
-          Elo: {compactRating(r.ratingABefore)} →{" "}
-          {compactRating(r.ratingAAfter)} (
-          {eloDelta(r.ratingABefore, r.ratingAAfter)}) ·{" "}
-          {compactRating(r.ratingBBefore)} → {compactRating(r.ratingBAfter)} (
-          {eloDelta(r.ratingBBefore, r.ratingBAfter)})
-        </p>
-      ) : (
-        <p>Pronósticos reembolsados, poderes disponibles y Elo sin cambios.</p>
-      )}
+      <p>Aún no se han liquidado los pronósticos.</p>
     </article>
   );
 }
@@ -162,10 +129,7 @@ export function RaceLifecycle({
 }) {
   const m = state.currentMatch;
   const now = useServerNow(state.serverTime);
-  const settled = state.tournament.rounds
-    .flatMap((r) => r.matches)
-    .filter((m) => m.result?.revisionId)
-    .at(-1);
+  const settled = latestFinalizedRace(state);
   const [panel, setPanel] = useState<"result" | "retry" | null>(null),
     [kind, setKind] = useState<"physical" | "forfeit">("physical"),
     [winner, setWinner] = useState<number | null>(null),
@@ -218,7 +182,7 @@ export function RaceLifecycle({
     <div className="race-lifecycle">
       {settled && !m && (
         <>
-          <RaceResult match={settled} state={state} />
+          <LatestRaceWinner state={state} />
           <Standings state={state} />
           <p>
             {state.nextMatch

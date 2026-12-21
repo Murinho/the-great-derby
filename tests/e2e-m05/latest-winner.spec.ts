@@ -1,0 +1,123 @@
+import { expect, test } from "@playwright/test";
+import { raceResultFixture } from "../fixtures/race-result.js";
+
+test("latest winner presentation, responsive edge cases and snapshot recovery", async ({
+  page,
+}, info) => {
+  const { state, match, result } = raceResultFixture();
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        kind: "family_viewer",
+        editionId: 1,
+        expiresAt: "2099-12-18T00:00:00.000Z",
+        permissions: ["edition.read"],
+      },
+    }),
+  );
+  await page.route("**/api/editions", (route) =>
+    route.fulfill({ json: [state.edition] }),
+  );
+  await page.route("**/api/editions/1/snapshot", (route) =>
+    route.fulfill({ json: state }),
+  );
+  await page.route("**/api/editions/1/events", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: `event: heartbeat\ndata: ${JSON.stringify({ editionId: 1, stateVersion: state.stateVersion, sceneVersion: state.sceneVersion, serverTime: state.serverTime })}\n\n`,
+    }),
+  );
+  await page.goto("/?edition=1");
+  const card = page.getByRole("article", {
+    name: "Último ganador",
+    exact: true,
+  });
+  await expect(card).toContainText("Ganador de ensayo");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("+15 ELO");
+  await expect(card.getByRole("img")).toBeVisible();
+  await expect(card).not.toContainText(
+    /Liquidación|Avanza|Intento|Tiempo|pronósticos|Bracket|1500|1484/,
+  );
+
+  for (const width of [320, 360, 390, 430, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(card).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const name = await card.locator(".latest-winner-name").boundingBox();
+    const pill = await card.locator(".latest-winner-elo").boundingBox();
+    if (!name || !pill) throw new Error("Missing card content");
+    if (width <= 430)
+      expect(pill.y).toBeGreaterThanOrEqual(name.y + name.height);
+    else expect(pill.x).toBeGreaterThan(name.x + name.width);
+    await card.screenshot({
+      path: info.outputPath(`latest-winner-${width}.png`),
+    });
+  }
+
+  match.result = {
+    ...result,
+    profileA: {
+      ...result.profileA,
+      displayName: "NombreDeEnsayoSinEspacios".repeat(3),
+    },
+    ratingAAfter: "99999999.999999999999",
+  };
+  state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+  await page.reload();
+  await expect(card.locator(".latest-winner-elo")).toHaveText("+99998500 ELO");
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await card.screenshot({
+      path: info.outputPath(`latest-winner-long-${width}.png`),
+    });
+  }
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "1";
+  });
+
+  // Foreground recovery uses the same authoritative snapshot query as SSE.
+  match.status = "provisional";
+  match.result = {
+    ...result,
+    revisionId: null,
+    ratingAAfter: null,
+    ratingBAfter: null,
+  };
+  state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(card).toHaveCount(0);
+  match.status = "settled";
+  match.result = { ...result, revisionId: 12, winnerId: result.profileB.id };
+  state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(card.locator(".latest-winner-name")).toHaveText(
+    result.profileB.displayName,
+  );
+  await expect(card.locator(".latest-winner-elo")).toHaveText("−15 ELO");
+  match.result.ratingBAfter = "1499.999999999999";
+  state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+  await page.reload();
+  await expect(card.locator(".latest-winner-elo")).toHaveText("0 ELO");
+  match.result.ratingBAfter = null;
+  state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+  await page.reload();
+  await expect(card).toHaveCount(0);
+});

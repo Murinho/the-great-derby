@@ -19,7 +19,8 @@ import {
   useEdition,
   useSelectedEdition,
 } from "./lib/tournament.js";
-import { RaceClock, RaceResult } from "./race-lifecycle.js";
+import { LatestRaceWinner } from "./latest-race-winner.js";
+import { RaceClock } from "./race-lifecycle.js";
 export function Tournament({
   personalSummary,
 }: {
@@ -193,13 +194,7 @@ function EditionView({
       {state.currentMatch?.status === "attempt_active" && (
         <RaceClock match={state.currentMatch} serverTime={state.serverTime} />
       )}
-      {state.tournament.rounds
-        .flatMap((r) => r.matches)
-        .filter((m) => m.result)
-        .slice(-1)
-        .map((m) => (
-          <RaceResult key={m.id} match={m} state={state} />
-        ))}
+      <LatestRaceWinner state={state} />
       {personalSummary}
       <Bracket state={state} />
       {session.kind === "account" && (
