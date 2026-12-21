@@ -155,8 +155,7 @@ function EditionView({
   const state = query.data.state;
   return (
     <>
-      <p>
-      </p>
+      <p></p>
       {query.isError && (
         <p role="alert">
           No se pudo actualizar el torneo. Mostrando el último estado.

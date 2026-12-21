@@ -168,9 +168,21 @@
   background: var(--color-derby-green);
 }
 .prediction-nav button {
+  position: relative;
   color: var(--color-derby-cream);
   border-color: transparent;
   background: transparent;
+}
+.balance-notification {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f28c28;
+  box-shadow: 0 0 0 2px #f8f2e4;
+  pointer-events: none;
 }
 .prediction-nav button[aria-current="page"] {
   background: var(--color-derby-cream);

@@ -26,6 +26,7 @@ import {
 } from "./lib/balance-history.js";
 import { request } from "./lib/http.js";
 import { monotonic } from "./lib/synchronization.js";
+import { useBalanceNotification } from "./lib/use-balance-notification.js";
 import {
   type EditionCommandController,
   useCommand,
@@ -970,6 +971,15 @@ function PlayerWorkspace({
   const state = useEdition(identity, id, false, tab !== "tournament"),
     person = usePrivate(actor, id),
     command = useCommand(actor, id);
+  const balanceUnread = useBalanceNotification(
+    actor,
+    id,
+    person.data,
+    tab === "balance" &&
+      !!state.data &&
+      !!person.data &&
+      state.data.state.stateVersion === person.data.stateVersion,
+  );
   return (
     <div className="player-space">
       <nav className="prediction-nav" aria-label="Participante">
@@ -984,6 +994,11 @@ function PlayerWorkspace({
             type="button"
             key={key}
             aria-label={label}
+            aria-describedby={
+              key === "balance" && balanceUnread
+                ? "balance-notification-description"
+                : undefined
+            }
             aria-current={tab === key ? "page" : undefined}
             disabled={command.blocked}
             onClick={() => setTab(key ?? "tournament")}
@@ -1011,12 +1026,17 @@ function PlayerWorkspace({
                 }[key ?? "tournament"]
               }
             </span>
+            {key === "balance" && balanceUnread && (
+              <span className="balance-notification">
+                <span id="balance-notification-description" className="sr-only">
+                  Cambios de saldo sin revisar
+                </span>
+              </span>
+            )}
           </button>
         ))}
       </nav>
-      {tab !== "tournament" && (
-        <p></p>
-      )}
+      {tab !== "tournament" && <p></p>}
       {command.blocked && tab !== "predict" && tab !== "profile" && (
         <CommandStatus command={command} />
       )}

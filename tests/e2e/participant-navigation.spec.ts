@@ -163,7 +163,9 @@ test("participant tabs keep profile separate and show champions only on authorit
       serverTime: second.serverTime,
     },
   );
-  await expect(page.getByText("Actualizado", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Edición", exact: true }),
+  ).toHaveValue("2");
   await nav.getByRole("button", { name: "Perfil", exact: true }).click();
   await expect(page.locator(".prediction-page details")).toHaveCount(0);
   await expect(page.getByLabel("Mi nombre", { exact: true })).toHaveValue(
