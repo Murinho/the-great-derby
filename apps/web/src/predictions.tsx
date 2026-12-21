@@ -18,7 +18,6 @@ import type { z } from "zod";
 import { compactRating, FocusPanel } from "./admin-ui.js";
 import { BettingSummary, BettingWaiting } from "./betting-summary.js";
 import { CharacterPreview } from "./character.js";
-import { LatestRaceWinner } from "./latest-race-winner.js";
 import { useSession } from "./lib/auth.js";
 import {
   amountTone,
@@ -787,7 +786,6 @@ function Balance({
         <p>No tienes billetera en esta edición.</p>
       )}
       <p>Tu total incluye los pronósticos pendientes.</p>
-      <LatestRaceWinner state={state} />
       <section
         className="balance-history"
         aria-labelledby="predictions-heading"
