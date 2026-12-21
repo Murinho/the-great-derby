@@ -634,13 +634,6 @@ function PredictionForm({
                 aria-describedby="stake-help"
               />
             </label>
-            <button
-              type="button"
-              disabled={blocked}
-              onClick={() => setAmount(wallet.available)}
-            >
-              Todo el saldo
-            </button>
           </div>
           <p id="stake-help">Un entero positivo, hasta tu saldo disponible.</p>
           <fieldset disabled={blocked}>
