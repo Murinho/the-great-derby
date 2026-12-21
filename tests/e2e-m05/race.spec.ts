@@ -264,9 +264,12 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     ).toBeEnabled();
     await page.setViewportSize({ width: 1440, height: 900 });
     await shot("admin-review");
+    await mobile
+      .getByRole("button", { name: "Pronosticar", exact: true })
+      .click();
     await expect(mobile.locator(".latest-winner")).toHaveCount(0);
     await expect(
-      mobile.getByText("Se aplicará solo al confirmar el resultado.", {
+      mobile.getByText("Aún no se han liquidado los pronósticos.", {
         exact: true,
       }),
     ).toBeVisible();

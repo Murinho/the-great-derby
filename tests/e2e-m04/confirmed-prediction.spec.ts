@@ -10,7 +10,7 @@ for (const factor of [1, 2, 3] as const) {
     page,
   }, info) => {
     // Isolated read projections: no economic fixtures are persisted.
-    const { state, match } = raceResultFixture();
+    const { state, match, result } = raceResultFixture();
     const player = state.participants[0];
     const owner = state.participants[2];
     const statistics = state.leaderboard[0]?.statistics;
@@ -180,6 +180,7 @@ for (const factor of [1, 2, 3] as const) {
     ).toBeVisible();
     for (const status of ["won", "lost", "voided", "confirmed"] as const) {
       savedBet.status = status;
+      savedBet.revisionId = status === "confirmed" ? null : result.revisionId;
       savedBet.payout =
         status === "confirmed"
           ? null
@@ -194,17 +195,29 @@ for (const factor of [1, 2, 3] as const) {
           : status === "confirmed"
             ? "repeat"
             : "settled";
+      match.result = ["won", "lost"].includes(status)
+        ? {
+            ...result,
+            winnerId: status === "won" ? player.id : result.profileB.id,
+          }
+        : null;
       await refreshProjection();
       if (status === "confirmed") {
         await expect(card).toBeVisible();
       } else {
         await expect(card).toHaveCount(0);
         await expect(
-          page.locator(".prediction-card .outcome-badge"),
+          page.locator(
+            status === "voided"
+              ? ".prediction-card .outcome-badge"
+              : ".betting-summary .betting-outcome",
+          ),
         ).toHaveText(
-          { won: "Ganado", lost: "Perdido", voided: "Anulado · Reembolsado" }[
-            status
-          ],
+          {
+            won: "Acertaste",
+            lost: "Sin acierto",
+            voided: "Anulado · Reembolsado",
+          }[status],
         );
         await expect(
           page.getByText("Esperando el resultado oficial", { exact: true }),

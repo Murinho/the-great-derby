@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("desktop control, delegated consent and mobile exact review, receipt and private balance", async ({
   page,
@@ -217,20 +218,27 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
     await mobile
       .locator(".confirmed-prediction")
       .screenshot({ path: info.outputPath("confirmed-own-mobile.png") });
-    // A later snapshot supersedes the original successful receipt in this mounted form.
-    await mobile.route(`**/api/editions/${edition}/me`, async (route) => {
-      const response = await route.fetch();
-      const data = await response.json();
-      data.stateVersion = (BigInt(data.stateVersion) + 1n).toString();
-      data.betHistory[0].status = "voided";
-      data.betHistory[0].payout = data.betHistory[0].amount;
-      await route.fulfill({ response, json: data });
-    });
+    // A newer private read cannot establish an outcome against an older public
+    // lifecycle. Reconciliation must replace the submitted confirmation first.
+    const newerPrivate = await (
+      await mobile.request.get(`/api/editions/${edition}/me`)
+    ).json();
+    newerPrivate.stateVersion = (
+      BigInt(newerPrivate.stateVersion) + 1n
+    ).toString();
+    newerPrivate.betHistory[0].status = "voided";
+    newerPrivate.betHistory[0].payout = newerPrivate.betHistory[0].amount;
+    await mobile.route(`**/api/editions/${edition}/me`, (route) =>
+      route.fulfill({ json: newerPrivate }),
+    );
     await mobile.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(mobile.locator(".confirmed-prediction")).toHaveCount(0);
-    await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
-      "Reembolsado",
-    );
+    await expect(
+      mobile.getByText("Actualizando pronóstico…", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      mobile.locator(".prediction-card:visible, .betting-summary:visible"),
+    ).toHaveCount(0);
     await mobile.unroute(`**/api/editions/${edition}/me`);
     await mobile.reload();
     await mobile

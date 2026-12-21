@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { z } from "zod";
 import { compactRating, FocusPanel } from "./admin-ui.js";
+import { BettingSummary, BettingWaiting } from "./betting-summary.js";
 import { CharacterPreview } from "./character.js";
 import { LatestRaceWinner } from "./latest-race-winner.js";
 import { useSession } from "./lib/auth.js";
@@ -24,22 +25,21 @@ import {
   movementPresentation,
   predictionNet,
 } from "./lib/balance-history.js";
+import { bettingView } from "./lib/betting-view.js";
+import { coins } from "./lib/coins.js";
 import { request } from "./lib/http.js";
 import { monotonic } from "./lib/synchronization.js";
-import { useBalanceNotification } from "./lib/use-balance-notification.js";
 import {
   type EditionCommandController,
   useCommand,
   useEdition,
   useSelectedEdition,
 } from "./lib/tournament.js";
+import { useBalanceNotification } from "./lib/use-balance-notification.js";
 import { CommandStatus, OwnProfile, Tournament } from "./tournament.js";
 
 type Private = z.infer<typeof ParticipantSnapshot>;
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
-export function coins(s: string) {
-  return BigInt(s).toLocaleString("es-MX");
-}
 function odds(s: string) {
   return `${s.slice(0, -2) || "0"}.${s.slice(-2)}×`;
 }
@@ -1109,25 +1109,81 @@ function PlayerWorkspace({
               </>
             ) : tab === "balance" ? (
               <Balance person={person.data} state={state.data.state} />
-            ) : state.data.state.currentMatch ? (
-              <PredictionForm
-                key={`${id}:${state.data.state.currentMatch.id}`}
+            ) : (
+              <ParticipantBetting
+                key={id}
                 state={state.data.state}
-                match={state.data.state.currentMatch}
                 person={person.data}
                 command={command}
                 fresh={state.fresh && !state.isFetching && !person.isFetching}
               />
-            ) : (
-              <p>
-                No hay apuestas abiertas. Espera la presentación de la siguiente
-                carrera.
-              </p>
             ))
           )}
         </div>
       )}
     </div>
+  );
+}
+
+function ParticipantBetting({
+  state,
+  person,
+  command,
+  fresh,
+}: {
+  state: EditionSnapshot;
+  person: Private;
+  command: EditionCommandController;
+  fresh: boolean;
+}) {
+  const view = bettingView(state, person);
+  const current =
+    view.kind === "current"
+      ? view.match
+      : view.kind === "updating" &&
+          state.currentMatch &&
+          !["scheduled", "presented", "settled", "locked"].includes(
+            state.currentMatch.status,
+          )
+        ? state.currentMatch
+        : null;
+  if (current)
+    return (
+      <>
+        {/* Keep draft inputs mounted across a split public/private refresh,
+            while withholding any mixed-version financial presentation. */}
+        <div hidden={view.kind === "updating"}>
+          <PredictionForm
+            key={current.id}
+            state={state}
+            match={current}
+            person={person}
+            command={command}
+            fresh={fresh}
+          />
+        </div>
+        {view.kind === "updating" && (
+          <p role="status">Actualizando pronóstico…</p>
+        )}
+      </>
+    );
+  return (
+    <section className="betting-space">
+      <h2>Apuestas</h2>
+      {command.blocked ? (
+        <CommandStatus command={command} />
+      ) : (
+        <div role="status" aria-atomic="true">
+          {view.kind === "updating" ? (
+            <p>Actualizando pronóstico…</p>
+          ) : view.kind === "summary" ? (
+            <BettingSummary summary={view} />
+          ) : (
+            <BettingWaiting finished={view.kind === "finished"} />
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
