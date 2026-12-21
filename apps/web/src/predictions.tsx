@@ -605,10 +605,12 @@ function PredictionForm({
               <dd>{power === 1 ? "Sin poder" : `×${power}`}</dd>
             </dl>
           </div>
-          <p className="notice">
-            Una vez confirmado, no podrás editarlo ni cancelarlo. El poder queda
-            reservado.
-          </p>
+          {delegated && (
+            <p className="notice">
+              Una vez confirmado, no podrás editarlo ni cancelarlo. El poder
+              queda reservado.
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -713,6 +715,12 @@ function PredictionForm({
             )}
           </dl>
         </div>
+      )}
+      {review && !delegated && (
+        <p className="notice">
+          Una vez confirmado, no podrás editarlo ni cancelarlo. El poder queda
+          reservado.
+        </p>
       )}
       <button
         type="button"
