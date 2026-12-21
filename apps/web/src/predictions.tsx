@@ -1053,11 +1053,7 @@ function PlayerWorkspace({
         ))}
       </nav>
       {tab !== "tournament" && (
-        <p className="continuity-status" role="status">
-          {state.fresh
-            ? "Actualizado"
-            : "Reconectando… · Mostrando el último estado"}
-        </p>
+        <p></p>
       )}
       {command.blocked && tab !== "predict" && tab !== "profile" && (
         <CommandStatus command={command} />
