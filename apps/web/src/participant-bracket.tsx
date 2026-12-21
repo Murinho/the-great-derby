@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FocusPanel } from "./admin-ui.js";
 import {
   GoldTrophy,
+  LegendLandscape,
   ParticipantIcon,
   TournamentLandscape,
   WinterScene,
@@ -288,7 +289,7 @@ export function ParticipantBracket({
                 ? " Pase directo: avance sin carrera."
                 : ""}
             </p>
-            <WinterScene />
+            <LegendLandscape />
           </div>
         </>
       )}

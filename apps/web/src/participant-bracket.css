@@ -252,6 +252,7 @@
 }
 .participant-bracket-legend {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   padding: 16px 16px 40px;
   margin-top: 16px;
@@ -265,6 +266,13 @@
   position: relative;
   z-index: 1;
   margin: 0;
+}
+.participant-bracket-legend :is(dl, p) {
+  text-shadow:
+    -1px -1px 0 var(--participant-card),
+    1px -1px 0 var(--participant-card),
+    -1px 1px 0 var(--participant-card),
+    1px 1px 0 var(--participant-card);
 }
 .participant-bracket-legend dl > div {
   display: grid;
@@ -297,8 +305,30 @@
   z-index: 1;
   margin: 12px 0 0;
 }
-.participant-bracket-legend > .participant-winter {
-  height: 34px;
+.participant-legend-landscape {
+  position: absolute;
+  z-index: 0;
+  inset: auto 0 0;
+  height: 88px;
+  pointer-events: none;
+}
+.participant-legend-pines {
+  position: absolute;
+  bottom: 0;
+  width: 82px;
+  height: 82px;
+}
+.participant-legend-pines.is-left {
+  left: 0;
+}
+.participant-legend-pines.is-right {
+  right: 0;
+}
+.participant-legend-snow {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 28px;
 }
 .participant-match-detail {
   overflow-wrap: anywhere;

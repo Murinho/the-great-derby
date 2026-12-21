@@ -115,3 +115,21 @@ separately for review:
 
 Revalidated lint, formatting, types, build, the 185 unit tests and the 32 participant
 browser tests. No database or backend changes were needed for this artwork fix.
+
+## Follow-up — legend trees and foreground copy
+
+The legend below the bracket now uses `LegendLandscape`. Its corner trees reuse
+the proportional pine artwork in separate square SVG viewBoxes with uniform
+scaling. Only the continuous snowfield fills the card width, so resizing the
+legend cannot squash its trees. Intro, bracket-canvas and betting artwork retain
+their existing presentation.
+
+The legend is an isolated stacking context: decorations sit at z-index 0, while
+the definitions and instructions sit at z-index 1. A thin cream text halo keeps
+the copy readable where it crosses a tree. Decorative elements ignore pointer
+events. The existing responsive test captures the legend separately at 320, 375,
+390, 430 and 1200 px; each capture was visually reviewed.
+
+Passed lint, formatting, typecheck, build, 185 unit tests and 32 participant browser
+tests. The final readability adjustment also passed the five responsive tournament
+checks. [Updated legend preview](../evidence/participant-mobile/tournament-legend-390.png).

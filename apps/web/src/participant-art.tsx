@@ -188,6 +188,46 @@ export function TournamentLandscape() {
   );
 }
 
+/** Keep the corner pines proportional independently of the legend's width. */
+export function LegendLandscape() {
+  return (
+    <div className="participant-legend-landscape" aria-hidden="true">
+      <svg
+        className="participant-legend-pines is-left"
+        viewBox="0 0 120 120"
+        preserveAspectRatio="xMidYMax meet"
+        fill="none"
+        aria-hidden="true"
+      >
+        <LandscapePine x={34} y={18} scale={0.95} />
+        <LandscapePine x={86} y={47} scale={0.6} />
+      </svg>
+      <svg
+        className="participant-legend-pines is-right"
+        viewBox="0 0 120 120"
+        preserveAspectRatio="xMidYMax meet"
+        fill="none"
+        aria-hidden="true"
+      >
+        <LandscapePine x={34} y={47} scale={0.6} />
+        <LandscapePine x={86} y={18} scale={0.95} />
+      </svg>
+      {/* Only the continuous snowfield stretches; the trees have their own viewBoxes. */}
+      <svg
+        className="participant-legend-snow"
+        viewBox="0 0 600 48"
+        preserveAspectRatio="none"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path d="M0 29C90 3 147 40 235 28S427 7 600 29v19H0z" fill="#e5e5d1" />
+        <path d="M0 39C107 49 198 8 284 22s183 29 316 6v20H0z" fill="#f4efdf" />
+        <path d="M0 44c110-16 164 15 275 0s196-16 325-5v9H0z" fill="#fffcf5" />
+      </svg>
+    </div>
+  );
+}
+
 export function WinterScene({ trophy = false }: { trophy?: boolean }) {
   return (
     <div
