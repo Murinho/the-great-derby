@@ -155,11 +155,7 @@ function EditionView({
   const state = query.data.state;
   return (
     <>
-      <p className="eyebrow">
-        {query.fresh
-          ? "Conectado · Actualizado"
-          : "Reconectando… · Mostrando el último estado"}{" "}
-        · Versión {state.stateVersion}
+      <p>
       </p>
       {query.isError && (
         <p role="alert">
