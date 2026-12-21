@@ -149,10 +149,6 @@
   overflow: auto;
   margin: 16px 0;
 }
-.bet-receipt small {
-  overflow-wrap: anywhere;
-  display: block;
-}
 .prediction-nav {
   display: flex;
   justify-content: center;
@@ -557,4 +553,89 @@ body:has(.participant-surface) header h1 {
   .prediction-details dd {
     font-size: 16px;
   }
+}
+
+.panel.confirmed-prediction {
+  --confirmation-border: color-mix(
+    in srgb,
+    var(--color-derby-green) 30%,
+    var(--color-derby-cream)
+  );
+  --confirmation-muted: color-mix(
+    in srgb,
+    var(--color-derby-green) 70%,
+    var(--color-derby-warm-cream)
+  );
+  min-width: 0;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid var(--confirmation-border);
+  border-radius: 20px;
+  background: #fffcf5;
+  color: var(--color-derby-green);
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, var(--color-derby-green) 6%, transparent);
+  overflow-wrap: anywhere;
+}
+.panel.confirmed-prediction h2 {
+  margin: 0;
+  font:
+    700 clamp(24px, 5vw, 30px) / 1.2 Georgia,
+    serif;
+  color: inherit;
+}
+.confirmed-prediction .confirmed-prediction-status {
+  margin: 10px 0 24px;
+  color: var(--confirmation-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.confirmed-prediction .confirmed-prediction-player {
+  margin: 0 0 22px;
+  font-size: clamp(26px, 6vw, 34px);
+  line-height: 1.25;
+}
+.confirmed-prediction-stake {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--confirmation-border);
+}
+.confirmed-prediction dl,
+.confirmed-prediction dd {
+  margin: 0;
+  min-width: 0;
+}
+.confirmed-prediction dt {
+  color: var(--confirmation-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.confirmed-prediction dd {
+  font-size: clamp(26px, 6vw, 34px);
+  line-height: 1.25;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.confirmed-prediction .power-badge {
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 18px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-derby-gold) 30%, #fffcf5);
+}
+.confirmed-prediction .power-badge > span {
+  font-size: 28px;
+}
+.confirmed-prediction .confirmed-prediction-return {
+  margin-top: 22px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--color-derby-sage);
+}
+.confirmed-prediction-return dd {
+  margin-top: 6px;
+  font-size: clamp(32px, 8vw, 44px);
 }

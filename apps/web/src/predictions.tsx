@@ -387,28 +387,52 @@ export function RaceControl({
     </>
   );
 }
-function Receipt({ command }: { command: EditionCommandController }) {
-  const receipt = command.receipt;
-  return receipt?.result.bet ? (
-    <article className="panel bet-receipt" role="status">
-      <h2>Pronóstico confirmado</h2>
-      <p>Esperando resultado oficial.</p>
-      <p>
-        {coins(receipt.result.bet.amount)} DC ·{" "}
-        {odds(receipt.result.bet.multiplierCents)} ·{" "}
-        {receipt.result.bet.powerFactor === 1
-          ? "Sin poder"
-          : `×${receipt.result.bet.powerFactor}`}
+function ConfirmedPrediction({
+  bet,
+  state,
+  submitted,
+}: {
+  bet: Private["betHistory"][number];
+  state: EditionSnapshot;
+  submitted: boolean;
+}) {
+  // The confirmed bet freezes the exact settlement inputs, including its power.
+  const totalReturn = predictionPreview(
+    BigInt(bet.amount),
+    BigInt(bet.multiplierCents),
+    bet.powerFactor,
+  ).totalReturn;
+  return (
+    <article className="panel confirmed-prediction" role="status">
+      <h2>{submitted ? "Pronóstico confirmado" : "Ya tienes un pronóstico"}</h2>
+      <p className="confirmed-prediction-status">
+        Esperando el resultado oficial
       </p>
-      <small>
-        Comprobante: {receipt.operationId}
-        <br />
-        Apuesta {receipt.result.bet.id} · Versión {receipt.stateVersion}
-        <br />
-        {receipt.committedAt}
-      </small>
+      <p className="confirmed-prediction-player">
+        <strong>
+          {
+            state.participants.find((p) => p.id === bet.selectedParticipantId)
+              ?.displayName
+          }
+        </strong>
+      </p>
+      <div className="confirmed-prediction-stake">
+        <dl>
+          <dt>Apostado</dt>
+          <dd>{coins(bet.amount)} DC</dd>
+        </dl>
+        {bet.powerFactor !== 1 && (
+          <span className="power-badge">
+            <span aria-hidden="true">ϟ</span> Poder ×{bet.powerFactor}
+          </span>
+        )}
+      </div>
+      <dl className="confirmed-prediction-return">
+        <dt>Retorno posible</dt>
+        <dd>{coins(totalReturn.toString())} DC</dd>
+      </dl>
     </article>
-  ) : null;
+  );
 }
 function PredictionForm({
   state,
@@ -429,7 +453,8 @@ function PredictionForm({
     [amount, setAmount] = useState(""),
     [power, setPower] = useState<1 | 2 | 3>(1),
     [consent, setConsent] = useState(false),
-    [review, setReview] = useState(false);
+    [review, setReview] = useState(false),
+    [receiptOnEntry] = useState(command.receipt?.operationId);
   const bet = person.betHistory.find((b) => b.matchId === match.id),
     wallet = person.wallet;
   if (command.blocked)
@@ -443,49 +468,42 @@ function PredictionForm({
         </p>
       </article>
     );
-  if (
-    command.receipt?.result.bet?.ownerId === person.identity.id &&
-    command.receipt.result.bet.matchId === match.id
-  )
+  const receipt = command.receipt;
+  const submittedBet =
+    receipt?.result.bet?.ownerId === person.identity.id &&
+    receipt.result.bet.matchId === match.id
+      ? receipt.result.bet
+      : undefined;
+  // A receipt proves submission, but a newer private snapshot owns the lifecycle.
+  const currentBet =
+    receipt &&
+    submittedBet &&
+    (!bet || BigInt(person.stateVersion) < BigInt(receipt.stateVersion))
+      ? submittedBet
+      : bet;
+  if (currentBet)
     return (
       <>
         <RaceClock match={match} serverTime={state.serverTime} />
         {match.result && <RaceResult match={match} state={state} />}
-        <Receipt command={command} />
-      </>
-    );
-  if (bet)
-    return (
-      <article className="panel">
-        <RaceClock match={match} serverTime={state.serverTime} />
-        {match.result && <RaceResult match={match} state={state} />}
-        <h2>Ya tienes un pronóstico confirmado</h2>
-        <p>{coins(bet.amount)} DC · Esperando resultado oficial.</p>
-        <p>
-          Tu elección:{" "}
-          {
-            state.participants.find((p) => p.id === bet.selectedParticipantId)
-              ?.displayName
-          }
-        </p>
-        <p>
-          Retorno posible:{" "}
-          {coins(
-            predictionPreview(
-              BigInt(bet.amount),
-              BigInt(bet.multiplierCents),
-              bet.powerFactor,
-            ).totalReturn.toString(),
-          )}{" "}
-          DC · Se aplicará solo al confirmar el resultado.
-        </p>
-        {match.status === "repeat" && (
-          <p>
-            El intento se repetirá. Tu pronóstico y poder siguen reservados.
-          </p>
+        {currentBet.status !== "confirmed" ? (
+          <div className="balance-history">
+            <PredictionCard bet={currentBet} state={state} />
+          </div>
+        ) : ["settled", "locked", "voided_pending_resolution"].includes(
+            match.status,
+          ) ? (
+          <p role="status">Actualizando pronóstico…</p>
+        ) : (
+          <ConfirmedPrediction
+            bet={currentBet}
+            state={state}
+            submitted={
+              !!submittedBet && receipt?.operationId !== receiptOnEntry
+            }
+          />
         )}
-        <p>No se puede editar ni cancelar.</p>
-      </article>
+      </>
     );
   if (match.status !== "betting_open" && !delegated)
     return (

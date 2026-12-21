@@ -127,6 +127,24 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
   await expect(
     page.getByRole("heading", { name: "Pronóstico confirmado", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".confirmed-prediction")).toHaveCount(1);
+  await expect(page.locator(".confirmed-prediction-stake dd")).toHaveText(
+    "100 DC",
+  );
+  await expect(
+    page.locator(".confirmed-prediction .power-badge"),
+  ).toContainText("Poder ×2");
+  await expect(page.locator(".confirmed-prediction-return dd")).toHaveText(
+    "300 DC",
+  );
+  await page
+    .locator(".confirmed-prediction")
+    .screenshot({ path: info.outputPath("confirmed-delegated-desktop.png") });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page
+    .locator(".confirmed-prediction")
+    .screenshot({ path: info.outputPath("confirmed-delegated-mobile.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Cerrar panel", exact: true }).click();
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -189,6 +207,38 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
         exact: true,
       }),
     ).toBeVisible();
+    await expect(mobile.locator(".confirmed-prediction")).toHaveCount(1);
+    await expect(
+      mobile.locator(".confirmed-prediction .power-badge"),
+    ).toContainText("Poder ×3");
+    await expect(mobile.locator(".confirmed-prediction-return dd")).toHaveText(
+      "400 DC",
+    );
+    await mobile
+      .locator(".confirmed-prediction")
+      .screenshot({ path: info.outputPath("confirmed-own-mobile.png") });
+    // A later snapshot supersedes the original successful receipt in this mounted form.
+    await mobile.route(`**/api/editions/${edition}/me`, async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.stateVersion = (BigInt(data.stateVersion) + 1n).toString();
+      data.betHistory[0].status = "voided";
+      data.betHistory[0].payout = data.betHistory[0].amount;
+      await route.fulfill({ response, json: data });
+    });
+    await mobile.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(mobile.locator(".confirmed-prediction")).toHaveCount(0);
+    await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
+      "Reembolsado",
+    );
+    await mobile.unroute(`**/api/editions/${edition}/me`);
+    await mobile.reload();
+    await mobile
+      .getByRole("button", { name: "Pronosticar", exact: true })
+      .click();
+    await expect(mobile.locator(".confirmed-prediction h2")).toHaveText(
+      "Ya tienes un pronóstico",
+    );
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
     await expect(mobile.locator(".wallet-card")).toContainText("900 DC");
     await expect(mobile.locator(".wallet-card")).toContainText("100 DC");
@@ -219,6 +269,42 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
     await mobile.evaluate(() => {
       document.documentElement.style.zoom = "1";
     });
+    await page
+      .getByRole("button", { name: "Registrar pronóstico", exact: true })
+      .click();
+    await page
+      .getByLabel("Buscar participante", { exact: true })
+      .fill("Jinete de prueba B");
+    await page
+      .getByRole("button", { name: "Jinete de prueba B · Ensayo", exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .locator("button.rider-card:not([disabled])")
+      .click();
+    await page.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await page.getByRole("checkbox").check();
+    await page
+      .getByRole("button", { name: "Revisar pronóstico", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Confirmar pronóstico", exact: true })
+      .click();
+    await expect(page.locator(".confirmed-prediction h2")).toHaveText(
+      "Pronóstico confirmado",
+    );
+    await expect(
+      page.locator(".confirmed-prediction .power-badge"),
+    ).toHaveCount(0);
+    await expect(page.locator(".confirmed-prediction-player")).toHaveText(
+      "Jinete de prueba B",
+    );
+    await expect(page.locator(".confirmed-prediction-return dd")).toHaveText(
+      "200 DC",
+    );
+    await page
+      .getByRole("button", { name: "Cerrar panel", exact: true })
+      .click();
     await page
       .getByRole("button", { name: "Registrar pronóstico", exact: true })
       .click();
