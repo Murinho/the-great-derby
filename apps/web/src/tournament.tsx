@@ -16,7 +16,6 @@ import {
 import { ParticipantBracket } from "./participant-bracket.js";
 import { ParticipantRoster } from "./participant-roster.js";
 import { LatestRaceWinner } from "./latest-race-winner.js";
-import { RaceClock } from "./race-lifecycle.js";
 export function Tournament({
   personalSummary,
 }: {
@@ -174,9 +173,6 @@ function EditionView({
         }
         {state.edition.pausedAt ? " · Pausado" : ""}
       </p>
-      {state.currentMatch?.status === "attempt_active" && (
-        <RaceClock match={state.currentMatch} serverTime={state.serverTime} />
-      )}
       <LatestRaceWinner state={state} />
       {personalSummary}
       <ParticipantBracket
