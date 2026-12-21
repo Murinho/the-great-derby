@@ -154,25 +154,26 @@ function EditionView({
   const state = query.data.state;
   return (
     <>
-      <p></p>
       {query.isError && (
         <p role="alert">
           No se pudo actualizar el torneo. Mostrando el último estado.
         </p>
       )}
-      <h3>{state.edition.title}</h3>
-      <p>
-        Estado:{" "}
-        {
+      <div className="participant-tournament-summary">
+        <h3>{state.edition.title}</h3>
+        <p className="participant-status">
+          Estado:{" "}
           {
-            draft: "Borrador",
-            prepared: "Preparado",
-            in_progress: "En curso",
-            completed: "Finalizado",
-          }[state.edition.status]
-        }
-        {state.edition.pausedAt ? " · Pausado" : ""}
-      </p>
+            {
+              draft: "Borrador",
+              prepared: "Preparado",
+              in_progress: "En curso",
+              completed: "Finalizado",
+            }[state.edition.status]
+          }
+          {state.edition.pausedAt ? " · Pausado" : ""}
+        </p>
+      </div>
       <LatestRaceWinner state={state} />
       {personalSummary}
       <ParticipantBracket

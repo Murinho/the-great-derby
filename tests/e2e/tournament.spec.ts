@@ -290,7 +290,7 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
       .getByRole("button", { name: "Entrar", exact: true })
       .click();
     await participant
-      .getByLabel("Edición del torneo")
+      .getByRole("combobox", { name: "Edición", exact: true })
       .selectOption(String(editionId));
     await expect(
       participant.getByText("Estado: En curso", { exact: true }),

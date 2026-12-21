@@ -50,9 +50,7 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
     const name = await card.locator(".latest-winner-name").boundingBox();
     const pill = await card.locator(".latest-winner-elo").boundingBox();
     if (!name || !pill) throw new Error("Missing card content");
-    if (width <= 430)
-      expect(pill.y).toBeGreaterThanOrEqual(name.y + name.height);
-    else expect(pill.x).toBeGreaterThan(name.x + name.width);
+    expect(pill.y).toBeGreaterThanOrEqual(name.y + name.height);
     await card.screenshot({
       path: info.outputPath(`latest-winner-${width}.png`),
     });

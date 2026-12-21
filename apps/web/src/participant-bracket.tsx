@@ -1,7 +1,12 @@
 import type { EditionSnapshot } from "@derby/contracts/tournament";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FocusPanel } from "./admin-ui.js";
-import { Trophy } from "./broadcast-art.js";
+import {
+  GoldTrophy,
+  ParticipantIcon,
+  TournamentLandscape,
+  WinterScene,
+} from "./participant-art.js";
 import {
   participantBracketLayout,
   participantConnector,
@@ -50,6 +55,25 @@ export function ParticipantBracket({
       : `Ganador de C${slot.matchId}`;
   const selectedNode = layout.nodes.find((n) => n.key === selected);
   const match = selectedNode?.match;
+  function focusCard(target: HTMLButtonElement | null) {
+    const el = viewport.current;
+    if (!el || !target) return;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth";
+    el.scrollTo({
+      left: target.offsetLeft + target.offsetWidth / 2 - el.clientWidth / 2,
+      behavior,
+    });
+    window.scrollTo({
+      top:
+        window.scrollY +
+        target.getBoundingClientRect().top -
+        Math.max(24, (window.innerHeight - 100 - target.offsetHeight) / 2),
+      behavior,
+    });
+    target.focus({ preventScroll: true });
+  }
   function entrants(m: TVMatch, detail = false) {
     return [m.a, m.b].map((slot, i) => {
       const id = slot.kind === "participant" ? slot.participantId : null;
@@ -77,6 +101,7 @@ export function ParticipantBracket({
   return (
     <div className="participant-bracket">
       <div className="participant-bracket-intro">
+        <TournamentLandscape />
         <p className="eyebrow">EL CAMINO AL TÍTULO</p>
         <h3>Tu torneo, de punta a punta.</h3>
         <p>
@@ -90,42 +115,24 @@ export function ParticipantBracket({
                 type="button"
                 aria-pressed={highlight}
                 disabled={!route.cards.size}
-                onClick={() => setHighlight((v) => !v)}
-              >
-                Mi recorrido
-              </button>
-              <button
-                type="button"
                 onClick={() => {
-                  const el = viewport.current;
-                  const target = final.current;
-                  if (!el || !target) return;
-                  const behavior = matchMedia(
-                    "(prefers-reduced-motion: reduce)",
-                  ).matches
-                    ? "instant"
-                    : "smooth";
-                  el.scrollTo({
-                    left:
-                      target.offsetLeft +
-                      target.offsetWidth / 2 -
-                      el.clientWidth / 2,
-                    behavior,
-                  });
-                  window.scrollTo({
-                    top:
-                      window.scrollY +
-                      target.getBoundingClientRect().top -
-                      Math.max(
-                        80,
-                        (window.innerHeight - target.offsetHeight) / 2,
-                      ),
-                    behavior,
-                  });
-                  target.focus({ preventScroll: true });
+                  setHighlight((v) => !v);
+                  const latest = layout.nodes
+                    .filter((n) => route.cards.has(n.key))
+                    .sort((a, b) => b.round - a.round)[0];
+                  if (latest)
+                    focusCard(
+                      viewport.current?.querySelector<HTMLButtonElement>(
+                        `[data-node-key="${latest.key}"]`,
+                      ) ?? null,
+                    );
                 }}
               >
-                Ver final <span aria-hidden="true">⌖</span>
+                <ParticipantIcon name="route" />
+                Mi recorrido
+              </button>
+              <button type="button" onClick={() => focusCard(final.current)}>
+                <ParticipantIcon name="trophy" /> Ver final
               </button>
             </div>
             {!route.cards.size && (
@@ -133,16 +140,19 @@ export function ParticipantBracket({
                 No tienes un recorrido de carreras en este cuadro.
               </p>
             )}
-            <p className="participant-bracket-hint">
-              ↔ Desliza el cuadro para explorar los cruces
-            </p>
           </>
         )}
       </div>
       {!layout.nodes.length ? (
-        <p></p>
+        <p className="participant-bracket-hint">
+          El cuadro aparecerá cuando se prepare el torneo.
+        </p>
       ) : (
         <>
+          <p className="participant-bracket-hint participant-explore-hint">
+            <span aria-hidden="true">↔</span> Desliza el cuadro para explorar
+            los cruces
+          </p>
           <section
             className="participant-bracket-viewport"
             ref={viewport}
@@ -193,6 +203,7 @@ export function ParticipantBracket({
                   ref={node.final ? final : undefined}
                   data-race-id={node.match?.id}
                   data-bye={node.participantId}
+                  data-node-key={node.key}
                   className={`participant-tree-card ${node.final ? "participant-tree-final" : ""} ${highlight && route.cards.has(node.key) ? "route-card" : ""}`}
                   style={{
                     left: node.x,
@@ -209,7 +220,7 @@ export function ParticipantBracket({
                 >
                   {node.final && (
                     <span className="participant-final-honor">
-                      <Trophy />
+                      <GoldTrophy />
                       <span className="eyebrow">
                         {champion ? "CAMPEÓN DE CARRERAS" : "LA GRAN FINAL"}
                       </span>
@@ -242,16 +253,43 @@ export function ParticipantBracket({
                 </button>
               ))}
             </div>
+            <WinterScene />
           </section>
-          <p className="participant-bracket-legend">
-            ✓ Ganador oficial · TÚ Tu participación
-            <br />
-            Recorrido: línea continua, avance confirmado; discontinua, posible
-            avance.
-            <br />
-            Toca una carrera para ver su detalle. Pase directo: avance sin
-            carrera.
-          </p>
+          <div className="participant-bracket-legend">
+            <dl>
+              <div>
+                <dt>
+                  <span aria-hidden="true">✓</span> Ganador
+                </dt>
+                <dd>Ganador oficial de la carrera.</dd>
+              </div>
+              <div>
+                <dt>
+                  <span className="participant-tree-you">TÚ</span> Tu
+                  participación
+                </dt>
+                <dd>Tu participante en el torneo.</dd>
+              </div>
+              {highlight && (
+                <div>
+                  <dt>
+                    <span className="participant-legend-line" /> Recorrido
+                  </dt>
+                  <dd>
+                    Línea continua: avance confirmado; discontinua: posible
+                    avance.
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <p>
+              Toca una carrera para ver su detalle.
+              {state.tournament.byes.length > 0
+                ? " Pase directo: avance sin carrera."
+                : ""}
+            </p>
+            <WinterScene />
+          </div>
         </>
       )}
       <FocusPanel

@@ -1,33 +1,39 @@
 .participant-roster {
-  margin-block: 32px;
+  margin-block: 24px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   min-width: 0;
-  color: var(--color-derby-green);
+  color: var(--participant-text);
 }
 .participant-roster-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-derby-gold);
+  padding: 0 4px 12px;
+  border-bottom: 1px solid var(--participant-gold);
 }
-.tournament .participant-roster-heading h3 {
+.participant-experience .participant-roster-heading h3 {
   margin: 0;
-  font-family: Georgia, serif;
-  font-size: 1.5rem;
-  font-weight: 400;
+  font: 700 clamp(24px, 7vw, 32px) / 1.25 var(--participant-serif);
   overflow-wrap: anywhere;
 }
 .participant-roster-count {
-  padding: 2px 10px;
-  border: 1px solid var(--color-derby-border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--participant-border);
   border-radius: 999px;
-  font-size: 0.8rem;
+  background: #f0e9d8;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+.participant-roster-count svg {
+  width: 20px;
+  height: 20px;
 }
 .participant-roster-list {
   display: grid;
@@ -44,36 +50,31 @@
   gap: 12px;
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--color-derby-border);
-  border-radius: 10px;
-  background: var(--color-derby-warm-cream);
+  border: 1px solid var(--participant-border);
+  border-radius: 14px;
+  background: var(--participant-card);
+  box-shadow: var(--participant-shadow);
   line-height: 1.4;
 }
 .participant-roster-card.is-own {
-  background: color-mix(
-    in srgb,
-    var(--color-derby-sage) 45%,
-    var(--color-derby-warm-cream)
-  );
-  border-color: var(--color-derby-green);
+  background: var(--participant-sage);
+  border-color: var(--participant-forest);
 }
 .participant-roster-avatar {
   display: grid;
   place-items: center;
   width: 52px;
   height: 52px;
-  box-sizing: border-box;
   overflow: hidden;
   border-radius: 50%;
-  border: 1px solid var(--color-derby-border);
-  background: var(--color-derby-cream);
+  border: 1px solid var(--participant-gold);
+  background: #f3ead6;
 }
 .participant-roster-avatar svg {
   display: block;
   width: 100%;
   height: 100%;
   padding: 3px;
-  box-sizing: border-box;
 }
 .participant-roster-avatar img {
   width: 100%;
@@ -93,38 +94,57 @@
 }
 .participant-roster-name strong {
   min-width: 0;
+  font: 700 17px / 1.3 var(--participant-sans);
 }
 .participant-roster-own {
   flex-shrink: 0;
-  padding: 1px 6px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: var(--color-derby-green);
-  color: var(--color-derby-warm-cream);
-  font-size: 0.7rem;
+  background: var(--participant-forest);
+  color: var(--participant-card);
+  font-size: 10px;
 }
 .participant-roster-secondary,
 .participant-roster-roles {
   margin: 3px 0 0;
-  font-size: 0.8rem;
-  color: #5b503d;
+  font-size: 12px;
+  color: var(--participant-muted);
 }
 .participant-roster-rating {
+  padding-left: 12px;
+  border-left: 1px solid var(--participant-border);
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-size: 0.75rem;
+  font-size: 10px;
   overflow-wrap: anywhere;
-  max-width: 9ch;
+  min-width: max-content;
+}
+.participant-roster-rating > span {
+  color: var(--participant-gold-ink);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
 }
 .participant-roster-rating strong {
   display: block;
-  font-size: 1rem;
+  font-size: 21px;
+  white-space: nowrap;
+  line-height: 1.4;
 }
 @media (max-width: 639px) {
   .participant-roster-list {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+@media (max-width: 359px) {
   .participant-roster-card {
     gap: 8px;
     padding: 10px;
+  }
+  .participant-roster-rating {
+    padding-left: 8px;
+  }
+  .participant-roster-name strong {
+    font-size: 15px;
   }
 }

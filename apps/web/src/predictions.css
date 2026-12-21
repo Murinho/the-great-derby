@@ -160,19 +160,6 @@
   overflow: auto;
   margin: 16px 0;
 }
-.prediction-nav {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
-  background: var(--color-derby-green);
-}
-.prediction-nav button {
-  position: relative;
-  color: var(--color-derby-cream);
-  border-color: transparent;
-  background: transparent;
-}
 .balance-notification {
   position: absolute;
   top: 5px;
@@ -183,10 +170,6 @@
   background: #f28c28;
   box-shadow: 0 0 0 2px #f8f2e4;
   pointer-events: none;
-}
-.prediction-nav button[aria-current="page"] {
-  background: var(--color-derby-cream);
-  color: var(--color-derby-green);
 }
 .prediction-page {
   max-width: 560px;
@@ -235,13 +218,6 @@
   .race-control {
     padding: 16px;
   }
-  .prediction-nav {
-    gap: 4px;
-    padding: 12px 8px;
-  }
-  .prediction-nav button {
-    padding: 8px;
-  }
 }
 
 @media (min-width: 1200px) {
@@ -289,16 +265,6 @@
     grid-row: 1 / 4;
     font-size: 26px;
   }
-}
-.participant-surface {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--color-derby-warm-cream);
-}
-.participant-session {
-  padding: 16px;
-  font-size: 14px;
 }
 .prediction-page {
   padding-top: 16px;
@@ -366,26 +332,6 @@
   margin: 0;
   padding: 12px;
 }
-body:has(.participant-surface) main {
-  padding: 0;
-  max-width: 620px;
-}
-body:has(.participant-surface) header {
-  max-width: 588px;
-  padding: 16px;
-}
-body:has(.participant-surface) header nav {
-  display: none;
-}
-body:has(.participant-surface) header > p {
-  margin: 0 0 8px;
-  font-size: 12px;
-}
-body:has(.participant-surface) header h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
 .prediction-page h3 {
   font:
     600 22px Georgia,

@@ -3,22 +3,17 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--color-derby-green);
+  color: var(--participant-text);
   overflow-wrap: anywhere;
-}
-.betting-space > h2 {
-  margin: 24px 0;
-  font-family: Inter, sans-serif;
-  font-size: 1.8rem;
-  font-weight: 700;
 }
 .betting-waiting,
 .betting-summary,
 .betting-wait-strip {
-  background: #fffcf5;
-  border: 1px solid #8a8a65;
-  border-radius: 18px;
-  padding: clamp(16px, 5vw, 28px);
+  background: var(--participant-card);
+  border: 1px solid var(--participant-border);
+  border-radius: var(--participant-radius);
+  padding: 16px;
+  box-shadow: var(--participant-shadow);
 }
 .betting-waiting {
   text-align: center;
@@ -27,72 +22,67 @@
 .betting-illustration {
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
+  width: 88px;
+  height: 88px;
   margin: 0 auto 20px;
-  background: var(--color-derby-sage);
+  background: var(--participant-sage);
   border-radius: 50%;
 }
 .betting-illustration svg {
-  width: 68px;
-  height: 68px;
+  width: 52px;
+  height: 52px;
 }
 .betting-space .betting-waiting h3,
 .betting-no-bet h4,
 .betting-refund h4 {
   margin: 0;
-  font:
-    700 1.65rem / 1.25 Inter,
-    sans-serif;
+  font: 700 24px / 1.25 var(--participant-serif);
 }
 .betting-waiting > p {
-  margin: 20px 0 0;
-  font-size: 1.125rem;
+  margin: 16px 0 0;
+  font-size: 14px;
 }
 .betting-waiting .betting-auto {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  margin-top: 32px;
-  font-size: 0.875rem;
+  gap: 8px;
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--participant-muted);
 }
 .betting-auto span {
-  flex: 0 0 10px;
-  height: 10px;
+  flex: 0 0 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #488136;
+  background: var(--participant-positive);
 }
-.betting-summary-won {
-  background: #f4f7e5;
-}
-.betting-summary-lost {
-  background: #fff0e5;
-  border-color: #ae856b;
+.betting-summary {
+  border-color: var(--participant-gold);
 }
 .betting-summary-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
 }
 .betting-space .betting-summary-heading h3 {
   margin: 0;
-  font:
-    600 0.8rem / 1.4 Inter,
-    sans-serif;
+  font: 700 11px / 1.4 var(--participant-sans);
+  color: var(--participant-gold-ink);
+  letter-spacing: 0.15em;
   text-transform: uppercase;
 }
 .betting-outcome {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border: 1px solid #8a8a65;
-  border-radius: 24px;
+  gap: 6px;
+  border-radius: 999px;
   padding: 4px 12px;
-  font-size: 0.875rem;
+  font-size: 12px;
   font-weight: 600;
+  background: var(--participant-sage);
 }
 .betting-outcome svg,
 .betting-details svg {
@@ -100,73 +90,113 @@
   height: 24px;
   flex-shrink: 0;
 }
-.betting-summary-won .betting-outcome {
-  border-color: transparent;
-  background: #d5e7b8;
-}
 .betting-summary-lost .betting-outcome {
-  border-color: transparent;
-  background: #f6cbb4;
+  background: #f2e3e3;
+  color: var(--participant-negative);
 }
 .betting-race-label {
   margin: 12px 0 20px;
-  font-size: 0.95rem;
+  font-size: 15px;
 }
 .betting-net {
   display: grid;
-  gap: 2px;
+  justify-items: center;
+  gap: 8px;
   text-align: center;
-  margin: 24px 0;
+  margin: 24px 0 0;
 }
 .betting-net strong {
-  font-size: clamp(2.5rem, 14vw, 3.75rem);
-  font-weight: 750;
-  line-height: 1.1;
+  max-width: 100%;
+  font: 700 clamp(32px, 10vw, 60px) / 1.15 var(--participant-sans);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.betting-summary-lost .betting-net strong {
+  color: var(--participant-negative);
 }
 .betting-net > span {
-  font-size: 1.125rem;
+  padding: 4px 20px;
+  border-radius: 999px;
+  font-size: 16px;
+  background: var(--participant-sage);
+}
+:where(.betting-summary-lost) .betting-net > span {
+  background: #f2e3e3;
+}
+.betting-winter {
+  position: relative;
+  height: 88px;
+  margin: 8px -16px 16px;
+  border-bottom: 1px solid var(--participant-gold);
+}
+.betting-winter > .participant-winter {
+  bottom: 8px;
+}
+.betting-winter .participant-gold-trophy {
+  bottom: 4px;
 }
 .betting-details {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 14px;
 }
 .betting-details > div {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
   gap: 12px;
-  align-items: start;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--participant-border);
+  border-radius: 10px;
+}
+.betting-details dt {
+  min-width: 0;
 }
 .betting-details dd {
   min-width: 0;
   margin: 0;
-  text-align: right;
+  padding-left: 12px;
+  border-left: 1px solid var(--participant-gold);
   display: flex;
   justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .betting-winner {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   min-width: 0;
+}
+.betting-winner svg {
+  color: var(--participant-gold-ink);
 }
 .betting-winner > span {
   min-width: 0;
 }
-.betting-finances,
-.betting-summary-no-bet > .betting-details {
-  border-top: 1px solid #93946f;
-  padding-top: 18px;
-  margin-top: 20px;
+.betting-finances {
+  margin-top: 16px;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--participant-muted);
+}
+.betting-finances > div {
+  border: 0;
+  padding: 0 12px;
+}
+.betting-finances dd {
+  border: 0;
 }
 .betting-includes {
-  margin: 16px 0 0;
-  font-size: 0.875rem;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--participant-muted);
 }
 .betting-no-bet,
 .betting-refund {
@@ -176,28 +206,31 @@
 .betting-no-bet p,
 .betting-refund p {
   margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--participant-muted);
 }
 .betting-wait-strip {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 24px;
-  padding: 16px;
+  margin-top: 16px;
 }
 .betting-wait-strip > svg {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
 }
 .betting-wait-strip > div {
-  border-left: 1px solid #93946f;
+  border-left: 1px solid var(--participant-border);
   padding-left: 12px;
   min-width: 0;
 }
 .betting-wait-strip p {
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   margin: 0 0 4px;
 }
 .betting-wait-strip span {
-  font-size: 0.85rem;
+  font-size: 12px;
+  color: var(--participant-muted);
 }

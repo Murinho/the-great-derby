@@ -1,6 +1,7 @@
 import type { EditionSnapshot } from "@derby/contracts/tournament";
 import { CharacterPreview } from "./character.js";
 import { rosterRating } from "./lib/roster-rating.js";
+import { ParticipantIcon } from "./participant-art.js";
 import "./participant-roster.css";
 
 export function ParticipantRoster({
@@ -14,7 +15,10 @@ export function ParticipantRoster({
     <section className="participant-roster" aria-label="Participantes">
       <div className="participant-roster-heading">
         <h3>Participantes</h3>
-        <span className="participant-roster-count">{participants.length}</span>
+        <span className="participant-roster-count">
+          <ParticipantIcon name="profile" />
+          {participants.length}
+        </span>
       </div>
       {/* Safari needs an explicit role for lists styled without markers. */}
       {/* biome-ignore lint/a11y/noRedundantRoles: preserve list semantics in VoiceOver */}

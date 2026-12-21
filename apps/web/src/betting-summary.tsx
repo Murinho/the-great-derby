@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { predictionNet } from "./lib/balance-history.js";
 import type { BettingView } from "./lib/betting-view.js";
 import { coins } from "./lib/coins.js";
+import { WinterScene } from "./participant-art.js";
 import "./betting-summary.css";
 
 type Summary = Extract<BettingView, { kind: "summary" }>;
@@ -75,7 +76,13 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function BettingSummary({ summary }: { summary: Summary }) {
+export function BettingSummary({
+  summary,
+  showWaiting = true,
+}: {
+  summary: Summary;
+  showWaiting?: boolean;
+}) {
   const { bet, outcome, winner, selected, finished } = summary;
   const noBet = outcome === "no-bet";
   const refund = outcome === "voided";
@@ -109,7 +116,7 @@ export function BettingSummary({ summary }: { summary: Summary }) {
             <div className="betting-illustration">
               <Icon kind="ticket" />
             </div>
-            <h4>No apostaste en la carrera anterior</h4>
+            <h4>No tuviste apuesta en la carrera anterior</h4>
             <p>
               {finished
                 ? "El torneo ha terminado."
@@ -136,6 +143,9 @@ export function BettingSummary({ summary }: { summary: Summary }) {
             <span>{outcome === "won" ? "Ganancia neta" : "Pérdida neta"}</span>
           </div>
         )}
+        <div className="betting-winter">
+          <WinterScene trophy={outcome === "won"} />
+        </div>
         <dl className="betting-details">
           {bet && (
             <Detail label="Tu apuesta">
@@ -168,7 +178,7 @@ export function BettingSummary({ summary }: { summary: Summary }) {
           </>
         )}
       </article>
-      {(finished || summary.hasNext) && (
+      {showWaiting && (finished || summary.hasNext) && (
         <div className="betting-wait-strip">
           <Icon kind="flag" />
           <div>

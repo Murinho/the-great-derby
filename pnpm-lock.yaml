@@ -98,6 +98,9 @@ importers:
       '@fontsource/inter':
         specifier: 5.3.2
         version: 5.3.2
+      '@fontsource/playfair-display':
+        specifier: 5.2.8
+        version: 5.2.8
       '@tanstack/react-query':
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
@@ -807,6 +810,9 @@ packages:
 
   '@fontsource/inter@5.3.2':
     resolution: {integrity: sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w==}
+
+  '@fontsource/playfair-display@5.2.8':
+    resolution: {integrity: sha512-fUEhib70SszNhQVsGbUMSsWJhr7Je0rdeuZdtGpDNu0GKF1xJM8QhpI/y0pckU25GcChXm9TLOmeZupkvvZo2g==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -2769,6 +2775,8 @@ snapshots:
   '@fontsource/cinzel@5.3.1': {}
 
   '@fontsource/inter@5.3.2': {}
+
+  '@fontsource/playfair-display@5.2.8': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 

@@ -168,7 +168,7 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
   f.person.betHistory = [];
   await f.refresh();
   await expect(card.locator(".betting-outcome")).toHaveText("Sin apuesta");
-  await expect(card).toContainText("No apostaste en la carrera anterior");
+  await expect(card).toContainText("No tuviste apuesta en la carrera anterior");
   await expect(
     card.locator(".betting-finances, .power-badge, .betting-net"),
   ).toHaveCount(0);
@@ -245,7 +245,7 @@ test("SSE preparation, opening, closing, replacement, reload, rollback and tourn
   for (const status of ["betting_open", "betting_closed", "repeat"] as const) {
     f.next.status = status;
     await f.refresh();
-    await expect(card).toHaveCount(0);
+    await expect(card).toContainText("Carrera 1");
     await expect(page.locator(".betting-wait-strip")).toHaveCount(0);
     if (status === "betting_open")
       await expect(
@@ -271,7 +271,7 @@ test("SSE preparation, opening, closing, replacement, reload, rollback and tourn
   f.next.result = null;
   f.state.currentMatch = f.next;
   await f.refresh();
-  await expect(card).toHaveCount(0);
+  await expect(card).toContainText("Carrera 1");
   f.next.status = "settled";
   f.next.result = {
     ...f.result,
@@ -368,13 +368,13 @@ test("official void, rescheduling and later forfeit retain a neutral refund", as
   });
   await f.open();
   const card = page.locator(".betting-summary");
-  await expect(card).toHaveCount(0);
+  await expect(card).toContainText("Carrera 1");
   await expect(page.locator(".prediction-card .outcome-badge")).toHaveText(
     "Anulado · Reembolsado",
   );
   f.next.status = "repeat";
   await f.refresh();
-  await expect(card).toHaveCount(0);
+  await expect(card).toContainText("Carrera 1");
   await expect(page.locator(".prediction-card .outcome-badge")).toHaveText(
     "Reembolsado",
   );

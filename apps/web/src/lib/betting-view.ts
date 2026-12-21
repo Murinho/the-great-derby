@@ -48,6 +48,42 @@ export function bettingView(
   if (!["settled", "locked"].includes(match.status))
     return { kind: "current", match };
 
+  return settledSummary(person, races, match, finished);
+}
+
+/** Keep the preceding settlement alongside an active race, using the same
+ * version/revision checks as the resting summary. Never skip corrected history. */
+export function previousBettingSummary(
+  state: EditionSnapshot,
+  person: Person,
+): BettingView | null {
+  if (
+    state.editionId !== person.editionId ||
+    state.stateVersion !== person.stateVersion
+  )
+    return null;
+  const races = state.tournament.rounds
+    .flatMap((r) => r.matches)
+    .sort((a, b) => a.roundNumber - b.roundNumber || a.order - b.order);
+  const currentIndex = races.findLastIndex(
+    (r) => !["scheduled", "presented"].includes(r.status),
+  );
+  const current = races[currentIndex];
+  if (!current || ["settled", "locked"].includes(current.status)) return null;
+  const previous = races
+    .slice(0, currentIndex)
+    .findLast((r) => !["scheduled", "presented"].includes(r.status));
+  if (!previous || !["settled", "locked"].includes(previous.status))
+    return null;
+  return settledSummary(person, races, previous, false);
+}
+
+function settledSummary(
+  person: Person,
+  races: Match[],
+  match: Match,
+  finished: boolean,
+): BettingView {
   const result = match.result;
   if (!result?.revisionId) return { kind: "updating" };
   const profiles = [result.profileA, result.profileB];

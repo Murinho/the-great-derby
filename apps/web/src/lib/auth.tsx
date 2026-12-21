@@ -74,7 +74,11 @@ export function useSession() {
 export function AuthSurface({
   mode,
   children,
+  masthead,
 }: {
+  masthead?: (
+    session: z.infer<typeof SessionDTO> | null | undefined,
+  ) => ReactNode;
   mode: "player" | "admin" | "family";
   children?: ReactNode | ((logout: ReactNode) => ReactNode);
 }) {
@@ -124,185 +128,200 @@ export function AuthSurface({
       )}
     </>
   );
-  if (session.isPending) return <p>Cargando sesión…</p>;
-  if (session.isError)
-    return (
-      <>
-        <p role="alert">No se pudo consultar tu sesión.</p>
-        <button type="button" onClick={() => session.refetch()}>
-          Reconsultar
-        </button>
-      </>
-    );
-  if (session.data) {
-    const allowed =
-      mode === "family"
-        ? session.data.kind === "family_viewer"
-        : mode !== "admin" ||
-          (session.data.kind === "account" && session.data.role === "admin");
-    if (allowed && mode === "family" && children)
+  return (
+    <>
+      {masthead?.(session.data)}
+      {renderSurface()}
+    </>
+  );
+
+  // Presentation slot shares the existing session observer, including after
+  // login clears the query cache. Authentication and recovery stay unchanged.
+  function renderSurface() {
+    if (session.isPending) return <p>Cargando sesión…</p>;
+    if (session.isError)
       return (
         <>
-          {typeof children === "function" ? children(logoutControl) : children}
+          <p role="alert">No se pudo consultar tu sesión.</p>
+          <button type="button" onClick={() => session.refetch()}>
+            Reconsultar
+          </button>
         </>
       );
-    if (allowed && mode === "admin" && typeof children === "function")
-      return (
-        <div
-          key={`account:${session.data.kind === "account" ? session.data.accountId : ""}:${session.data.expiresAt}`}
-        >
-          {children(logoutControl)}
-        </div>
-      );
-    if (allowed && mode === "player")
-      return (
-        <section className="participant-surface">
-          <div
-            key={
-              session.data.kind === "account"
-                ? `account:${session.data.accountId}:${session.data.expiresAt}`
-                : `family:${session.data.editionId}:${session.data.expiresAt}`
-            }
-          >
+    if (session.data) {
+      const allowed =
+        mode === "family"
+          ? session.data.kind === "family_viewer"
+          : mode !== "admin" ||
+            (session.data.kind === "account" && session.data.role === "admin");
+      if (allowed && mode === "family" && children)
+        return (
+          <>
             {typeof children === "function"
               ? children(logoutControl)
               : children}
+          </>
+        );
+      if (allowed && mode === "admin" && typeof children === "function")
+        return (
+          <div
+            key={`account:${session.data.kind === "account" ? session.data.accountId : ""}:${session.data.expiresAt}`}
+          >
+            {children(logoutControl)}
           </div>
-          <div className="participant-session">
-            <p>Sesión activa en este navegador.</p>
-            {logoutControl}
-          </div>
+        );
+      if (allowed && mode === "player")
+        return (
+          <section className="participant-surface">
+            <div
+              key={
+                session.data.kind === "account"
+                  ? `account:${session.data.accountId}:${session.data.expiresAt}`
+                  : `family:${session.data.editionId}:${session.data.expiresAt}`
+              }
+            >
+              {typeof children === "function"
+                ? children(logoutControl)
+                : children}
+            </div>
+            <div className="participant-session">
+              <p>Sesión activa en este navegador.</p>
+              {logoutControl}
+            </div>
+          </section>
+        );
+      return (
+        <section>
+          <h2>
+            {mode === "admin"
+              ? "Administración"
+              : mode === "family"
+                ? "Bienvenida familiar"
+                : "Acceso de participantes"}
+          </h2>
+          <p>Sesión activa en este navegador.</p>
+          {allowed ? (
+            <div
+              key={
+                session.data.kind === "account"
+                  ? `account:${session.data.accountId}:${session.data.expiresAt}`
+                  : `family:${session.data.editionId}:${session.data.expiresAt}`
+              }
+            >
+              {(typeof children === "function"
+                ? children(logoutControl)
+                : children) ?? (
+                <p>
+                  Sesión activa. Las funciones del torneo estarán disponibles en
+                  próximas etapas.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p role="alert">
+              {mode === "family"
+                ? "TV requiere acceso familiar. Usa otro navegador o perfil e inicia la sesión familiar de la edición."
+                : "No tienes permiso para administrar cuentas."}
+            </p>
+          )}
+          {logoutControl}
         </section>
       );
+    }
     return (
       <section>
         <h2>
           {mode === "admin"
-            ? "Administración"
+            ? "Acceso de administración"
             : mode === "family"
-              ? "Bienvenida familiar"
+              ? "Acceso familiar a TV"
               : "Acceso de participantes"}
         </h2>
-        <p>Sesión activa en este navegador.</p>
-        {allowed ? (
-          <div
-            key={
-              session.data.kind === "account"
-                ? `account:${session.data.accountId}:${session.data.expiresAt}`
-                : `family:${session.data.editionId}:${session.data.expiresAt}`
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (pending) return;
+            setPending(true);
+            setError("");
+            const form = event.currentTarget,
+              data = new FormData(form);
+            try {
+              const body =
+                mode === "family"
+                  ? {
+                      editionId: Number(data.get("editionId")),
+                      accessKey: String(data.get("secret")),
+                    }
+                  : {
+                      accessCode: String(data.get("accessCode")),
+                      pin: String(data.get("secret")),
+                    };
+              const value = await request(
+                mode === "family"
+                  ? "/api/auth/family-login"
+                  : "/api/auth/login",
+                SessionDTO,
+                "POST",
+                body,
+              );
+              form.reset();
+              clearIntents();
+              await client.cancelQueries();
+              client.clear();
+              client.setQueryData(["session"], value);
+            } catch (e) {
+              setError(
+                e instanceof HttpError
+                  ? e.code === "RATE_LIMITED"
+                    ? "Demasiados intentos. Espera antes de volver a intentar."
+                    : e.code === "CSRF_REJECTED"
+                      ? originError
+                      : "Acceso rechazado. Verifica tus credenciales."
+                  : "Resultado desconocido por un problema de red. Reconsulta la sesión antes de repetir.",
+              );
+            } finally {
+              setPending(false);
             }
-          >
-            {(typeof children === "function"
-              ? children(logoutControl)
-              : children) ?? (
-              <p>
-                Sesión activa. Las funciones del torneo estarán disponibles en
-                próximas etapas.
-              </p>
-            )}
-          </div>
-        ) : (
-          <p role="alert">
-            {mode === "family"
-              ? "TV requiere acceso familiar. Usa otro navegador o perfil e inicia la sesión familiar de la edición."
-              : "No tienes permiso para administrar cuentas."}
-          </p>
-        )}
-        {logoutControl}
+          }}
+        >
+          {mode === "family" ? (
+            <label>
+              Edición
+              <input name="editionId" type="number" min="1" required />
+            </label>
+          ) : (
+            <label>
+              Código de acceso
+              <input
+                name="accessCode"
+                required
+                minLength={10}
+                maxLength={10}
+                autoComplete="off"
+                autoCapitalize="characters"
+              />
+            </label>
+          )}
+          <label>
+            {mode === "player" ? "PIN" : "Credencial"}
+            <input
+              name="secret"
+              type="password"
+              inputMode={mode === "player" ? "numeric" : "text"}
+              required
+              maxLength={128}
+              autoComplete="off"
+            />
+          </label>
+          <button type="submit" disabled={pending}>
+            {pending ? "Verificando…" : "Entrar"}
+          </button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        <button type="button" onClick={() => session.refetch()}>
+          Reconsultar sesión
+        </button>
       </section>
     );
   }
-  return (
-    <section>
-      <h2>
-        {mode === "admin"
-          ? "Acceso de administración"
-          : mode === "family"
-            ? "Acceso familiar a TV"
-            : "Acceso de participantes"}
-      </h2>
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (pending) return;
-          setPending(true);
-          setError("");
-          const form = event.currentTarget,
-            data = new FormData(form);
-          try {
-            const body =
-              mode === "family"
-                ? {
-                    editionId: Number(data.get("editionId")),
-                    accessKey: String(data.get("secret")),
-                  }
-                : {
-                    accessCode: String(data.get("accessCode")),
-                    pin: String(data.get("secret")),
-                  };
-            const value = await request(
-              mode === "family" ? "/api/auth/family-login" : "/api/auth/login",
-              SessionDTO,
-              "POST",
-              body,
-            );
-            form.reset();
-            clearIntents();
-            await client.cancelQueries();
-            client.clear();
-            client.setQueryData(["session"], value);
-          } catch (e) {
-            setError(
-              e instanceof HttpError
-                ? e.code === "RATE_LIMITED"
-                  ? "Demasiados intentos. Espera antes de volver a intentar."
-                  : e.code === "CSRF_REJECTED"
-                    ? originError
-                    : "Acceso rechazado. Verifica tus credenciales."
-                : "Resultado desconocido por un problema de red. Reconsulta la sesión antes de repetir.",
-            );
-          } finally {
-            setPending(false);
-          }
-        }}
-      >
-        {mode === "family" ? (
-          <label>
-            Edición
-            <input name="editionId" type="number" min="1" required />
-          </label>
-        ) : (
-          <label>
-            Código de acceso
-            <input
-              name="accessCode"
-              required
-              minLength={10}
-              maxLength={10}
-              autoComplete="off"
-              autoCapitalize="characters"
-            />
-          </label>
-        )}
-        <label>
-          {mode === "player" ? "PIN" : "Credencial"}
-          <input
-            name="secret"
-            type="password"
-            inputMode={mode === "player" ? "numeric" : "text"}
-            required
-            maxLength={128}
-            autoComplete="off"
-          />
-        </label>
-        <button type="submit" disabled={pending}>
-          {pending ? "Verificando…" : "Entrar"}
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <button type="button" onClick={() => session.refetch()}>
-        Reconsultar sesión
-      </button>
-    </section>
-  );
 }

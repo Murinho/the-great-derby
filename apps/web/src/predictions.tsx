@@ -24,7 +24,7 @@ import {
   movementPresentation,
   predictionNet,
 } from "./lib/balance-history.js";
-import { bettingView } from "./lib/betting-view.js";
+import { bettingView, previousBettingSummary } from "./lib/betting-view.js";
 import { coins } from "./lib/coins.js";
 import { request } from "./lib/http.js";
 import { monotonic } from "./lib/synchronization.js";
@@ -35,6 +35,10 @@ import {
   useSelectedEdition,
 } from "./lib/tournament.js";
 import { useBalanceNotification } from "./lib/use-balance-notification.js";
+import {
+  ParticipantIcon,
+  type ParticipantIconName,
+} from "./participant-art.js";
 import { CommandStatus, OwnProfile, Tournament } from "./tournament.js";
 
 type Private = z.infer<typeof ParticipantSnapshot>;
@@ -1001,18 +1005,7 @@ function PlayerWorkspace({
             disabled={command.blocked}
             onClick={() => setTab(key ?? "tournament")}
           >
-            <span aria-hidden="true" className="mobile-nav-icon">
-              {
-                {
-                  tournament: "♞",
-                  predict: "▤",
-                  balance: "◉",
-                  leaderboard: "▥",
-                  profile: "♙",
-                }[key ?? "tournament"]
-              }
-            </span>
-            <span className="desktop-nav-label">{label}</span>
+            <ParticipantIcon name={key as ParticipantIconName} />
             <span className="mobile-nav-label">
               {
                 {
@@ -1034,7 +1027,6 @@ function PlayerWorkspace({
           </button>
         ))}
       </nav>
-      {tab !== "tournament" && <p></p>}
       {command.blocked && tab !== "predict" && tab !== "profile" && (
         <CommandStatus command={command} />
       )}
@@ -1053,7 +1045,12 @@ function PlayerWorkspace({
           }
         />
       ) : (
-        <div className="prediction-page">
+        <div
+          className={`prediction-page${tab === "predict" ? " participant-betting" : ""}`}
+        >
+          {tab === "predict" && (
+            <h2 className="participant-page-title">Apuestas</h2>
+          )}
           {(state.isError || person.isError) && (
             <p role="alert">
               No se pudo actualizar. Mostrando el último estado; las acciones
@@ -1074,7 +1071,15 @@ function PlayerWorkspace({
               ))}
             </select>
           </label>
-          {state.isPending || person.isPending ? (
+          {!id ? (
+            <p role={selection.editions.isError ? "alert" : "status"}>
+              {selection.editions.isPending
+                ? "Cargando ediciones…"
+                : selection.editions.isError
+                  ? "No se pudieron consultar las ediciones."
+                  : "Aún no hay ediciones autorizadas para esta cuenta."}
+            </p>
+          ) : state.isPending || person.isPending ? (
             <p role="status">Cargando datos privados…</p>
           ) : (state.isError && !state.data) ||
             (person.isError && !person.data) ? (
@@ -1135,6 +1140,7 @@ function ParticipantBetting({
   fresh: boolean;
 }) {
   const view = bettingView(state, person);
+  const previous = previousBettingSummary(state, person);
   const current =
     view.kind === "current"
       ? view.match
@@ -1148,6 +1154,11 @@ function ParticipantBetting({
   if (current)
     return (
       <>
+        {previous?.kind === "summary" && (
+          <section className="betting-space">
+            <BettingSummary summary={previous} showWaiting={false} />
+          </section>
+        )}
         {/* Keep draft inputs mounted across a split public/private refresh,
             while withholding any mixed-version financial presentation. */}
         <div hidden={view.kind === "updating"}>
@@ -1167,7 +1178,6 @@ function ParticipantBetting({
     );
   return (
     <section className="betting-space">
-      <h2>Apuestas</h2>
       {command.blocked ? (
         <CommandStatus command={command} />
       ) : (

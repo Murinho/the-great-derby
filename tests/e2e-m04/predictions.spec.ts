@@ -174,6 +174,12 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
     await expect(
       mobile.getByLabel("Cantidad (DC)", { exact: true }),
     ).toBeFocused();
+    await expect(mobile.locator(".participant-masthead")).toContainText(
+      "EDICIÓN 2054",
+    );
+    await expect(
+      mobile.getByRole("navigation", { name: "Superficies" }),
+    ).toHaveCount(0);
     await mobile.screenshot({
       path: info.outputPath("m04-mobile-selection.png"),
       fullPage: true,

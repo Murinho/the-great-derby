@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import { predictionNet } from "../apps/web/src/lib/balance-history.js";
-import { bettingView } from "../apps/web/src/lib/betting-view.js";
+import {
+  bettingView,
+  previousBettingSummary,
+} from "../apps/web/src/lib/betting-view.js";
 import { coins } from "../apps/web/src/lib/coins.js";
 import { bettingSummaryFixture } from "./fixtures/betting-summary.js";
 
@@ -13,6 +16,33 @@ test("initial waiting and completed tournament without a result", () => {
   expect(bettingView(state, person)).toEqual({ kind: "waiting" });
   state.edition.status = "completed";
   expect(bettingView(state, person)).toEqual({ kind: "finished" });
+});
+
+test("previous settlement coexists with a current race without bypassing revision validation", () => {
+  const { state, person, next, match, bet } = bettingSummaryFixture();
+  next.status = "betting_open";
+  state.currentMatch = next;
+  expect(bettingView(state, person)).toMatchObject({
+    kind: "current",
+    match: next,
+  });
+  expect(previousBettingSummary(state, person)).toMatchObject({
+    kind: "summary",
+    outcome: "won",
+    raceLabel: "Carrera 1",
+  });
+  person.betHistory = [];
+  expect(previousBettingSummary(state, person)).toMatchObject({
+    outcome: "no-bet",
+  });
+  person.betHistory = [bet];
+  bet.revisionId = 999;
+  expect(previousBettingSummary(state, person)).toEqual({ kind: "updating" });
+  person.stateVersion = "999";
+  expect(previousBettingSummary(state, person)).toBeNull();
+  person.stateVersion = state.stateVersion;
+  match.status = "provisional";
+  expect(previousBettingSummary(state, person)).toBeNull();
 });
 
 test.each(["won", "lost", "voided"] as const)(

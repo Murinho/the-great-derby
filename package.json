@@ -25,7 +25,8 @@
     "test:e2e:m04": "playwright test --config playwright.m04.config.ts",
     "test:e2e:m05": "playwright test --config playwright.m05.config.ts",
     "test:e2e:m06": "playwright test --config playwright.m06.config.ts",
-    "test:e2e:m07": "playwright test --config playwright.m07.config.ts"
+    "test:e2e:m07": "playwright test --config playwright.m07.config.ts",
+    "test:e2e:participant": "playwright test --config playwright.participant-design.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
