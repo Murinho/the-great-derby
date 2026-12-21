@@ -493,7 +493,7 @@ function PredictionForm({
   if (currentBet)
     return (
       <>
-        <RaceClock match={match} serverTime={state.serverTime} />
+        {delegated && <RaceClock match={match} serverTime={state.serverTime} />}
         {match.result && <RaceResult match={match} state={state} />}
         {currentBet.status !== "confirmed" ? (
           <div className="balance-history">
@@ -517,7 +517,6 @@ function PredictionForm({
   if (match.status !== "betting_open" && !delegated)
     return (
       <>
-        <RaceClock match={match} serverTime={state.serverTime} />
         {match.result && <RaceResult match={match} state={state} />}
         <p>
           No registraste un pronóstico para esta carrera. Las apuestas están
@@ -578,7 +577,7 @@ function PredictionForm({
         </p>
       )}
       <h2>{review ? "Revisar pronóstico" : "Mi pronóstico"}</h2>
-      <RaceClock match={match} serverTime={state.serverTime} />
+      {delegated && <RaceClock match={match} serverTime={state.serverTime} />}
       {match.result && <RaceResult match={match} state={state} />}
       <p className="status-chip">
         {statusLabel[match.status] ?? match.status} · C{match.id}
