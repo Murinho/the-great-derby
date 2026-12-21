@@ -109,11 +109,6 @@ export function Leaderboard({
                       {p && <CharacterPreview value={p.character} />}
                       <span>
                         <strong>{r.displayName}</strong>
-                        {!r.championshipEligible && (
-                          <small>
-                            Sin pronósticos válidos · Sin título financiero
-                          </small>
-                        )}
                       </span>
                     </div>
                   </td>
