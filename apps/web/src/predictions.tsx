@@ -803,7 +803,6 @@ function Balance({
   return (
     <>
       <h2>Mi saldo</h2>
-      <p>{person.identity.displayName}</p>
       {w ? (
         <div className="wallet-card">
           <span>Disponible</span>
