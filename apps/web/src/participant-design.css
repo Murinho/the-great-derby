@@ -114,7 +114,7 @@ main:has(.participant-experience) {
   background: transparent;
 }
 .participant-experience .tournament,
-.participant-experience .participant-betting {
+.participant-experience .prediction-page {
   width: 100%;
   max-width: none;
   margin: 0;
@@ -129,16 +129,16 @@ main:has(.participant-experience) {
   letter-spacing: -0.025em;
 }
 .participant-experience .tournament > h2,
-.participant-experience .participant-betting > .participant-page-title {
+.participant-experience .prediction-page > .participant-page-title {
   margin-inline: 8px;
 }
 .participant-experience .tournament > label,
-.participant-experience .participant-betting > label {
+.participant-experience .prediction-page > label {
   margin: 0 8px 12px;
   font-size: 14px;
 }
 .participant-experience .tournament select,
-.participant-experience .participant-betting > label select {
+.participant-experience .prediction-page > label select {
   width: 100%;
   min-height: 44px;
   margin-top: 4px;
@@ -425,6 +425,7 @@ main:has(.participant-experience) {
 .participant-experience
   :is(.tournament, .participant-betting, .participant-session)
   :is(button, select, input):focus-visible,
+.participant-experience .prediction-page > label select:focus-visible,
 .participant-experience .prediction-nav button:focus-visible {
   outline: 3px solid var(--participant-positive);
   outline-offset: 3px;
@@ -434,7 +435,7 @@ main:has(.participant-experience) {
 }
 @media (min-width: 640px) {
   .participant-experience .tournament,
-  .participant-experience .participant-betting {
+  .participant-experience .prediction-page {
     padding: 24px 24px 0;
   }
   .participant-masthead > p {
