@@ -1,3 +1,4 @@
+import { registerBroadcastAudio } from "./editions/audio-routes.js";
 import { registerPhotos } from "./participants/photo-routes.js";
 import { randomUUID } from "node:crypto";
 import type { Writable } from "node:stream";
@@ -99,6 +100,7 @@ export function buildApp(
         ),
       );
       app.register(async (child) => registerEditions(child, auth));
+      app.register(async (child) => registerBroadcastAudio(child, auth));
     }
     app.setErrorHandler((error, request, reply) => {
       if (error instanceof AuthError) {

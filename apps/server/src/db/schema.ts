@@ -977,3 +977,42 @@ export const participantPhotoFiles = pgTable(
     primaryKey({ name: "pk_participant_photo_files", columns: [table.key] }),
   ],
 );
+
+// Small, bounded soundtrack library; PostgreSQL owns both metadata and bytes.
+export const broadcastTracks = pgTable(
+  "broadcast_tracks",
+  {
+    id: uuid("id").notNull(),
+    editionId: integer("edition_id").notNull(),
+    uploadedBy: integer("uploaded_by").notNull(),
+    title: varchar("title", { length: 160 }).notNull(),
+    mimeType: varchar("mime_type", { length: 16 }).notNull(),
+    content: bytea("content").notNull(),
+    fingerprint: bytea("fingerprint").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_broadcast_tracks", columns: [t.editionId, t.id] }),
+    foreignKey({
+      name: "fk_broadcast_tracks_edition",
+      columns: [t.editionId],
+      foreignColumns: [editions.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "fk_broadcast_tracks_actor",
+      columns: [t.uploadedBy],
+      foreignColumns: [accounts.id],
+    }).onDelete("restrict"),
+    check(
+      "ck_broadcast_tracks_size",
+      sql`octet_length(content) BETWEEN 1 AND 20971520`,
+    ),
+    check(
+      "ck_broadcast_tracks_mime",
+      sql`mime_type IN ('audio/mpeg','audio/wav')`,
+    ),
+    check("ck_broadcast_tracks_title", sql`length(trim(title)) > 0`),
+  ],
+);

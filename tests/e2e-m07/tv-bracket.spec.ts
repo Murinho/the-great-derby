@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { VICTORY_LEADERBOARD_END_MS } from "../../apps/web/src/lib/presentation.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
 for (const size of [
@@ -37,11 +38,10 @@ for (const size of [
       await expect(
         page.getByText("CAMPEÓN DE CARRERAS", { exact: true }),
       ).toHaveCount(0);
-      await expect(page.getByRole("toolbar")).toHaveCount(0);
-      await expect(page.locator(".tv-local-controls")).toHaveCSS(
-        "display",
-        "none",
-      );
+      await expect(page.getByRole("toolbar")).toHaveCount(1);
+      await expect(
+        page.getByRole("button", { name: "Pantalla completa" }),
+      ).toBeVisible();
       const viewport = page.locator(".tv-bracket-viewport");
       expect(
         await viewport.evaluate(
@@ -134,7 +134,7 @@ for (const size of [
           winner: match.result.profileA,
         };
         fixture.sceneStartedAt = new Date(
-          Date.parse(fixture.serverTime) - 10000,
+          Date.parse(fixture.serverTime) - VICTORY_LEADERBOARD_END_MS - 1000,
         ).toISOString();
         fixture.refs.matchId = match.id;
         fixture.refs.revisionId = match.result.revisionId;
@@ -239,4 +239,11 @@ test("TV small and sparse draws, official completion gates and result correction
   await expect(
     page.getByText("El cuadro aún no está confirmado.", { exact: true }),
   ).toBeVisible();
+});
+
+// Standalone visual fixtures have no API backend.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/editions/*/audio", (route) =>
+    route.fulfill({ json: [] }),
+  );
 });

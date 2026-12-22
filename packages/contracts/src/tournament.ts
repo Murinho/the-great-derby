@@ -811,3 +811,17 @@ export type BroadcastInput = z.infer<typeof BroadcastInput>;
 export type BroadcastRefs = z.infer<typeof BroadcastRefs>;
 export type BroadcastSnapshot = z.infer<typeof BroadcastSnapshot>;
 export type SceneEligibility = z.infer<typeof SceneEligibility>;
+
+// Edition-scoped, optional local TV soundtrack. Audio bytes never enter snapshots.
+export const MAX_BROADCAST_AUDIO_BYTES = 20 * 1024 * 1024;
+export const MAX_BROADCAST_TRACKS = 20;
+export const BroadcastTrack = z.object({
+  id: z.uuid(),
+  title: z.string().min(1).max(160),
+  mimeType: z.enum(["audio/mpeg", "audio/wav"]),
+  bytes: z.number().int().positive().max(MAX_BROADCAST_AUDIO_BYTES),
+});
+export type BroadcastTrack = z.infer<typeof BroadcastTrack>;
+export const BroadcastTracks = z
+  .array(BroadcastTrack)
+  .max(MAX_BROADCAST_TRACKS);

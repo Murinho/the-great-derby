@@ -1,10 +1,45 @@
 import { expect, test } from "vitest";
 import {
   connectorPath,
+  matchRoundLabel,
   roundLabel,
   tvBracketLayout,
 } from "../apps/web/src/lib/tv-bracket.js";
 import { bracketBroadcast } from "./fixtures/tv-bracket.js";
+
+test("TV match stage follows the final round, including sparse draws and reversed execution", () => {
+  const stages = [
+    "Final",
+    "Semifinal",
+    "Cuartos de final",
+    "Octavos de final",
+    "16vos de final",
+    "32vos de final",
+  ];
+  for (const n of [2, 3, 5, 9, 17, 32]) {
+    const tournament = bracketBroadcast(n).currentCompetitionState.tournament;
+    const finalRound = Math.ceil(Math.log2(n));
+    tournament.rounds.reverse();
+    for (const round of tournament.rounds) {
+      round.matches.reverse();
+      for (const match of round.matches)
+        expect(matchRoundLabel(tournament, match.roundNumber)).toBe(
+          stages[finalRound - match.roundNumber],
+        );
+    }
+  }
+  // The label also supports larger bracket capacities without a hardcoded limit.
+  expect(
+    matchRoundLabel(
+      {
+        confirmedAt: null,
+        rounds: [{ roundNumber: 6, matches: [] }],
+        byes: [],
+      },
+      1,
+    ),
+  ).toBe("32vos de final");
+});
 
 for (const n of [2, 3, 5, 8, 9, 12, 16, 17, 24, 25, 32]) {
   test(`TV persisted draw geometry, N=${n}`, () => {

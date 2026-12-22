@@ -415,3 +415,6 @@ Documentación técnica y evidencia:
 `pnpm test:e2e:m07` ejecuta los escenarios de las cuatro sesiones y fixtures visuales.
 La migración 0002 añade únicamente el modo de presentación a `broadcast_state`;
 aplicarla con el migrador antes de usar el runtime actualizado.
+
+La biblioteca opcional de música de TV se administra desde **Transmisión**.
+Aplicar la migración 0005 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).

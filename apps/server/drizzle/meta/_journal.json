@@ -36,6 +36,13 @@
       "when": 1797909088249,
       "tag": "0004_participant_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797969711418,
+      "tag": "0005_rapid_zarda",
+      "breakpoints": true
     }
   ]
 }

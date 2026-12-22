@@ -13,6 +13,7 @@ import {
   VICTORY_LEADERBOARD_START_MS,
 } from "./lib/presentation.js";
 import { useServerNow } from "./lib/clock.js";
+import { matchRoundLabel } from "./lib/tv-bracket.js";
 import "./broadcast.css";
 
 export const sceneLabels: Record<BroadcastScene, string> = {
@@ -357,10 +358,7 @@ export function BroadcastRenderer({
           {raceScenes && match ? (
             <>
               <p className="tv-ribbon tv-round">
-                {scene === "grand_final"
-                  ? "Gran final"
-                  : `Ronda ${match.roundNumber}`}{" "}
-                · C{match.id}
+                {matchRoundLabel(state.tournament, match.roundNumber)}
               </p>
               <div
                 className={`tv-versus ${["countdown", "racing", "repeat"].includes(scene) ? "with-clock" : ""}`}

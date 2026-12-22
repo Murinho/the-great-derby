@@ -159,7 +159,7 @@
   position: absolute;
   width: 100%;
   text-align: center;
-  bottom: 0;
+  bottom: -1.5cqw;
 }
 .tv-live {
   position: absolute;
@@ -999,4 +999,26 @@ body:has(.tv-output) > #root > main {
   margin: 0.6cqw 0 0;
   font-size: 1cqw;
   color: var(--color-derby-gold);
+}
+
+.tv-local-controls select {
+  max-width: min(20rem, 60vw);
+  min-height: 44px;
+}
+.broadcast-audio-library form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.broadcast-audio-library label {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+.broadcast-audio-library input {
+  max-width: 100%;
+}
+.broadcast-audio-library li {
+  overflow-wrap: anywhere;
 }

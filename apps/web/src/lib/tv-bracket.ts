@@ -24,6 +24,12 @@ export function roundLabel(slots: number) {
     )[slots] ?? `${slots / 2}vos`
   );
 }
+export function matchRoundLabel(tournament: Tournament, roundNumber: number) {
+  const finalRound = Math.max(...tournament.rounds.map((r) => r.roundNumber));
+  const slots = 2 ** (finalRound - roundNumber + 1);
+  const label = roundLabel(slots);
+  return slots > 4 ? `${label} de final` : label;
+}
 /** Coordinates come from persisted round/position, never execution order or
  * resolved entrants. validBracket validates the persisted parent position and slot. */
 export function tvBracketLayout(tournament: Tournament) {
