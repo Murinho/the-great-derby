@@ -1,8 +1,8 @@
 import { NavLink } from "react-router";
 import type { SessionDTO } from "@derby/contracts/auth";
 import type { z } from "zod";
+import christmasGreenery from "./assets/christmas-greenery.webp";
 import { useSelectedEdition } from "./lib/tournament.js";
-import { PineOrnament } from "./participant-art.js";
 
 export function ParticipantMasthead({
   session,
@@ -17,7 +17,24 @@ export function ParticipantMasthead({
         : null;
   return (
     <header className="participant-masthead">
-      <PineOrnament />
+      <div className="participant-masthead-greenery" aria-hidden="true">
+        <img
+          className="is-right"
+          src={christmasGreenery}
+          alt=""
+          width="900"
+          height="600"
+          draggable="false"
+        />
+        <img
+          className="is-left"
+          src={christmasGreenery}
+          alt=""
+          width="900"
+          height="600"
+          draggable="false"
+        />
+      </div>
       {identity ? (
         <EditionEyebrow identity={identity} />
       ) : (
