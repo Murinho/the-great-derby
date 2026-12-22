@@ -104,7 +104,7 @@ for (const width of [320, 375, 390, 430, 1200]) {
     await expect(cards.nth(1)).toContainText("Tú");
     await expect(
       roster.locator(".participant-roster-rating strong"),
-    ).toHaveText(["1534", "1580", "—", "0", "1597"]);
+    ).toHaveText(["1534", "1580", "—", "—", "1597"]);
     await expect(roster.getByRole("img")).toHaveCount(0);
     await expect(roster.getByRole("button")).toHaveCount(0);
     await roster.scrollIntoViewIfNeeded();
@@ -170,6 +170,15 @@ for (const width of [320, 375, 390, 430, 1200]) {
         },
       );
     };
+    first.rating = "1800.000000000000";
+    own.rating = "1200.000000000000";
+    fourth.rating = "1800.000000000001";
+    fifth.rating = "1199.999999999999";
+    await update();
+    await expect(
+      roster.locator(".participant-roster-rating strong"),
+    ).toHaveText(["1800", "1200", "—", "—", "—"]);
+    await checkGeometry();
     state.participants = [first];
     await update();
     await expect(cards).toHaveCount(1);

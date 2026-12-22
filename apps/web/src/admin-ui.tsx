@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
+export { compactRating } from "./lib/roster-rating.js";
+
 /** Native modal semantics provide focus containment, Escape and focus restoration. */
 export function FocusPanel({
   open,
@@ -68,7 +70,3 @@ export const editionStatus = {
   in_progress: "En curso",
   completed: "Finalizado",
 };
-/** Strip display-only zeroes without converting the authoritative decimal to Number. */
-export function compactRating(value: string | null) {
-  return value?.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") ?? "—";
-}

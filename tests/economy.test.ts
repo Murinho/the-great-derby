@@ -104,6 +104,37 @@ test("canonical stakes, strict payload, explicit consent", () => {
     ).toBe(false);
 });
 
+test("fractional Elo remains bounded and conserved for either winning side", () => {
+  const scale = 10n ** 12n;
+  const min = 1200n * scale;
+  const max = 1800n * scale;
+  const fixed = (value: bigint) =>
+    `${value / scale}.${(value % scale).toString().padStart(12, "0")}`;
+  fc.assert(
+    fc.property(
+      fc.bigInt({ min, max }),
+      fc.bigInt({ min, max }),
+      fc.constantFrom("a" as const, "b" as const),
+      (a, b, winner) => {
+        const result = eloAfter(fixed(a), fixed(b), winner);
+        const afterA = BigInt(result.ratingA.replace(".", ""));
+        const afterB = BigInt(result.ratingB.replace(".", ""));
+        for (const value of [afterA, afterB]) {
+          expect(value).toBeGreaterThanOrEqual(min);
+          expect(value).toBeLessThanOrEqual(max);
+        }
+        expect(afterA + afterB).toBe(a + b);
+        expect(winner === "a" ? afterA - a : afterB - b).toBeGreaterThanOrEqual(
+          0n,
+        );
+        expect(winner === "a" ? afterA - a : afterB - b).toBeLessThanOrEqual(
+          32n * scale,
+        );
+      },
+    ),
+  );
+});
+
 test("60-digit odds agree with a 100-digit reference around half-up boundaries", async () => {
   const { Decimal } = await import("decimal.js");
   const Ref = Decimal.clone({
@@ -179,6 +210,8 @@ test("preliminary victory carries its new Elo into the next duel", () => {
 });
 test("new calculations reject invalid persisted ratings", () => {
   for (const value of [
+    "0.000000000000",
+    "-1.000000000000",
     "1199.999999999999",
     "1800.000000000001",
     "NaN",
@@ -186,7 +219,13 @@ test("new calculations reject invalid persisted ratings", () => {
     "1500",
     "1500.0000000000001",
   ]) {
-    expect(() => matchEstimates(value, "1500.000000000000")).toThrow();
-    expect(() => eloAfter("1500.000000000000", value, "b")).toThrow();
+    for (const [a, b] of [
+      [value, "1500.000000000000"],
+      ["1500.000000000000", value],
+    ] as const) {
+      expect(() => matchEstimates(a, b)).toThrow();
+      expect(() => eloAfter(a, b, "a")).toThrow();
+      expect(() => eloAfter(a, b, "b")).toThrow();
+    }
   }
 });

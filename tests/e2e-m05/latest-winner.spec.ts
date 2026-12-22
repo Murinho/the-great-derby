@@ -33,7 +33,11 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
     exact: true,
   });
   await expect(card).toContainText("Ganador de ensayo");
-  await expect(card.locator(".latest-winner-elo")).toHaveText("+15 ELO");
+  await expect(card.locator(".latest-winner-elo-rating")).toHaveText(
+    "1515 ELO",
+  );
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1515 ELO");
+  await expect(card).not.toContainText("Cambio:");
   await expect(card.getByRole("img")).toBeVisible();
   await expect(card).not.toContainText(
     /Liquidación|Avanza|Intento|Tiempo|pronósticos|Bracket|1500|1484/,
@@ -62,11 +66,11 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
       ...result.profileA,
       displayName: "NombreDeEnsayoSinEspacios".repeat(3),
     },
-    ratingAAfter: "99999999.999999999999",
+    ratingAAfter: "1800.000000000000",
   };
   state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
   await page.reload();
-  await expect(card.locator(".latest-winner-elo")).toHaveText("+99998500 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1800 ELO");
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -91,6 +95,39 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
     document.documentElement.style.zoom = "1";
   });
 
+  for (const side of ["a", "b"] as const) {
+    for (const rating of ["1200", "1800"]) {
+      match.result = {
+        ...result,
+        winnerId: side === "a" ? result.profileA.id : result.profileB.id,
+        ratingABefore: `${rating}.000000000000`,
+        ratingBBefore: `${rating}.000000000000`,
+        ratingAAfter: `${rating}.000000000000`,
+        ratingBAfter: `${rating}.000000000000`,
+      };
+      state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+      await page.reload();
+      await expect(card.locator(".latest-winner-elo-rating")).toHaveText(
+        `${rating} ELO`,
+      );
+      await expect(card.locator(".latest-winner-elo")).toHaveText(
+        `${rating} ELO`,
+      );
+      await expect(card).not.toContainText("Cambio:");
+    }
+  }
+
+  for (const invalid of [
+    "0.000000000000",
+    "1199.999999999999",
+    "1800.000000000001",
+  ]) {
+    match.result = { ...result, ratingAAfter: invalid };
+    state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+    await page.reload();
+    await expect(card).toHaveCount(0);
+  }
+
   // Foreground recovery uses the same authoritative snapshot query as SSE.
   match.status = "provisional";
   match.result = {
@@ -109,11 +146,11 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
   await expect(card.locator(".latest-winner-name")).toHaveText(
     result.profileB.displayName,
   );
-  await expect(card.locator(".latest-winner-elo")).toHaveText("−15 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1485 ELO");
   match.result.ratingBAfter = "1499.999999999999";
   state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
   await page.reload();
-  await expect(card.locator(".latest-winner-elo")).toHaveText("0 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1500 ELO");
   match.result.ratingBAfter = null;
   state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
   await page.reload();

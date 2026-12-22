@@ -1,5 +1,9 @@
 # Tarjeta del último ganador
 
+Actualización: la [corrección de límites de Elo](elo-display-boundaries.md)
+muestra únicamente el rating resultante. La descripción
+y evidencia siguientes corresponden a la presentación inicial.
+
 Verificación local: 2026-12-21 UTC. La tarjeta oficial muestra solo
 el personaje existente, «Último ganador», nombre y cambio entero de Elo. Conserva
 el panel provisional de revisión y los estados pendientes de pronósticos.

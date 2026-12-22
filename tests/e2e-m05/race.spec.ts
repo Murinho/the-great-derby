@@ -199,7 +199,10 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     ).toBeVisible();
     await shot("admin-racing");
     await mobile.getByRole("button", { name: "Torneo", exact: true }).click();
-    await expect(mobile.locator(".race-clock")).toBeVisible();
+    await expect(mobile.locator(`[data-race-id="${match.id}"]`)).toContainText(
+      "En carrera",
+    );
+    await expect(mobile.locator(".race-clock")).toHaveCount(0);
     await mobile.screenshot({
       path: `${dir}/participant-running.png`,
       fullPage: true,
@@ -292,7 +295,9 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await expect(page.getByText(/Operación confirmada/)).toBeVisible();
     await page.unroute("**/matches/*/settle");
     await expect(page.locator(".race-result")).toContainText("Último ganador");
-    await expect(page.locator(".latest-winner-elo")).toHaveText("+16 ELO");
+    await expect(page.locator(".latest-winner-elo-rating")).toHaveText(
+      "1516 ELO",
+    );
     await shot("admin-settled");
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
     await expect(mobile.locator(".wallet-card")).toContainText("1,100");

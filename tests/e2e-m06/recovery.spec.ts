@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import pg from "pg";
 import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("M06 admin recovery, lost rollback response, corrected final, integrity and permanent championships", async ({
   page,
@@ -221,7 +222,9 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
     await expect(mobile.locator(".latest-winner-name")).toHaveText(
       people.find((p) => p.id === winner).defaultDisplayName,
     );
-    await expect(mobile.locator(".latest-winner-elo")).toHaveText("+16 ELO");
+    await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
+      "1516 ELO",
+    );
     await page.goto(`/admin?edition=${id}&view=recovery`);
     await page
       .getByRole("button", { name: "Revertir último resultado", exact: true })
@@ -280,7 +283,9 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
     await expect(mobile.locator(".latest-winner-name")).toHaveText(
       people.find((p) => p.id === opponent).defaultDisplayName,
     );
-    await expect(mobile.locator(".latest-winner-elo")).toHaveText("+16 ELO");
+    await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
+      "1516 ELO",
+    );
     // A failed fresh diagnostic stays visibly failed; close rechecks under lock.
     const pool = new pg.Pool({
       connectionString:

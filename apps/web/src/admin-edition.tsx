@@ -352,7 +352,7 @@ function Enrollments({
                 <td
                   data-label="Elo inicial"
                   className="rating"
-                  title={p.initialRating ?? undefined}
+                  title={compactRating(p.initialRating)}
                 >
                   {compactRating(p.initialRating)}
                 </td>
@@ -466,7 +466,7 @@ function Enrollments({
                         name="initialRating"
                         inputMode="decimal"
                         defaultValue={compactRating(
-                          row?.initialRating ?? "1500",
+                          row?.initialRating ?? "1500.000000000000",
                         )}
                         required
                         pattern="[0-9]+(\.[0-9]{1,12})?"

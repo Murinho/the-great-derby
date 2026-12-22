@@ -3,24 +3,24 @@ import {
   latestFinalizedRace,
   winnerPresentation,
 } from "../apps/web/src/lib/race-result.js";
+import { eloAfter } from "../packages/domain/src/economy.js";
 import { raceResultFixture } from "./fixtures/race-result.js";
 
 test.each([
-  ["1515.263693206478", "+15 ELO"],
-  ["1515.499999999999", "+15 ELO"],
-  ["1515.500000000000", "+16 ELO"],
-  ["1484.500000000000", "−16 ELO"],
-  ["1499.500000000001", "0 ELO"],
-  ["1499.500000000000", "−1 ELO"],
-  ["1500.000000000000", "0 ELO"],
-  ["1500.000000000001", "0 ELO"],
-  ["1500.500000000000", "+1 ELO"],
-  ["99999999.999999999999", "+99998500 ELO"],
+  ["1515.263693206478", "1515"],
+  ["1515.499999999999", "1515"],
+  ["1515.500000000000", "1516"],
+  ["1484.500000000000", "1485"],
+  ["1499.500000000001", "1500"],
+  ["1499.500000000000", "1500"],
+  ["1500.000000000000", "1500"],
+  ["1500.000000000001", "1500"],
+  ["1500.500000000000", "1501"],
 ])("rounds %s exactly for display as %s", (after, expected) => {
   const { match, result } = raceResultFixture();
   result.ratingAAfter = after;
   match.result = result;
-  expect(winnerPresentation(match)?.eloChange).toBe(expected);
+  expect(winnerPresentation(match)?.eloRating).toBe(expected);
   expect(result.ratingAAfter).toBe(after);
 });
 
@@ -28,21 +28,64 @@ test("uses the winning side's frozen ratings and profile from the same result", 
   const { match, result } = raceResultFixture();
   result.winnerId = result.profileB.id;
   result.profileB.rating = "4000.000000000000";
-  result.ratingBBefore = "2000.000000000000";
-  result.ratingBAfter = "2017.850000000000";
+  result.ratingBBefore = "1600.000000000000";
+  result.ratingBAfter = "1617.850000000000";
   match.result = result;
   expect(winnerPresentation(match)).toEqual({
     winner: result.profileB,
-    eloChange: "+18 ELO",
+    eloRating: "1618",
   });
 });
 
-test("subtracts the exact ratings before rounding the delta", () => {
+test.each(["a", "b"] as const)(
+  "winner %s keeps the resulting Elo at both boundaries instead of displaying its zero change as the rating",
+  (side) => {
+    for (const [winnerBefore, loserBefore, expected] of [
+      ["1800.000000000000", "1500.000000000000", "1800"],
+      ["1799.999999999999", "1500.000000000000", "1800"],
+      ["1200.000000000000", "1200.000000000000", "1200"],
+      ["1500.000000000000", "1200.000000000000", "1500"],
+    ] as const) {
+      const { match, result } = raceResultFixture();
+      result.winnerId = side === "a" ? result.profileA.id : result.profileB.id;
+      result.ratingABefore = side === "a" ? winnerBefore : loserBefore;
+      result.ratingBBefore = side === "a" ? loserBefore : winnerBefore;
+      const after = eloAfter(result.ratingABefore, result.ratingBBefore, side);
+      result.ratingAAfter = after.ratingA;
+      result.ratingBAfter = after.ratingB;
+      match.result = result;
+      expect(winnerPresentation(match)).toMatchObject({
+        eloRating: expected,
+      });
+    }
+  },
+);
+
+test.each(["ratingABefore", "ratingAAfter"] as const)(
+  "omits a result with invalid %s rather than inventing a valid rating",
+  (field) => {
+    for (const value of [
+      "0.000000000000",
+      "1199.999999999999",
+      "1800.000000000001",
+      "99999999.999999999999",
+      "NaN",
+      "1500.0000000000001",
+    ]) {
+      const { match, result } = raceResultFixture();
+      result[field] = value;
+      match.result = result;
+      expect(winnerPresentation(match)).toBeNull();
+    }
+  },
+);
+
+test("rounds the resulting Elo independently of the previous Elo", () => {
   const { match, result } = raceResultFixture();
   result.ratingABefore = "1500.750000000000";
   result.ratingAAfter = "1516.249999999999";
   match.result = result;
-  expect(winnerPresentation(match)?.eloChange).toBe("+15 ELO");
+  expect(winnerPresentation(match)?.eloRating).toBe("1516");
   expect(result.ratingABefore).toBe("1500.750000000000");
   expect(result.ratingAAfter).toBe("1516.249999999999");
 });

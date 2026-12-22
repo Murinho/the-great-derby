@@ -14,7 +14,7 @@ export function WinnerCard({
 }) {
   const presentation = winnerPresentation(match);
   if (!presentation) return null;
-  const { winner, eloChange } = presentation;
+  const { winner, eloRating } = presentation;
   return (
     <article
       className="panel race-result official latest-winner"
@@ -28,7 +28,9 @@ export function WinnerCard({
           <p className="latest-winner-label">Último ganador</p>
           <h3 className="latest-winner-name">{winner.displayName}</h3>
         </div>
-        <p className="latest-winner-elo">{eloChange}</p>
+        <p className="latest-winner-elo">
+          <span className="latest-winner-elo-rating">{eloRating} ELO</span>
+        </p>
       </div>
     </article>
   );

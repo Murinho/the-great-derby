@@ -177,7 +177,13 @@ for (const width of [320, 375, 390, 430]) {
   }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const { state, own, row, update, fail } = await openTable(page);
-    await expect(page.locator(".participant-masthead")).toBeHidden();
+    await expect(
+      page.getByRole("heading", {
+        name: "Gran Derby Navideño",
+        level: 1,
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Clasificación", exact: true }),
     ).toHaveCount(0);

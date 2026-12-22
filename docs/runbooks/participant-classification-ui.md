@@ -1,8 +1,8 @@
 # Tabla del participante — diseño aprobado
 
 La pestaña Tabla presenta la clasificación y las seis estadísticas personales en
-las tarjetas crema de la referencia aprobada. Oculta el masthead únicamente en
-esta pestaña, conserva el selector de edición y mantiene el banner «Tu posición»
+las tarjetas crema de la referencia aprobada. Muestra el masthead compartido con
+el título «Gran Derby Navideño», conserva el selector de edición y el banner «Tu posición»
 dentro de la tabla. La condición de campeonatos sigue siendo
 `edition.status === "completed"`; aparecen antes de la clasificación.
 

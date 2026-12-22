@@ -1,4 +1,8 @@
-import type { EditionSnapshot } from "@derby/contracts/tournament";
+import {
+  type EditionSnapshot,
+  InitialRating,
+} from "@derby/contracts/tournament";
+import { rosterRating } from "./roster-rating.js";
 
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
 
@@ -32,13 +36,17 @@ export function winnerPresentation(match: Match) {
       : null;
   const before = isA ? result.ratingABefore : result.ratingBBefore;
   const after = isA ? result.ratingAAfter : result.ratingBAfter;
-  if (!winner?.displayName || after == null || before == null) return null;
+  if (
+    !winner?.displayName ||
+    after == null ||
+    before == null ||
+    !InitialRating.safeParse(after).success ||
+    !InitialRating.safeParse(before).success
+  )
+    return null;
 
-  // Exact fixed-point subtraction and half-up rounding for display only.
-  const scale = 1000000000000n;
-  const delta =
-    BigInt(after.replace(".", "")) - BigInt(before.replace(".", ""));
-  const rounded = ((delta < 0n ? -delta : delta) + scale / 2n) / scale;
-  const sign = rounded === 0n ? "" : delta < 0n ? "−" : "+";
-  return { winner, eloChange: `${sign}${rounded} ELO` };
+  return {
+    winner,
+    eloRating: rosterRating(after),
+  };
 }

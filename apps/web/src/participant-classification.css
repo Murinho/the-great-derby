@@ -1,7 +1,4 @@
 /* Tabla only: retain the shared leaderboard's admin presentation. */
-.participant-experience:has(.participant-classification) .participant-masthead {
-  display: none;
-}
 .participant-experience .participant-classification {
   display: grid;
   gap: 20px;
