@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { strict as assert } from "node:assert";
 import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -122,6 +123,7 @@ export function registerPhotoCases(url: string | undefined) {
       await app.ready();
     });
     afterAll(async () => {
+      app?.server.closeAllConnections();
       await app?.close();
       await pool?.end();
       if (dir) await rm(dir, { recursive: true, force: true });
@@ -161,6 +163,63 @@ export function registerPhotoCases(url: string | undefined) {
           }
         ).participants[0]?.photo,
       ).toEqual(photo);
+    });
+    test("real HTTP upload accepts a multipart image spanning multiple network chunks", async () => {
+      const pixels = Buffer.alloc(512 * 512 * 3);
+      let seed = 17;
+      for (let i = 0; i < pixels.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        pixels[i] = seed >>> 24;
+      }
+      const image = await sharp(pixels, {
+        raw: { width: 512, height: 512, channels: 3 },
+      })
+        .jpeg({ quality: 90 })
+        .toBuffer();
+      expect(image.length).toBeGreaterThan(65536);
+      const address = await app.listen({ host: "127.0.0.1", port: 0 });
+      const response = await fetch(`${address}/api/participants/${pid}/photo`, {
+        method: "POST",
+        headers: {
+          cookie: cookie(admin),
+          origin,
+          "content-type": "multipart/form-data; boundary=derby",
+        },
+        body: multipart(image),
+        signal: AbortSignal.timeout(3000),
+      });
+      const result = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      expect(result.photo.url).toMatch(/^\/api\/participants\//);
+    });
+    test("chunked multipart overhead is bounded without Content-Length", async () => {
+      const address = app.server.address();
+      assert(address && typeof address === "object");
+      async function* body() {
+        // Multipart parsers allow a preamble: it must count toward the total cap.
+        for (let i = 0; i < 87; i++) yield Buffer.alloc(65536, 32);
+        yield multipart(await jpeg());
+      }
+      const response = await fetch(
+        `http://127.0.0.1:${address.port}/api/participants/${pid}/photo`,
+        {
+          method: "POST",
+          headers: {
+            cookie: cookie(admin),
+            origin,
+            "content-type": "multipart/form-data; boundary=derby",
+          },
+          body: Readable.toWeb(
+            Readable.from(body()),
+          ) as ReadableStream<Uint8Array>,
+          duplex: "half",
+          signal: AbortSignal.timeout(3000),
+        } as RequestInit & { duplex: "half" },
+      );
+      expect(response.status).toBe(413);
+      expect((await response.json()).code).toBe("PAYLOAD_TOO_LARGE");
+      // A rejected upload must not poison the next request or processing capacity.
+      expect((await upload()).statusCode).toBe(200);
     });
     test("ownership, family read-only, CSRF and revoked sessions", async () => {
       expect((await upload(other)).statusCode).toBe(403);

@@ -5,7 +5,7 @@ test("photos: pre-login admin upload, crop cancel/retry, participant replace/rem
   browser,
 }, info) => {
   test.setTimeout(90000);
-  const origin = "http://localhost:3100";
+  const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
   await page.goto("/admin?view=people");
   await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
   await page
@@ -57,12 +57,21 @@ test("photos: pre-login admin upload, crop cancel/retry, participant replace/rem
       expectedStateVersion: (await state()).stateVersion,
     });
   await page.goto(`/admin?view=people&edition=${eid}&person=${p.id}`);
-  const buffer = await sharp({
-    create: { width: 120, height: 80, channels: 3, background: "#c04d36" },
+  // A real-sized local image must span multiple socket chunks. Tiny flat-color
+  // fixtures hid a backpressure deadlock in the raw multipart request stream.
+  const pixels = Buffer.alloc(512 * 512 * 3);
+  let seed = 23;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const buffer = await sharp(pixels, {
+    raw: { width: 512, height: 512, channels: 3 },
   })
-    .png()
+    .jpeg({ quality: 90 })
     .toBuffer();
-  const file = { name: "portrait.png", mimeType: "image/png", buffer };
+  expect(buffer.length).toBeGreaterThan(65536);
+  const file = { name: "portrait.jpg", mimeType: "image/jpeg", buffer };
   await page.locator('input[type="file"]').setInputFiles(file);
   const crop = page.getByRole("dialog", { name: "Ajustar foto", exact: true });
   await expect(crop).toBeVisible();

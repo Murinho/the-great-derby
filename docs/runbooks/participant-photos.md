@@ -125,3 +125,41 @@ Pendiente operacional: aplicar migración/grants con el migrador y montar/proteg
 el volumen persistente al instalar la entrega. No se migró la base de desarrollo
 ni se contrató infraestructura. Verificación cloud, WebKit y cámara física móvil
 no ejecutadas; Chromium y los archivos sintéticos se comprobaron localmente.
+
+## Corrección de cargas multipart por red — 2026-12-22
+
+Se reprodujo un bloqueo con un JPEG sintético de más de 64 KiB enviado por HTTP
+real. El contador de tamaño anterior añadía un Transform en preParsing, pero
+@fastify/multipart consume req.raw directamente. El Transform quedaba sin lector,
+su búfer aplicaba backpressure y detenía la subida. Los fixtures originales de
+color plano eran demasiado pequeños para detectar este fallo.
+
+El parser multipart es ahora el único consumidor del cuerpo. Después de iniciar
+su iterador se observan los bytes del mismo req.raw para aplicar el límite total,
+sin añadir otro stream. Al excederlo se interrumpe el parser con error 413 y se
+descarta el resto del transporte sin acumular ni procesar la imagen. Se retira el
+observador al terminar o fallar. Se mantienen límites de archivo, multipart,
+procesamiento, autenticación, CSRF y persistencia.
+
+Regresiones añadidas: JPEG con varios chunks por HTTP real, exceso de preámbulo
+multipart por transferencia chunked sin Content-Length y siguiente petición válida.
+El E2E de fotos utiliza ahora un JPEG de tamaño real, superior a 64 KiB. Se comprobó
+por HTTP y por HTTPS → Caddy → Vite → API sobre la BD dedicada de pruebas, usando
+la CA local existente para validar TLS. Las cargas, reemplazos, eliminación,
+recuperación de errores y actualización en TV pasaron en ambas rutas.
+
+playwright.photos.config.ts admite E2E_ORIGIN para ese proxy de pruebas. Cuando
+Node necesita confianza explícita, NODE_EXTRA_CA_CERTS debe apuntar al certificado
+público de la CA local, nunca a su clave. No se omite la validación TLS. Los proxies
+adicionales usados en la comprobación se retiraron al terminar.
+
+El mensaje de Caddy «storage cleaning happened too recently» es mantenimiento TLS.
+La cancelación de GET /events también se observó al cerrar/reabrir páginas durante
+el E2E correcto; no identifica por sí sola un fallo de POST /photo. No fue necesario
+cambiar la configuración del proxy de la aplicación para corregir esta subida.
+
+Resultado de esta corrección: build, lint, format:check y typecheck correctos;
+209 pruebas unitarias y 186 pruebas de integración correctas. El escenario E2E
+completo de fotos pasó por HTTP y por la cadena HTTPS/Caddy/Vite/API con validación
+TLS activa. El servidor de desarrollo recargó el código corregido; no requiere
+nueva migración, cambios de permisos ni modificación de la configuración LAN.

@@ -1,4 +1,3 @@
-import { Transform } from "node:stream";
 import multipart from "@fastify/multipart";
 import { ErrorEnvelope, Id } from "@derby/contracts";
 import { PhotoResult } from "@derby/contracts/auth";
@@ -48,23 +47,6 @@ export async function registerPhotos(
     if (Number(req.headers["content-length"] ?? 0) > MAX_PHOTO_BYTES + 65536)
       throw new AuthError(413, "PAYLOAD_TOO_LARGE");
   });
-  // Multipart bypasses Fastify's normal bodyLimit; count the entire streaming body too.
-  app.addHook("preParsing", async (_req, _reply, payload) => {
-    let total = 0;
-    const bounded = new Transform({
-      transform(chunk, _enc, cb) {
-        total += chunk.length;
-        cb(
-          total > MAX_PHOTO_BYTES + 65536
-            ? new AuthError(413, "PAYLOAD_TOO_LARGE")
-            : null,
-          chunk,
-        );
-      },
-    });
-    payload.on("error", (e) => bounded.destroy(e));
-    return payload.pipe(bounded);
-  });
   const params = z.object({ participantId: z.coerce.number().pipe(Id) });
   for (const method of ["POST", "DELETE"] as const)
     app.route({
@@ -97,8 +79,32 @@ export async function registerPhotos(
             await photos.change(requestToken(req), participantId),
           );
         let input: Buffer | undefined, crop: unknown;
+        const parts = req.parts();
+        // @fastify/multipart consumes req.raw, not the stream returned from
+        // preParsing. Start its parser first, then observe the same raw stream;
+        // a second piped Transform would backpressure it and stall larger files.
+        const first = parts.next();
+        let received = 0;
+        const countBytes = (chunk: Buffer) => {
+          received += chunk.length;
+          if (received > MAX_PHOTO_BYTES + 65536) {
+            req.raw.off("data", countBytes);
+            // The multipart parser handles raw errors and rejects its pending
+            // iterator/file consumer, allowing a structured 413 response.
+            req.raw.emit("error", new AuthError(413, "PAYLOAD_TOO_LARGE"));
+            // Discard remaining transport bytes without parsing/buffering them,
+            // so the client can receive the error instead of a connection reset.
+            req.raw.resume();
+          }
+        };
+        req.raw.on("data", countBytes);
         try {
-          for await (const part of req.parts()) {
+          for (
+            let result = await first;
+            !result.done;
+            result = await parts.next()
+          ) {
+            const part = result.value;
             if (part.type === "file") {
               if (part.fieldname !== "photo")
                 throw new AuthError(400, "VALIDATION_ERROR");
@@ -122,6 +128,9 @@ export async function registerPhotos(
         } catch (e) {
           if (e instanceof AuthError) throw e;
           throw new AuthError(400, "VALIDATION_ERROR");
+        } finally {
+          req.raw.off("data", countBytes);
+          await parts.return?.();
         }
         if (!input) throw new AuthError(400, "PHOTO_INVALID_IMAGE");
         return PhotoResult.parse(
