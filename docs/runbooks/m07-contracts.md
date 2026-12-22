@@ -84,7 +84,7 @@ exact permitted refs. These same rules run under the write lock. Extra refs reje
 | participant_intro, draw, upset       | Explicitly unavailable conditional P1 entries; no invented upset threshold                                             |
 
 Countdown automatically becomes racing from timestamps without a new persisted
-scene/version. Victory presentation: 2.5 s victory, 1.5 s bracket, 3.8 s ranking,
+scene/version. Victory presentation: 2.5 s victory, 1.5 s bracket, 15 s ranking,
 then bracket or awards. All viewers derive the same phase from sceneStartedAt.
 Neutral skips it; replay deliberately restarts only presentation. Manual leaderboard
 can carry before/after only from its matching effective revision and unchanged

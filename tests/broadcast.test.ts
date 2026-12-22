@@ -58,7 +58,7 @@ test("snapshot is scene-tagged, coherent and rejects private fields", () => {
 });
 test("presentation phases join current timeline and a corrected scene interrupts immediately", () => {
   expect(
-    [0, 2499, 2500, 3999, 4000, 7799, 7800].map((t) =>
+    [0, 2499, 2500, 3999, 4000, 7799, 7800, 18999, 19000].map((t) =>
       presentationPhase("victory", t, false),
     ),
   ).toEqual([
@@ -68,9 +68,12 @@ test("presentation phases join current timeline and a corrected scene interrupts
     "bracket",
     "leaderboard",
     "leaderboard",
+    "leaderboard",
+    "leaderboard",
     "bracket",
   ]);
-  expect(presentationPhase("victory", 20000, true)).toBe("awards");
+  expect(presentationPhase("victory", 18999, true)).toBe("leaderboard");
+  expect(presentationPhase("victory", 19000, true)).toBe("awards");
   expect(presentationPhase("correction", 1000, true)).toBe("correction");
 });
 test("large wealth uses explicit approximation in TV without unsafe numeric conversion", () => {

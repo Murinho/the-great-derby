@@ -6,7 +6,12 @@ import type {
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { BroadcastPortrait, DerbyCrest, Trophy } from "./broadcast-art.js";
 import { TVBracket } from "./tv-bracket.js";
-import { presentationPhase, tvWealth } from "./lib/presentation.js";
+import {
+  presentationPhase,
+  tvWealth,
+  VICTORY_LEADERBOARD_END_MS,
+  VICTORY_LEADERBOARD_START_MS,
+} from "./lib/presentation.js";
 import { useServerNow } from "./lib/clock.js";
 import "./broadcast.css";
 
@@ -534,7 +539,10 @@ export function BroadcastRenderer({
                 match={match}
                 now={now}
                 startedAt={
-                  startedAt + (snapshot.scene === "victory" ? 4000 : 0)
+                  startedAt +
+                  (snapshot.scene === "victory"
+                    ? VICTORY_LEADERBOARD_START_MS
+                    : 0)
                 }
               />
             </>
@@ -546,7 +554,10 @@ export function BroadcastRenderer({
                 scene={scene}
                 now={now}
                 startedAt={
-                  startedAt + (snapshot.scene === "victory" ? 7800 : 0)
+                  startedAt +
+                  (snapshot.scene === "victory"
+                    ? VICTORY_LEADERBOARD_END_MS
+                    : 0)
                 }
               />
               <p className="tv-page">

@@ -1,4 +1,6 @@
 import type { BroadcastScene } from "@derby/contracts/tournament";
+export const VICTORY_LEADERBOARD_START_MS = 4000;
+export const VICTORY_LEADERBOARD_END_MS = VICTORY_LEADERBOARD_START_MS + 15000;
 const amount = (v: string) => BigInt(v).toLocaleString("es-MX");
 export function tvWealth(value: string) {
   return value.length > 24
@@ -12,7 +14,7 @@ export function presentationPhase(
 ): BroadcastScene {
   if (scene !== "victory") return scene;
   if (elapsed < 2500) return "victory";
-  if (elapsed < 4000) return "bracket";
-  if (elapsed < 7800) return "leaderboard";
+  if (elapsed < VICTORY_LEADERBOARD_START_MS) return "bracket";
+  if (elapsed < VICTORY_LEADERBOARD_END_MS) return "leaderboard";
   return championship ? "awards" : "bracket";
 }
