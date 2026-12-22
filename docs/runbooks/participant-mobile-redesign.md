@@ -133,3 +133,18 @@ events. The existing responsive test captures the legend separately at 320, 375,
 Passed lint, formatting, typecheck, build, 185 unit tests and 32 participant browser
 tests. The final readability adjustment also passed the five responsive tournament
 checks. [Updated legend preview](../evidence/participant-mobile/tournament-legend-390.png).
+
+## Follow-up — matching bracket footer
+
+The bracket footer and legend now share `CornerLandscape` (renamed from
+`LegendLandscape`), including the same uniformly scaled pines and snowfield.
+The bracket's decoration sits in an isolated frame outside the horizontal scroll
+container, keeping its corners visible during exploration. The existing canvas
+remains at z-index 1 above the decorative layer; round labels receive the same
+cream halo as legend copy. Match geometry, connectors and scrolling behavior are
+unchanged. The existing five-width responsive test captures the footer separately.
+
+Visually reviewed 320, 375, 390, 430 and 1200 px. Passed lint, formatting, typecheck,
+build, 185 unit tests and 32 participant browser tests, including connector
+attachment, live corrections and scroll retention for 16- and 25-person brackets.
+[Updated bracket footer](../evidence/participant-mobile/bracket-footer-390.png).

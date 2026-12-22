@@ -2,11 +2,10 @@ import type { EditionSnapshot } from "@derby/contracts/tournament";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FocusPanel } from "./admin-ui.js";
 import {
+  CornerLandscape,
   GoldTrophy,
-  LegendLandscape,
   ParticipantIcon,
   TournamentLandscape,
-  WinterScene,
 } from "./participant-art.js";
 import {
   participantBracketLayout,
@@ -154,108 +153,112 @@ export function ParticipantBracket({
             <span aria-hidden="true">↔</span> Desliza el cuadro para explorar
             los cruces
           </p>
-          <section
-            className="participant-bracket-viewport"
-            ref={viewport}
-            aria-label="Cuadro del torneo; desplazamiento horizontal"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need native arrow-key horizontal scrolling.
-            tabIndex={0}
-          >
-            <div
-              className="participant-bracket-canvas"
-              style={{ width: layout.width, height: layout.height }}
+          <div className="participant-bracket-frame">
+            <section
+              className="participant-bracket-viewport"
+              ref={viewport}
+              aria-label="Cuadro del torneo; desplazamiento horizontal"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need native arrow-key horizontal scrolling.
+              tabIndex={0}
             >
-              <svg
-                className="participant-bracket-connectors"
-                width={layout.width}
-                height={layout.height}
-                viewBox={`0 0 ${layout.width} ${layout.height}`}
-                aria-hidden="true"
+              <div
+                className="participant-bracket-canvas"
+                style={{ width: layout.width, height: layout.height }}
               >
-                {layout.edges.map((e) => (
-                  <path
-                    key={e.key}
-                    data-feeder={e.from.key}
-                    data-destination={e.to.key}
-                    className={
-                      highlight && route.confirmed.has(e.key)
-                        ? "route-confirmed"
-                        : highlight && route.possible.has(e.key)
-                          ? "route-possible"
-                          : ""
-                    }
-                    d={participantConnector(e.from, e.to)}
-                  />
+                <svg
+                  className="participant-bracket-connectors"
+                  width={layout.width}
+                  height={layout.height}
+                  viewBox={`0 0 ${layout.width} ${layout.height}`}
+                  aria-hidden="true"
+                >
+                  {layout.edges.map((e) => (
+                    <path
+                      key={e.key}
+                      data-feeder={e.from.key}
+                      data-destination={e.to.key}
+                      className={
+                        highlight && route.confirmed.has(e.key)
+                          ? "route-confirmed"
+                          : highlight && route.possible.has(e.key)
+                            ? "route-possible"
+                            : ""
+                      }
+                      d={participantConnector(e.from, e.to)}
+                    />
+                  ))}
+                </svg>
+                {layout.headings.map((h) => (
+                  <div
+                    className="participant-bracket-stage"
+                    key={h.key}
+                    style={{ top: h.y }}
+                  >
+                    {h.label}
+                  </div>
                 ))}
-              </svg>
-              {layout.headings.map((h) => (
-                <div
-                  className="participant-bracket-stage"
-                  key={h.key}
-                  style={{ top: h.y }}
-                >
-                  {h.label}
-                </div>
-              ))}
-              {layout.nodes.map((node) => (
-                <button
-                  type="button"
-                  key={node.key}
-                  ref={node.final ? final : undefined}
-                  data-race-id={node.match?.id}
-                  data-bye={node.participantId}
-                  data-node-key={node.key}
-                  className={`participant-tree-card ${node.final ? "participant-tree-final" : ""} ${highlight && route.cards.has(node.key) ? "route-card" : ""}`}
-                  style={{
-                    left: node.x,
-                    top: node.y,
-                    width: node.width,
-                    height: node.height,
-                  }}
-                  onClick={() => setSelected(node.key)}
-                  aria-label={
-                    node.match
-                      ? `C${node.match.id} · ${participantRaceStatus[node.match.status]} · ${slotName(node.match.a)} contra ${slotName(node.match.b)}`
-                      : `${name(node.participantId)} · Pase directo`
-                  }
-                >
-                  {node.final && (
-                    <span className="participant-final-honor">
-                      <GoldTrophy />
-                      <span className="eyebrow">
-                        {champion ? "CAMPEÓN DE CARRERAS" : "LA GRAN FINAL"}
+                {layout.nodes.map((node) => (
+                  <button
+                    type="button"
+                    key={node.key}
+                    ref={node.final ? final : undefined}
+                    data-race-id={node.match?.id}
+                    data-bye={node.participantId}
+                    data-node-key={node.key}
+                    className={`participant-tree-card ${node.final ? "participant-tree-final" : ""} ${highlight && route.cards.has(node.key) ? "route-card" : ""}`}
+                    style={{
+                      left: node.x,
+                      top: node.y,
+                      width: node.width,
+                      height: node.height,
+                    }}
+                    onClick={() => setSelected(node.key)}
+                    aria-label={
+                      node.match
+                        ? `C${node.match.id} · ${participantRaceStatus[node.match.status]} · ${slotName(node.match.a)} contra ${slotName(node.match.b)}`
+                        : `${name(node.participantId)} · Pase directo`
+                    }
+                  >
+                    {node.final && (
+                      <span className="participant-final-honor">
+                        <GoldTrophy />
+                        <span className="eyebrow">
+                          {champion ? "CAMPEÓN DE CARRERAS" : "LA GRAN FINAL"}
+                        </span>
+                        <strong>
+                          {champion?.displayName ?? "El título espera"}
+                        </strong>
                       </span>
-                      <strong>
-                        {champion?.displayName ?? "El título espera"}
-                      </strong>
-                    </span>
-                  )}
-                  {node.match ? (
-                    <>
-                      <span className="participant-tree-ribbon">
-                        <span>C{node.match.id}</span>
-                        <span>{participantRaceStatus[node.match.status]}</span>
-                      </span>
-                      {entrants(node.match)}
-                    </>
-                  ) : (
-                    <>
-                      <span className="participant-tree-ribbon">
-                        Pase directo
-                      </span>
-                      <span className="participant-tree-entrant">
-                        <span>{name(node.participantId)}</span>
-                        {node.participantId === participantId && (
-                          <small className="participant-tree-you">TÚ</small>
-                        )}
-                      </span>
-                    </>
-                  )}
-                </button>
-              ))}
-            </div>
-            <WinterScene />
-          </section>
+                    )}
+                    {node.match ? (
+                      <>
+                        <span className="participant-tree-ribbon">
+                          <span>C{node.match.id}</span>
+                          <span>
+                            {participantRaceStatus[node.match.status]}
+                          </span>
+                        </span>
+                        {entrants(node.match)}
+                      </>
+                    ) : (
+                      <>
+                        <span className="participant-tree-ribbon">
+                          Pase directo
+                        </span>
+                        <span className="participant-tree-entrant">
+                          <span>{name(node.participantId)}</span>
+                          {node.participantId === participantId && (
+                            <small className="participant-tree-you">TÚ</small>
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </section>
+            <CornerLandscape />
+          </div>
           <div className="participant-bracket-legend">
             <dl>
               <div>
@@ -289,7 +292,7 @@ export function ParticipantBracket({
                 ? " Pase directo: avance sin carrera."
                 : ""}
             </p>
-            <LegendLandscape />
+            <CornerLandscape />
           </div>
         </>
       )}

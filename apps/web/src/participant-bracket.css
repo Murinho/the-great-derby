@@ -96,6 +96,10 @@
   margin-right: 6px;
   font-size: 18px;
 }
+.participant-bracket-frame {
+  position: relative;
+  isolation: isolate;
+}
 .participant-bracket-viewport {
   position: relative;
   padding: 0;
@@ -111,10 +115,6 @@
   position: relative;
   z-index: 1;
   margin-inline: auto;
-}
-.participant-bracket-viewport > .participant-winter {
-  height: 56px;
-  opacity: 0.75;
 }
 .participant-bracket-connectors {
   position: absolute;
@@ -267,6 +267,7 @@
   z-index: 1;
   margin: 0;
 }
+.participant-bracket-stage,
 .participant-bracket-legend :is(dl, p) {
   text-shadow:
     -1px -1px 0 var(--participant-card),
@@ -305,26 +306,31 @@
   z-index: 1;
   margin: 12px 0 0;
 }
-.participant-legend-landscape {
+.participant-corner-landscape {
   position: absolute;
   z-index: 0;
   inset: auto 0 0;
   height: 88px;
   pointer-events: none;
 }
-.participant-legend-pines {
+.participant-bracket-frame > .participant-corner-landscape {
+  inset: auto 1px 1px;
+  overflow: hidden;
+  border-radius: 0 0 var(--participant-radius) var(--participant-radius);
+}
+.participant-corner-pines {
   position: absolute;
   bottom: 0;
   width: 82px;
   height: 82px;
 }
-.participant-legend-pines.is-left {
+.participant-corner-pines.is-left {
   left: 0;
 }
-.participant-legend-pines.is-right {
+.participant-corner-pines.is-right {
   right: 0;
 }
-.participant-legend-snow {
+.participant-corner-snow {
   position: absolute;
   inset: auto 0 0;
   width: 100%;

@@ -1046,7 +1046,7 @@ function PlayerWorkspace({
         />
       ) : (
         <div
-          className={`prediction-page${tab === "predict" ? " participant-betting" : ""}`}
+          className={`prediction-page${tab === "predict" ? " participant-betting" : tab === "leaderboard" ? " participant-classification" : ""}`}
         >
           {tab === "predict" && (
             <h2 className="participant-page-title">Apuestas</h2>
@@ -1096,6 +1096,7 @@ function PlayerWorkspace({
                   <Champions state={state.data.state} />
                 )}
                 <Leaderboard
+                  participantView
                   state={state.data.state}
                   ownId={person.data.identity.id}
                 />

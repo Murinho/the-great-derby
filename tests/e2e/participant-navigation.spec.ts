@@ -120,7 +120,11 @@ test("participant tabs keep profile separate and show champions only on authorit
     await page
       .locator(".prediction-page > section")
       .evaluateAll((sections) => sections.map((s) => s.className)),
-  ).toEqual(["champions", "leaderboard"]);
+  ).toEqual([
+    "champions",
+    "leaderboard participant-leaderboard",
+    "statistics-summary participant-statistics",
+  ]);
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(

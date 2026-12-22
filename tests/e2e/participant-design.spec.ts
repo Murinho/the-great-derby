@@ -99,6 +99,11 @@ for (const width of [320, 375, 390, 430, 1200]) {
     await page.locator(".participant-bracket-intro").screenshot({
       path: info.outputPath(`tournament-intro-${width}.png`),
     });
+    await page
+      .locator(".participant-bracket-frame > .participant-corner-landscape")
+      .screenshot({
+        path: info.outputPath(`bracket-footer-${width}.png`),
+      });
     await page.locator(".participant-bracket-legend").screenshot({
       path: info.outputPath(`tournament-legend-${width}.png`),
     });
