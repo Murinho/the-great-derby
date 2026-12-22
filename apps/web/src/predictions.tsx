@@ -24,7 +24,7 @@ import {
   movementPresentation,
   predictionNet,
 } from "./lib/balance-history.js";
-import { bettingView, previousBettingSummary } from "./lib/betting-view.js";
+import { bettingView } from "./lib/betting-view.js";
 import { coins } from "./lib/coins.js";
 import { request } from "./lib/http.js";
 import { monotonic } from "./lib/synchronization.js";
@@ -1144,7 +1144,6 @@ function ParticipantBetting({
   fresh: boolean;
 }) {
   const view = bettingView(state, person);
-  const previous = previousBettingSummary(state, person);
   const current =
     view.kind === "current"
       ? view.match
@@ -1158,11 +1157,6 @@ function ParticipantBetting({
   if (current)
     return (
       <>
-        {previous?.kind === "summary" && (
-          <section className="betting-space">
-            <BettingSummary summary={previous} showWaiting={false} />
-          </section>
-        )}
         {/* Keep draft inputs mounted across a split public/private refresh,
             while withholding any mixed-version financial presentation. */}
         <div hidden={view.kind === "updating"}>

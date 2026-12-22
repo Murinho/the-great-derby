@@ -228,6 +228,52 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
   });
 });
 
+for (const outcome of ["won", "lost", "voided", "no-bet"] as const) {
+  test(`opening a new betting window clears the previous ${outcome} summary`, async ({
+    page,
+  }) => {
+    const f = await fixture(page);
+    if (outcome === "no-bet") f.person.betHistory = [];
+    else {
+      f.bet.status = outcome;
+      f.bet.payout =
+        outcome === "won" ? "400" : outcome === "lost" ? "0" : f.bet.amount;
+    }
+    await f.open();
+    const card = page.getByRole("article", {
+      name: "Resumen de la carrera anterior",
+    });
+    await expect(card).toHaveClass(
+      `betting-summary betting-summary-${outcome}`,
+    );
+    await expect(page.locator(".betting-wait-strip")).toBeVisible();
+
+    f.match.status = "locked";
+    f.next.status = "betting_open";
+    f.state.currentMatch = f.next;
+    await f.refresh();
+
+    const amount = page.getByLabel("Cantidad (DC)", { exact: true });
+    const previous = page.locator(
+      ".betting-summary, .betting-wait-strip, .betting-waiting",
+    );
+    await expect(amount).toBeVisible();
+    await expect(previous).toHaveCount(0);
+    await page.getByRole("button", { name: "Mi saldo", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Pronosticar", exact: true })
+      .click();
+    await expect(amount).toBeVisible();
+    await expect(previous).toHaveCount(0);
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Pronosticar", exact: true })
+      .click();
+    await expect(amount).toBeVisible();
+    await expect(previous).toHaveCount(0);
+  });
+}
+
 test("SSE preparation, opening, closing, replacement, reload, rollback and tournament completion", async ({
   page,
 }) => {
@@ -245,7 +291,7 @@ test("SSE preparation, opening, closing, replacement, reload, rollback and tourn
   for (const status of ["betting_open", "betting_closed", "repeat"] as const) {
     f.next.status = status;
     await f.refresh();
-    await expect(card).toContainText("Carrera 1");
+    await expect(card).toHaveCount(0);
     await expect(page.locator(".betting-wait-strip")).toHaveCount(0);
     if (status === "betting_open")
       await expect(
@@ -271,7 +317,7 @@ test("SSE preparation, opening, closing, replacement, reload, rollback and tourn
   f.next.result = null;
   f.state.currentMatch = f.next;
   await f.refresh();
-  await expect(card).toContainText("Carrera 1");
+  await expect(card).toHaveCount(0);
   f.next.status = "settled";
   f.next.result = {
     ...f.result,
@@ -368,13 +414,13 @@ test("official void, rescheduling and later forfeit retain a neutral refund", as
   });
   await f.open();
   const card = page.locator(".betting-summary");
-  await expect(card).toContainText("Carrera 1");
+  await expect(card).toHaveCount(0);
   await expect(page.locator(".prediction-card .outcome-badge")).toHaveText(
     "Anulado · Reembolsado",
   );
   f.next.status = "repeat";
   await f.refresh();
-  await expect(card).toContainText("Carrera 1");
+  await expect(card).toHaveCount(0);
   await expect(page.locator(".prediction-card .outcome-badge")).toHaveText(
     "Reembolsado",
   );
