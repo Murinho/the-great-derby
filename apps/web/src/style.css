@@ -91,6 +91,12 @@ button:disabled {
   opacity: 0.6;
   cursor: wait;
 }
+.auth-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
 form,
 aside {
   padding: 1rem;
@@ -104,6 +110,11 @@ fieldset {
 svg {
   max-width: 100%;
   height: auto;
+}
+.auth-logout-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
 }
 input:focus-visible,
 select:focus-visible,

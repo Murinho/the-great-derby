@@ -277,7 +277,7 @@ main:has(.participant-experience) {
   position: relative;
   margin: 24px 16px 0;
   padding: 0 8px 16px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .participant-session p {
   margin: 0 0 8px;
@@ -290,6 +290,15 @@ main:has(.participant-experience) {
   border-radius: 10px;
   background: transparent;
   color: var(--participant-text);
+}
+.participant-experience .participant-session .auth-logout {
+  gap: 12px;
+  padding: 8px 18px;
+  border-radius: 14px;
+  font-weight: 400;
+}
+.participant-session .auth-logout-icon {
+  color: var(--participant-gold-ink);
 }
 /* Reusable artwork: never receives pointer events or covers readable content. */
 .participant-winter {

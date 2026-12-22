@@ -108,8 +108,28 @@ export function AuthSurface({
   }
   const logoutControl = (
     <>
-      <button type="button" disabled={pending} onClick={logout}>
-        Cerrar sesión
+      <button
+        className="auth-logout"
+        type="button"
+        disabled={pending}
+        onClick={logout}
+      >
+        <svg
+          className="auth-logout-icon"
+          aria-hidden="true"
+          focusable="false"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 4H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5M9 12h13m-5-5 5 5-5 5" />
+        </svg>
+        <span>Cerrar sesión</span>
       </button>
       {error && (
         <>
