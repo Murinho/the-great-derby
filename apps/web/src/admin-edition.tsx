@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { AdminView } from "./admin-shell.js";
 import { compactRating, editionStatus, FocusPanel } from "./admin-ui.js";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { enrollmentRating } from "./lib/enrollment-rating.js";
 import { request } from "./lib/http.js";
 import {
@@ -300,7 +300,7 @@ function Enrollments({
     <>
       <div className="page-actions">
         <p>
-          La participación pertenece a esta edición. Edita nombres, personajes y
+          La participación pertenece a esta edición. Edita nombres, fotos y
           acceso en Participantes y cuentas.
         </p>
         {allowed && (
@@ -338,7 +338,7 @@ function Enrollments({
               <tr key={p.id}>
                 <td>
                   <div className="person-cell">
-                    <CharacterPreview value={p.character} />
+                    <ParticipantPhoto photo={p.photo} name={p.displayName} />
                     <div>
                       <strong>{p.displayName}</strong>
                       <small>

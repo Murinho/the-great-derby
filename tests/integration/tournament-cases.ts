@@ -20,7 +20,7 @@ import {
   type EditionCommand,
   EditionService,
 } from "../../apps/server/src/editions/service.js";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+const LEGACY_DRAWING = {};
 import {
   AdminSnapshot,
   EditionSnapshot,
@@ -80,7 +80,7 @@ export function registerTournamentCases(url: string | undefined) {
       pid = (
         await pool.query(
           "INSERT INTO participants(default_display_name,default_character) VALUES('Ficción A',$1) RETURNING id",
-          [DEFAULT_CHARACTER],
+          [LEGACY_DRAWING],
         )
       ).rows[0].id;
       const p = await identity("player", pid);
@@ -117,7 +117,7 @@ export function registerTournamentCases(url: string | undefined) {
             : (
                 await pool.query(
                   "INSERT INTO participants(default_display_name,default_character) VALUES($1,$2) RETURNING id",
-                  [`Ficción ${i}`, DEFAULT_CHARACTER],
+                  [`Ficción ${i}`, LEGACY_DRAWING],
                 )
               ).rows[0].id;
         await run(id, "roster.added", {
@@ -323,7 +323,7 @@ export function registerTournamentCases(url: string | undefined) {
         "UPDATE matches SET profile_a_snapshot=$2,profile_b_snapshot=$2 WHERE edition_id=$1",
         [
           previous,
-          { displayName: "Histórico congelado", character: DEFAULT_CHARACTER },
+          { displayName: "Histórico congelado", character: LEGACY_DRAWING },
         ],
       );
       const frozenMatches = (
@@ -338,7 +338,6 @@ export function registerTournamentCases(url: string | undefined) {
           expectedStateVersion: before.stateVersion,
           displayName: "Perfil compartido",
           nickname: "Nuevo apodo",
-          character: { ...DEFAULT_CHARACTER, uniform: "green" as const },
         };
       const command = {
         type: "roster.updated" as const,
@@ -354,13 +353,11 @@ export function registerTournamentCases(url: string | undefined) {
         expect(defaults).toMatchObject({
           defaultDisplayName: body.displayName,
           defaultNickname: body.nickname,
-          defaultCharacter: body.character,
         });
         const current = await state(selected);
         expect(current.participants.find((p) => p.id === pid)).toMatchObject({
           displayName: body.displayName,
           nickname: body.nickname,
-          character: body.character,
         });
         expect(current.tournament).toEqual(before.tournament);
         expect(BigInt(current.stateVersion)).toBe(
@@ -741,7 +738,7 @@ export function registerTournamentCases(url: string | undefined) {
       const previous = (await create(2025)).receipt.result.editionId;
       await pool.query(
         "INSERT INTO edition_participants(edition_id,participant_id,display_name,character,can_race,initial_rating,current_rating) VALUES($1,$2,'Historia ficticia',$3,true,1500,1600)",
-        [previous, pid, DEFAULT_CHARACTER],
+        [previous, pid, LEGACY_DRAWING],
       );
       await pool.query(
         "UPDATE editions SET status='completed',closed_at=now(),final_snapshot='{}' WHERE id=$1",
@@ -1169,7 +1166,7 @@ export function registerTournamentCases(url: string | undefined) {
             (sum, methods) => sum + Object.keys(methods ?? {}).length,
             0,
           ),
-        ).toBe(50);
+        ).toBe(53);
       } finally {
         await app.close();
       }

@@ -16,7 +16,7 @@ import {
   type EditionCommand,
   EditionService,
 } from "../../apps/server/src/editions/service.js";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+const LEGACY_DRAWING = {};
 export function registerRaceCases(url: string | undefined) {
   if (!url || !new URL(url).pathname.endsWith("_test"))
     throw new Error("Dedicated *_test required");
@@ -89,7 +89,7 @@ export function registerRaceCases(url: string | undefined) {
         const pid = (
           await pool.query(
             "INSERT INTO participants(default_display_name,default_character) VALUES($1,$2) RETURNING id",
-            [`Ficción M04 ${i}`, DEFAULT_CHARACTER],
+            [`Ficción M04 ${i}`, LEGACY_DRAWING],
           )
         ).rows[0].id as number;
         owners.push({ id: pid, token: await account("player", pid) });

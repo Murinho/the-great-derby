@@ -1,3 +1,4 @@
+import { withoutLegacyDrawings } from "../participants/photo-representation.js";
 import { createHash, randomInt } from "node:crypto";
 import {
   ELO_DEFAULT,
@@ -5,7 +6,6 @@ import {
   ELO_RULES_VERSION,
   ELO_SCALE,
 } from "@derby/contracts";
-import { Character } from "@derby/contracts/auth";
 import {
   type AddRosterInput,
   AdminSnapshot,
@@ -157,7 +157,7 @@ export class EditionService {
     readonly pool: pg.Pool,
     readonly clock: () => Date = () => new Date(),
   ) {}
-  private publish(event: StateChanged) {
+  publish(event: StateChanged) {
     for (const listener of this.listeners) {
       try {
         listener(event);
@@ -487,20 +487,19 @@ export class EditionService {
           await this.validateRating(c, e, b);
           const p = (
             await c.query(
-              "SELECT default_display_name,default_nickname,default_character FROM participants WHERE id=$1 FOR SHARE",
+              "SELECT default_display_name,default_nickname FROM participants WHERE id=$1 FOR SHARE",
               [b.participantId],
             )
           ).rows[0];
           if (!p) throw new AuthError(404, "RESOURCE_NOT_FOUND");
           await invalidateBracket(c, id);
           await c.query(
-            "INSERT INTO edition_participants(edition_id,participant_id,display_name,nickname,character,can_race,can_bet,initial_rating,rating_source,rating_source_edition_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            "INSERT INTO edition_participants(edition_id,participant_id,display_name,nickname,can_race,can_bet,initial_rating,rating_source,rating_source_edition_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
             [
               id,
               b.participantId,
               p.default_display_name,
               p.default_nickname,
-              p.default_character,
               b.canRace,
               b.canBet,
               b.initialRating,
@@ -523,8 +522,7 @@ export class EditionService {
           if (
             command.type === "roster.updated" &&
             (command.body.displayName !== undefined ||
-              command.body.nickname !== undefined ||
-              command.body.character !== undefined)
+              command.body.nickname !== undefined)
           ) {
             const current = (await roster(c, id)).find(
               (p) => p.participant_id === pid,
@@ -535,9 +533,6 @@ export class EditionService {
               defaultDisplayName: body.displayName ?? current.display_name,
               defaultNickname:
                 body.nickname === undefined ? current.nickname : body.nickname,
-              defaultCharacter: Character.parse(
-                body.character ?? current.character,
-              ),
             });
           }
           const p = (await roster(c, id, true)).find(
@@ -580,13 +575,12 @@ export class EditionService {
               await invalidateBracket(c, id);
           }
           await c.query(
-            "UPDATE edition_participants SET display_name=$3,nickname=$4,character=$5,can_race=$6,can_bet=$7,initial_rating=$8,rating_source=$9,rating_source_edition_id=$10,updated_at=now() WHERE edition_id=$1 AND participant_id=$2",
+            "UPDATE edition_participants SET display_name=$3,nickname=$4,can_race=$5,can_bet=$6,initial_rating=$7,rating_source=$8,rating_source_edition_id=$9,updated_at=now() WHERE edition_id=$1 AND participant_id=$2",
             [
               id,
               pid,
               b.displayName ?? p.display_name,
               b.nickname === undefined ? p.nickname : b.nickname,
-              b.character ?? p.character,
               next.can_race,
               next.can_bet,
               next.initial_rating,
@@ -907,7 +901,9 @@ export class EditionService {
     const ranking = await currentRanking(c, id);
     const liveStatistics = await statistics(c, e);
     const frozen =
-      e.status === "completed" ? FinalSnapshot.parse(e.final_snapshot) : null;
+      e.status === "completed"
+        ? FinalSnapshot.parse(withoutLegacyDrawings(e.final_snapshot))
+        : null;
     const ordered = tournament.rounds.flatMap((r) => r.matches);
     const state = EditionSnapshot.parse({
       editionId: id,
@@ -958,6 +954,14 @@ export class EditionService {
       leaderboard: frozen?.leaderboard ?? liveStatistics.leaderboard,
       runnerStatistics: frozen?.finalRatings ?? liveStatistics.runnerStatistics,
     });
+    // Photos remain current presentation data even for completed editions.
+    const photos = new Map(
+      people.map((p) => [p.participant_id, participantDTO(p).photo]),
+    );
+    state.participants = state.participants.map((p) => ({
+      ...p,
+      photo: photos.get(p.id) ?? null,
+    }));
     if (!admin) return state;
     const preparing = e.status === "draft" || e.status === "prepared",
       valid = validBracket(

@@ -1,107 +1,14 @@
-import { Character, DEFAULT_CHARACTER } from "@derby/contracts/auth";
-
-/** Catalog-driven portrait for distance viewing. Uses the same versioned layers
- * and fallback as CharacterPreview; no remote photos or invented identity. */
+import { ParticipantPhoto } from "./participant-photo.js";
+import type { Photo } from "@derby/contracts/auth";
+import type { z } from "zod";
 export function BroadcastPortrait({
-  value,
+  photo,
   name,
 }: {
-  value: unknown;
+  photo: z.infer<typeof Photo> | null;
   name: string;
 }) {
-  const parsed = Character.safeParse(value),
-    c = parsed.success ? parsed.data : DEFAULT_CHARACTER;
-  const skin = c.skin === "deep" ? "#8e5c43" : "#e6b18c";
-  const uniform = c.uniform === "green" ? "#245848" : "#8e2d38";
-  const hair = c.hairColor === "black" ? "#222524" : "#66412c";
-  return (
-    <svg
-      className="tv-portrait"
-      role="img"
-      aria-label={`Personaje de ${name}`}
-      viewBox="0 0 320 370"
-    >
-      <title>{name} · Jinete del catálogo 1</title>
-      <path
-        d="M45 370Q38 270 90 249L139 231H187L238 248Q288 265 282 370Z"
-        fill={uniform}
-        stroke="#d4af67"
-        strokeWidth="2"
-      />
-      <path d="M104 258L159 350 210 258 187 240H139Z" fill="#efe0ba" />
-      <path
-        d="M141 201V249Q161 268 183 247V196"
-        fill={skin}
-        stroke="#82563d"
-        strokeWidth="2"
-      />
-      {c.hair === "short" && (
-        <path
-          d="M88 109Q70 126 88 177L78 239Q115 269 141 220H190Q239 251 241 223L218 164Q245 90 191 68Z"
-          fill={hair}
-          stroke="#d4af67"
-          strokeWidth="1"
-        />
-      )}
-      <ellipse cx="102" cy="157" rx="12" ry="19" fill={skin} />
-      <ellipse cx="215" cy="157" rx="12" ry="19" fill={skin} />
-      <path
-        d="M101 107Q153 61 213 106L212 173Q208 219 164 231Q118 217 104 174Z"
-        fill={skin}
-        stroke="#82563d"
-        strokeWidth="2"
-      />
-      <path
-        d="M109 139Q124 130 139 138M176 138Q190 129 204 139"
-        fill="none"
-        stroke={hair}
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M111 150Q124 141 138 151M178 151Q190 141 202 151"
-        fill="none"
-        stroke="#3d3026"
-        strokeWidth="3"
-      />
-      <ellipse cx="126" cy="151" rx="4" ry="6" fill="#302d23" />
-      <ellipse cx="188" cy="151" rx="4" ry="6" fill="#302d23" />
-      <path
-        d="M156 150L150 177 165 179M141 197Q159 207 180 194"
-        fill="none"
-        stroke="#925e45"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      {c.hair === "short" && (
-        <path
-          d="M99 133Q103 89 155 89L213 102 215 133Q188 122 177 102Q138 128 99 133Z"
-          fill={hair}
-        />
-      )}
-      {c.hat === "helmet" && (
-        <g fill={uniform} stroke="#d4af67" strokeWidth="2">
-          <path d="M86 112Q87 43 156 39Q224 40 232 109L196 97 130 105Z" />
-          <path d="M86 111Q159 80 239 108L219 126Q153 102 86 119Z" />
-          <path d="M157 40Q135 67 139 100" fill="none" />
-        </g>
-      )}
-      <path
-        d="M91 268L116 297 95 369M233 268L210 297 230 369"
-        fill="none"
-        stroke="#d4af67"
-        strokeWidth="2"
-      />
-      <path d="M152 289L166 314 151 338 137 313Z" fill={uniform} />
-      {c.accessories.includes("scarf") && (
-        <path
-          d="M132 243Q159 258 189 241L193 255 168 266 184 313 167 325 150 266 131 256Z"
-          fill="#c45542"
-          stroke="#d4af67"
-        />
-      )}
-    </svg>
-  );
+  return <ParticipantPhoto className="tv-portrait" photo={photo} name={name} />;
 }
 export function DerbyCrest() {
   return (

@@ -1,3 +1,7 @@
+import {
+  photoDTO,
+  withoutLegacyDrawings,
+} from "../participants/photo-representation.js";
 import type { SessionDTO } from "@derby/contracts/auth";
 import type pg from "pg";
 import { tokenDigest } from "../auth/credentials.js";
@@ -24,7 +28,7 @@ export interface RosterRow {
   participant_id: number;
   display_name: string;
   nickname: string | null;
-  character: unknown;
+  photo_key?: string | null;
   can_race: boolean;
   can_bet: boolean;
   initial_rating: string | null;
@@ -84,18 +88,34 @@ export async function edition(c: pg.PoolClient, id: number, lock = false) {
 export async function roster(c: pg.PoolClient, id: number, lock = false) {
   return (
     await c.query<RosterRow>(
-      `SELECT * FROM edition_participants WHERE edition_id=$1 ORDER BY participant_id${lock ? " FOR UPDATE" : ""}`,
+      `SELECT ep.*, p.photo_key FROM edition_participants ep JOIN participants p ON p.id=ep.participant_id WHERE edition_id=$1 ORDER BY participant_id${lock ? " FOR UPDATE OF ep" : ""}`,
       [id],
     )
   ).rows;
 }
 export async function bracket(c: pg.PoolClient, id: number, lock = false) {
-  return (
+  const rows = (
     await c.query<MatchRow>(
       `SELECT * FROM matches WHERE edition_id=$1 ORDER BY id${lock ? " FOR UPDATE" : ""}`,
       [id],
     )
   ).rows;
+  const photos = new Map(
+    (await roster(c, id)).map((p) => [
+      p.participant_id,
+      photoDTO(p.participant_id, p.photo_key),
+    ]),
+  );
+  const profile = (value: unknown) => {
+    const clean = withoutLegacyDrawings(value);
+    if (!clean || typeof clean !== "object" || !("id" in clean)) return clean;
+    return { ...clean, photo: photos.get(Number(clean.id)) ?? null };
+  };
+  return rows.map((m) => ({
+    ...m,
+    profile_a_snapshot: profile(m.profile_a_snapshot),
+    profile_b_snapshot: profile(m.profile_b_snapshot),
+  }));
 }
 export async function sceneVersion(
   c: pg.PoolClient,

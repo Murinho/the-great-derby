@@ -109,7 +109,8 @@ export const participants = pgTable(
       length: 80,
     }).notNull(),
     defaultNickname: varchar("default_nickname", { length: 40 }),
-    defaultCharacter: jsonb("default_character").notNull(),
+    defaultCharacter: jsonb("default_character").notNull().default({}),
+    photoKey: uuid("photo_key"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -254,7 +255,7 @@ export const editionParticipants = pgTable(
     participantId: integer("participant_id").notNull(),
     displayName: varchar("display_name", { length: 80 }).notNull(),
     nickname: varchar("nickname", { length: 40 }),
-    character: jsonb("character").notNull(),
+    character: jsonb("character").notNull().default({}),
     canRace: boolean("can_race").notNull().default(false),
     canBet: boolean("can_bet").notNull().default(false),
     initialRating: numeric("initial_rating", { precision: 20, scale: 12 }),
@@ -960,5 +961,19 @@ export const broadcastState = pgTable(
       "ck_broadcast_state_scope",
       sql`(attempt_id IS NULL AND settlement_revision_id IS NULL) OR match_id IS NOT NULL`,
     ),
+  ],
+);
+
+// Registry includes pending/unreferenced files so cleanup survives process failures.
+export const participantPhotoFiles = pgTable(
+  "participant_photo_files",
+  {
+    key: uuid("key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "pk_participant_photo_files", columns: [table.key] }),
   ],
 );

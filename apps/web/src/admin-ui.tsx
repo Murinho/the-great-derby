@@ -35,6 +35,33 @@ export function FocusPanel({
       ref={ref}
       aria-labelledby={id}
       className="focus-panel"
+      onKeyDown={(e) => {
+        // Wrap keyboard focus explicitly at the panel boundary; nested photo
+        // dialogs retain their own native focus scope.
+        if (
+          e.key !== "Tab" ||
+          (e.target as HTMLElement).closest("dialog") !== e.currentTarget
+        )
+          return;
+        const controls = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>(
+            "button,input,select,textarea,a[href],[tabindex]",
+          ),
+        ).filter(
+          (el) =>
+            !el.matches(":disabled,[hidden],[tabindex='-1']") &&
+            el.getClientRects().length > 0,
+        );
+        const first = controls[0],
+          last = controls.at(-1);
+        if (e.shiftKey && e.target === first && last) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && e.target === last && first) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         if (!blocked) onClose();

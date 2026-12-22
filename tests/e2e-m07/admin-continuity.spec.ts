@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+
 import type { AdminSnapshot } from "../../packages/contracts/src/tournament.js";
 
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
@@ -49,7 +49,7 @@ async function fixture(page: Page, year: number, start = true) {
     const person = await post("/api/admin/participants", {
       defaultDisplayName: `Ensayo de controles ${year} ${i}`,
       defaultNickname: null,
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: code,
       pin: "000042",
     });

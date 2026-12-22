@@ -29,6 +29,13 @@
       "when": 1797880243914,
       "tag": "0003_busy_red_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797909088249,
+      "tag": "0004_participant_photos",
+      "breakpoints": true
     }
   ]
 }

@@ -14,22 +14,20 @@ export async function updateParticipantProfile(
     await c.query<{
       default_display_name: string;
       default_nickname: string | null;
-      default_character: unknown;
     }>(
-      "SELECT default_display_name,default_nickname,default_character FROM participants WHERE id=$1 FOR UPDATE",
+      "SELECT default_display_name,default_nickname FROM participants WHERE id=$1 FOR UPDATE",
       [participantId],
     )
   ).rows[0];
   if (!current) throw new AuthError(404, "RESOURCE_NOT_FOUND");
   await c.query(
-    "UPDATE participants SET default_display_name=$2,default_nickname=$3,default_character=$4,updated_at=now() WHERE id=$1",
+    "UPDATE participants SET default_display_name=$2,default_nickname=$3,updated_at=now() WHERE id=$1",
     [
       participantId,
       patch.defaultDisplayName ?? current.default_display_name,
       patch.defaultNickname === undefined
         ? current.default_nickname
         : patch.defaultNickname,
-      patch.defaultCharacter ?? current.default_character,
     ],
   );
 }

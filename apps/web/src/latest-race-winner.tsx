@@ -1,5 +1,5 @@
 import type { EditionSnapshot } from "@derby/contracts/tournament";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { latestFinalizedRace, winnerPresentation } from "./lib/race-result.js";
 
 export function LatestRaceWinner({ state }: { state: EditionSnapshot }) {
@@ -21,7 +21,7 @@ export function WinnerCard({
       aria-label="Último ganador"
     >
       <span className="latest-winner-avatar">
-        <CharacterPreview value={winner.character} />
+        <ParticipantPhoto photo={winner.photo} name={winner.displayName} />
       </span>
       <div className="latest-winner-body">
         <div className="latest-winner-identity">

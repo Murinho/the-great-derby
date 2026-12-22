@@ -8,7 +8,7 @@ import {
 import { attemptPhase } from "@derby/domain";
 import { useEffect, useState } from "react";
 import { FocusPanel } from "./admin-ui.js";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { LatestRaceWinner, WinnerCard } from "./latest-race-winner.js";
 import { latestFinalizedRace } from "./lib/race-result.js";
 import type { EditionCommandController } from "./lib/tournament.js";
@@ -91,7 +91,9 @@ export function RaceResult({
         Resultado provisional · Pendiente de confirmación
       </p>
       <div className="winner-ribbon">
-        {winner && <CharacterPreview value={winner.character} />}
+        {winner && (
+          <ParticipantPhoto photo={winner.photo} name={winner.displayName} />
+        )}
         <h3>{winner?.displayName} · Ganador propuesto</h3>
       </div>
       <dl className="result-facts">
@@ -400,7 +402,10 @@ export function RaceLifecycle({
                             checked={winner === p.id}
                             onChange={() => setWinner(p.id)}
                           />
-                          <CharacterPreview value={p.character} />
+                          <ParticipantPhoto
+                            photo={p.photo}
+                            name={p.displayName}
+                          />
                           <strong>{p.displayName}</strong>
                         </label>
                       )

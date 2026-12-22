@@ -3,7 +3,7 @@ import type {
   EditionSnapshot,
 } from "@derby/contracts/tournament";
 import type { z } from "zod";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { GoldTrophy } from "./participant-art.js";
 import { StatisticIcon } from "./participant-statistic-icon.js";
 import "./recovery.css";
@@ -162,10 +162,18 @@ export function Leaderboard({
                             className="participant-rank-avatar"
                             aria-hidden="true"
                           >
-                            <CharacterPreview value={p?.character} />
+                            <ParticipantPhoto
+                              photo={p?.photo}
+                              name={p?.displayName}
+                            />
                           </span>
                         ) : (
-                          p && <CharacterPreview value={p.character} />
+                          p && (
+                            <ParticipantPhoto
+                              photo={p.photo}
+                              name={p.displayName}
+                            />
+                          )
                         )}
                         <span>
                           <strong>{r.displayName}</strong>
@@ -258,7 +266,7 @@ export function Champions({ state }: { state: EditionSnapshot }) {
       const p = state.participants.find((p) => p.id === id);
       return p ? (
         <div className="champion-person" key={id}>
-          <CharacterPreview value={p.character} />
+          <ParticipantPhoto photo={p.photo} name={p.displayName} />
           <h3>{p.displayName}</h3>
         </div>
       ) : null;

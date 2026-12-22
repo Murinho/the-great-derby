@@ -138,7 +138,7 @@ function TVLeaderboard({
               </strong>
               <span className="tv-ranking-person">
                 {p && (
-                  <BroadcastPortrait value={p.character} name={p.displayName} />
+                  <BroadcastPortrait photo={p.photo} name={p.displayName} />
                 )}
                 <b>{row.displayName}</b>
               </span>
@@ -211,7 +211,7 @@ function TVAwards({
         <h2>Doble Corona</h2>
         {p && (
           <>
-            <BroadcastPortrait value={p.character} name={p.displayName} />
+            <BroadcastPortrait photo={p.photo} name={p.displayName} />
             <p
               className="tv-ribbon"
               style={{
@@ -242,7 +242,7 @@ function TVAwards({
               .filter((p) => !!p)
               .map((p) => (
                 <div key={p.id}>
-                  <BroadcastPortrait value={p.character} name={p.displayName} />
+                  <BroadcastPortrait photo={p.photo} name={p.displayName} />
                   <p
                     className="tv-ribbon"
                     style={{
@@ -368,7 +368,7 @@ export function BroadcastRenderer({
                         key={p.id}
                       >
                         <BroadcastPortrait
-                          value={p.character}
+                          photo={p.photo}
                           name={p.displayName}
                         />
                         <div className="tv-nameplate">
@@ -497,7 +497,7 @@ export function BroadcastRenderer({
           ) : scene === "victory" && winner ? (
             <div className="tv-victory">
               <BroadcastPortrait
-                value={winner.character}
+                photo={winner.photo}
                 name={winner.displayName}
               />
               <div>

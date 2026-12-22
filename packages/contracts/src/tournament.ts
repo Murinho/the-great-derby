@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Character, ProfileInput } from "./auth.js";
+import { Photo, ProfileInput } from "./auth.js";
 import { ELO_K, ELO_MAX, ELO_MIN } from "./elo-policy.js";
 import {
   Coins,
@@ -120,14 +120,12 @@ export const RosterPatch = z
     ratingSourceEditionId: Id.nullable().optional(),
     displayName: DisplayName.optional(),
     nickname: Nickname.optional(),
-    character: Character.optional(),
   })
   .refine((v) => Object.keys(v).length > 1);
 export const EditionProfilePatch = z
   .strictObject({
     displayName: DisplayName.optional(),
     nickname: Nickname.optional(),
-    character: Character.optional(),
   })
   .refine((v) => Object.keys(v).length > 0);
 export const OrderInput = z.strictObject({
@@ -161,7 +159,7 @@ export const PublicParticipant = z.strictObject({
   id: Id,
   displayName: DisplayName,
   nickname: Nickname,
-  character: Character,
+  photo: Photo.nullable().default(null),
   canRace: z.boolean(),
   canBet: z.boolean(),
   rating: Elo.nullable(),

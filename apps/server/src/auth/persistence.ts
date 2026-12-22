@@ -1,7 +1,6 @@
+import { photoDTO } from "../participants/photo-representation.js";
 import {
   AccountDTO,
-  Character,
-  DEFAULT_CHARACTER,
   ParticipantDTO,
   type SessionDTO,
 } from "@derby/contracts/auth";
@@ -55,7 +54,7 @@ export function accountDTO(a: AccountRow) {
 }
 export async function directory(c: pg.PoolClient, digest?: Buffer) {
   const result = await c.query(
-    `SELECT p.id,p.default_display_name,p.default_nickname,p.default_character,a.id AS account_id,a.role,a.disabled_at FROM participants p LEFT JOIN accounts a ON a.participant_id=p.id ${digest ? "WHERE a.access_code_digest=$1" : ""} ORDER BY p.id`,
+    `SELECT p.id,p.default_display_name,p.default_nickname,p.photo_key,a.id AS account_id,a.role,a.disabled_at FROM participants p LEFT JOIN accounts a ON a.participant_id=p.id ${digest ? "WHERE a.access_code_digest=$1" : ""} ORDER BY p.id`,
     digest ? [digest] : [],
   );
   return result.rows.map((p) =>
@@ -63,9 +62,7 @@ export async function directory(c: pg.PoolClient, digest?: Buffer) {
       id: p.id,
       defaultDisplayName: p.default_display_name,
       defaultNickname: p.default_nickname,
-      defaultCharacter: Character.safeParse(p.default_character).success
-        ? p.default_character
-        : DEFAULT_CHARACTER,
+      photo: photoDTO(p.id, p.photo_key),
       account: p.account_id
         ? {
             id: p.account_id,

@@ -1,0 +1,205 @@
+.participant-photo {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid #b59b61;
+  background: #e9e2d1;
+  color: #1b4738;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1;
+  vertical-align: middle;
+}
+.participant-photo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-editor {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-block: 16px;
+}
+.photo-editor-portrait {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  font-size: 32px;
+}
+.photo-camera {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  border-radius: 50%;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+  background: #1b4738;
+  color: #f4eedf;
+  border: 1px solid #b59b61;
+}
+.photo-dialog {
+  max-width: min(92vw, 430px);
+  border: 1px solid #b59b61;
+  border-radius: 16px;
+  background: #f4eedf;
+  color: #1b4738;
+  padding: 20px;
+}
+.photo-dialog::backdrop {
+  background: #102c24b3;
+}
+.photo-crop {
+  position: relative;
+  width: min(280px, 72vw);
+  height: min(280px, 72vw);
+  background: #ddd4c1;
+  overflow: hidden;
+  touch-action: none;
+  cursor: move;
+}
+.photo-crop img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+.photo-crop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 70px #102c2477;
+  pointer-events: none;
+  border: 1px solid #b59b61;
+}
+.photo-dialog label {
+  display: block;
+  margin-block: 10px;
+}
+.photo-dialog-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.photo-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tv-portrait.participant-photo {
+  width: clamp(110px, 17vw, 330px);
+  height: auto;
+  aspect-ratio: 1;
+  font-size: clamp(32px, 7vw, 120px);
+}
+/* Match the dimensions of the removed portrait slots in each existing layout. */
+.participant-photo {
+  width: 48px;
+  height: 48px;
+}
+.photo-editor-portrait > .participant-photo,
+.participant-roster-avatar > .participant-photo,
+.latest-winner-avatar > .participant-photo,
+.participant-rank-avatar > .participant-photo {
+  width: 100%;
+  height: 100%;
+}
+.person-cell > .participant-photo {
+  width: 48px;
+  height: 48px;
+}
+.roster-list .participant-photo,
+.champion-person .participant-photo {
+  width: 90px;
+  height: 90px;
+}
+.rider-card > .participant-photo {
+  width: 104px;
+  height: 104px;
+}
+.winner-options .participant-photo {
+  width: 100px;
+  height: 100px;
+}
+.winner-ribbon > .participant-photo {
+  width: 90px;
+  height: 90px;
+}
+.rank-identity > .participant-photo {
+  width: 46px;
+  height: 46px;
+}
+@media (min-width: 800px) {
+  .race-control .rider-card > .participant-photo {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    width: 64px;
+    height: 64px;
+  }
+}
+/* Photos are never mirrored or faded like the former illustrated silhouettes. */
+.tv-opponent > .tv-portrait.participant-photo {
+  width: 21cqw;
+  height: 21cqw;
+  bottom: 3cqw;
+  mask-image: none;
+  transform: none;
+  font-size: 7cqw;
+}
+.tv-ranking-person .tv-portrait.participant-photo {
+  width: 3cqw;
+  height: 3cqw;
+  font-size: 1.3cqw;
+}
+.tv-victory > .tv-portrait.participant-photo {
+  width: 24cqw;
+  height: 24cqw;
+  mask-image: none;
+  font-size: 8cqw;
+}
+.tv-champions .tv-portrait.participant-photo {
+  width: 10cqw;
+  height: 10cqw;
+  font-size: 4cqw;
+}
+.tv-double-crown > .tv-portrait.participant-photo {
+  width: 15cqw;
+  height: 15cqw;
+  font-size: 5cqw;
+}
+
+.participant-photo > span > svg {
+  width: 50%;
+  height: 50%;
+  margin: auto;
+}
+
+.photo-editor .photo-camera {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: #1b4738;
+  color: #f4eedf;
+  border: 1px solid #b59b61;
+}
+.photo-editor .photo-camera svg {
+  width: 20px;
+  height: 20px;
+}

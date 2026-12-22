@@ -32,6 +32,13 @@ import {
 } from "./security.js";
 import { updateParticipantProfile } from "../participants/profile.js";
 export class AuthService {
+  readonly photoListeners = new Set<
+    (event: {
+      editionId: number;
+      stateVersion: string;
+      sceneVersion: string;
+    }) => void
+  >();
   readonly hasher: CredentialHasher;
   private dummy = "";
   private familyHash = "";
@@ -203,12 +210,8 @@ export class AuthService {
       const { account } = await authorizeLocked(c, token, [], true);
       const p = (
         await c.query<{ id: number }>(
-          "INSERT INTO participants(default_display_name,default_nickname,default_character) VALUES($1,$2,$3) RETURNING id",
-          [
-            input.defaultDisplayName,
-            input.defaultNickname,
-            input.defaultCharacter,
-          ],
+          "INSERT INTO participants(default_display_name,default_nickname) VALUES($1,$2) RETURNING id",
+          [input.defaultDisplayName, input.defaultNickname],
         )
       ).rows[0];
       if (!p) throw new Error("Participant creation failed");

@@ -36,7 +36,7 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI 0.7.0 incluye 50 métodos sobre 47 paths. M05 añade intentos, resultados y
+variables descritas abajo. OpenAPI 0.7.0 incluye 53 métodos sobre 49 paths. M05 añade intentos, resultados y
 liquidación atómica con cambios efectivos de Elo.
 
 ## Variables
@@ -98,6 +98,7 @@ NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
 docker build -t derby:m07 .
 docker run --rm --name derby-m03 -p 3200:3000 \
+  -v derby_photos:/var/lib/derby/photos \
   --env-file .env \
   -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m07
 curl --fail http://localhost:3200/health/live
@@ -133,7 +134,7 @@ Ejecución remota requiere publicar rama/PR; no se ha realizado desde este check
 ## Estructura y documentación
 
 `apps/server`: Fastify/auth/ediciones/DB/migraciones. `apps/web`: administración,
-torneo, personajes, cliente HTTP/queries/SSE. `packages/contracts`: Zod compartido.
+torneo, fotos de perfil, cliente HTTP/queries/SSE. `packages/contracts`: Zod compartido.
 `packages/domain`: generador puro de bracket. `tests`: unit/integration/e2e.
 `scripts`: migrador y permisos.
 `docs/specifications`: snapshots fieles de Notion con origen, fecha y versión.
@@ -215,8 +216,8 @@ Si se pierde la pantalla, revisar el directorio antes de crear otra identidad.
 
 El cliente limita cada request a 15 s, rechaza destinos externos y redirects y
 no reintenta mutaciones. La vista privada se limpia al perder/cambiar sesión.
-El editor mínimo permite todas las claves aprobadas del catálogo v1, con preview
-SVG local y fallback; no editor avanzado ni fotografías.
+El perfil utiliza una foto opcional por participante o sus iniciales. Véase
+[operación de fotos](docs/runbooks/participant-photos.md) para migración y volumen persistente.
 
 `TEST_DATABASE_URL=... pnpm test:integration`, `pnpm test:e2e` y
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
@@ -259,7 +260,7 @@ solo el Elo y maneja su procedencia internamente; no pide IDs históricos. Un El
 existente sin cambios conserva su fuente validada; un valor modificado se registra
 como asignación del organizador. La API conserva la validación de fuentes históricas
 anteriores y nunca fabrica historia. Elo se envía como string con 12 decimales.
-El catálogo de personajes es el existente.
+Las fotos son opcionales y comparten fallback de iniciales.
 
 Generar bracket con al menos dos corredores, revisar byes y slots «Ganador de Cx»,
 reordenar dentro de ronda, confirmar bracket y confirmar explícitamente el inicio.
@@ -286,7 +287,7 @@ Ver [reporte M03](docs/runbooks/m03-report.md) para evidencia, límites y handof
 ### Perfil e inscripción en administración
 
 En «Participantes y cuentas», seleccionar una identidad en la lista completa y usar
-«Guardar perfil» para nombre, apodo y personaje. Antes del inicio, si ya está inscrita
+«Guardar perfil» para nombre y apodo; la foto tiene acciones independientes. Antes del inicio, si ya está inscrita
 en la edición seleccionada, se guardan el perfil permanente y el de esa edición
 atómicamente. No es necesario retirar/reinscribir ni regenerar el bracket por cosméticos.
 «Editar inscripción» contiene únicamente modalidades y Elo inicial.

@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
 
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("desktop control, delegated consent and mobile exact review, receipt and private balance", async ({
@@ -50,7 +49,7 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
     const p = await post("/api/admin/participants", {
       defaultDisplayName: names[i],
       defaultNickname: "Ensayo",
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: code,
       pin: "000042",
     });

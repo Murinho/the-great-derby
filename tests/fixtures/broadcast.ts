@@ -1,4 +1,3 @@
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
 import {
   BroadcastSnapshot,
   EditionSnapshot,
@@ -15,7 +14,8 @@ export function visualBroadcast(
         ? "Nombre de ensayo extraordinariamente largo"
         : `Participante ficticio ${i + 1}`,
     nickname: null,
-    character: { ...DEFAULT_CHARACTER, uniform: i % 2 ? "green" : "burgundy" },
+    photo: null,
+
     canRace: true,
     canBet: true,
     rating: "1500.000000000000",

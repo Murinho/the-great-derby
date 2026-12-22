@@ -1,4 +1,4 @@
-import { Character, DEFAULT_CHARACTER } from "@derby/contracts/auth";
+import { photoDTO } from "../participants/photo-representation.js";
 import {
   EditionDTO,
   MatchDTO,
@@ -22,9 +22,7 @@ export function participantDTO(p: RosterRow) {
     id: p.participant_id,
     displayName: p.display_name,
     nickname: p.nickname,
-    character: Character.safeParse(p.character).success
-      ? p.character
-      : DEFAULT_CHARACTER,
+    photo: photoDTO(p.participant_id, p.photo_key),
     canRace: p.can_race,
     canBet: p.can_bet,
     rating: p.current_rating ?? p.initial_rating,

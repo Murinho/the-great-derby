@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
 
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("M06 admin recovery, lost rollback response, corrected final, integrity and permanent championships", async ({
@@ -49,10 +48,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
     const p = await post("/api/admin/participants", {
       defaultDisplayName: name,
       defaultNickname: "Ensayo",
-      defaultCharacter: {
-        ...DEFAULT_CHARACTER,
-        uniform: i === 0 ? "green" : "burgundy",
-      },
+
       accessCode: ["MNBVCXZASD", "MNBVCXZASF", "MNBVCXZASG", "MNBVCXZASH"][i],
       pin: "000042",
     });
@@ -450,7 +446,7 @@ test("M06 nonpower tournament: official void, closed reschedule, unopened forfei
     const p = await post("/api/admin/participants", {
       defaultDisplayName: `Ensayo cinco ${i + 1}`,
       defaultNickname: null,
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: [
         "QWERTYABCD",
         "QWERTYABCE",

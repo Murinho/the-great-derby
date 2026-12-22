@@ -1,6 +1,6 @@
 import { adminView } from "./admin-helpers.js";
 import { expect, test, type Page } from "@playwright/test";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 async function login(page: Page) {
   await page.goto("/admin?view=people");
@@ -19,7 +19,7 @@ async function createAccount(page: Page, name: string, code: string) {
     data: {
       defaultDisplayName: name,
       defaultNickname: null,
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: code,
       pin: "000042",
     },
@@ -94,9 +94,7 @@ test("one profile editor saves defaults and selected edition before the draw; en
     .getByLabel("Nombre", { exact: true })
     .fill("Perfil actualizado ficticio");
   await page.getByLabel("Apodo", { exact: true }).fill("Apodo compartido");
-  await page
-    .getByRole("combobox", { name: "Uniforme", exact: true })
-    .selectOption("green");
+
   const path = `/api/admin/editions/${id}/participants/${participant.id}`;
   let writes = 0;
   const capture = (request: { method: () => string; url: () => string }) => {
@@ -142,7 +140,6 @@ test("one profile editor saves defaults and selected edition before the draw; en
   expect(await directory(page, participant.id)).toMatchObject({
     defaultDisplayName: "Perfil actualizado ficticio",
     defaultNickname: "Apodo compartido",
-    defaultCharacter: { uniform: "green" },
   });
   expect(
     (await snapshot(page, id)).roster.find(
@@ -151,7 +148,6 @@ test("one profile editor saves defaults and selected edition before the draw; en
   ).toMatchObject({
     displayName: "Perfil actualizado ficticio",
     nickname: "Apodo compartido",
-    character: { uniform: "green" },
   });
   expect(
     (await snapshot(page, other)).roster.find(
@@ -165,9 +161,7 @@ test("one profile editor saves defaults and selected edition before the draw; en
   await expect(page.getByLabel("Apodo", { exact: true })).toHaveValue(
     "Apodo compartido",
   );
-  await expect(
-    page.getByRole("combobox", { name: "Uniforme", exact: true }),
-  ).toHaveValue("green");
+
   await adminView(page, "Inscripciones");
   await page
     .getByRole("button", {

@@ -6,7 +6,7 @@ import {
   type EditionSnapshot,
 } from "@derby/contracts/tournament";
 import { type ReactNode, useState } from "react";
-import { CharacterEditor, characterFromForm } from "./character.js";
+import { PhotoEditor } from "./photo-editor.js";
 import { useSession } from "./lib/auth.js";
 import {
   type EditionCommandController,
@@ -317,15 +317,20 @@ export function OwnProfile({
   if (!own) return null;
   return (
     <>
+      <PhotoEditor
+        key={own.id}
+        participantId={own.id}
+        name={own.displayName}
+        photo={own.photo}
+      />
       <form
-        key={state.stateVersion}
+        key={own.id}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const parsed = EditionProfilePatch.safeParse({
             displayName: String(data.get("ownName")),
             nickname: String(data.get("ownNickname")) || null,
-            character: characterFromForm(data),
           });
           if (parsed.success)
             void command.submit(
@@ -359,7 +364,7 @@ export function OwnProfile({
               maxLength={40}
             />
           </label>
-          <CharacterEditor initial={own.character} />
+
           <button type="submit">Guardar mi perfil</button>
         </fieldset>
       </form>

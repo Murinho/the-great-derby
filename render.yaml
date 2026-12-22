@@ -7,7 +7,13 @@ services:
     region: oregon
     autoDeployTrigger: off
     healthCheckPath: /health/ready
+    disk:
+      name: participant-photos
+      mountPath: /var/lib/derby
+      sizeGB: 1
     envVars:
+      - key: PHOTO_STORAGE_DIR
+        value: /var/lib/derby/photos
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL

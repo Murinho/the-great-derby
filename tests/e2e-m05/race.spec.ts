@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
 
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("M05 physical result, correction, lost response, retry, forfeit and private outcomes", async ({
@@ -57,7 +56,7 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     const p = await post("/api/admin/participants", {
       defaultDisplayName: names[i],
       defaultNickname: "Ensayo",
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: code,
       pin: "000042",
     });

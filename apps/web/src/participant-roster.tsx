@@ -1,5 +1,5 @@
 import type { EditionSnapshot } from "@derby/contracts/tournament";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { rosterRating } from "./lib/roster-rating.js";
 import { ParticipantIcon } from "./participant-art.js";
 import "./participant-roster.css";
@@ -35,7 +35,7 @@ export function ParticipantRoster({
               className={`participant-roster-card${own ? " is-own" : ""}`}
             >
               <span className="participant-roster-avatar" aria-hidden="true">
-                <CharacterPreview value={p.character} />
+                <ParticipantPhoto photo={p.photo} name={p.displayName} />
               </span>
               <div className="participant-roster-details">
                 <div className="participant-roster-name">

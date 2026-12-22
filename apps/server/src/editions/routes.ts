@@ -50,6 +50,12 @@ export async function registerEditions(
 ) {
   const service = new EditionService(auth.pool),
     api = app.withTypeProvider<ZodTypeProvider>();
+  const photoListener = (event: Parameters<EditionService["publish"]>[0]) =>
+    service.publish(event);
+  auth.photoListeners.add(photoListener);
+  app.addHook("onClose", async () => {
+    auth.photoListeners.delete(photoListener);
+  });
   const errors = {
     400: ErrorEnvelope,
     401: ErrorEnvelope,

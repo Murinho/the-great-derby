@@ -14,30 +14,21 @@ export const FamilyLoginInput = z.strictObject({
   editionId: Id,
   accessKey: z.string().min(16).max(128),
 });
-export const Character = z.strictObject({
-  catalogVersion: z.literal("1"),
-  skin: z.enum(["warm", "deep"]),
-  hair: z.enum(["short", "none"]),
-  hairColor: z.enum(["brown", "black"]),
-  uniform: z.enum(["burgundy", "green"]),
-  hat: z.enum(["helmet", "none"]),
-  accessories: z.array(z.literal("scarf")).max(1),
-  horse: z.enum(["chestnut", "cream"]),
+export const Photo = z.strictObject({
+  url: z
+    .string()
+    .regex(/^\/api\/participants\/[1-9][0-9]*\/photo\/[0-9a-f-]{36}$/),
 });
-export const DEFAULT_CHARACTER: z.infer<typeof Character> = {
-  catalogVersion: "1",
-  skin: "warm",
-  hair: "short",
-  hairColor: "brown",
-  uniform: "burgundy",
-  hat: "helmet",
-  accessories: [],
-  horse: "chestnut",
-};
+export const PhotoResult = z.strictObject({ photo: Photo.nullable() });
+// Integer pixels in the EXIF-oriented source, origin top-left; square side length.
+export const PhotoCrop = z.strictObject({
+  x: z.number().int().nonnegative(),
+  y: z.number().int().nonnegative(),
+  size: z.number().int().positive(),
+});
 const ProfileFields = {
   defaultDisplayName: z.string().trim().min(1).max(80),
   defaultNickname: z.string().trim().min(1).max(40).nullable(),
-  defaultCharacter: Character,
 };
 export const ProfileInput = z.strictObject(ProfileFields);
 export const ProfilePatch = ProfileInput.partial().refine(
@@ -62,6 +53,7 @@ export const AccountDTO = z.strictObject({
 export const ParticipantDTO = ProfileInput.extend({
   id: Id,
   account: AccountDTO.nullable(),
+  photo: Photo.nullable(),
 });
 export const DirectoryDTO = z.array(ParticipantDTO);
 export const Confirmation = z.strictObject({ confirmed: z.literal(true) });

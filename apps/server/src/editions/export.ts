@@ -1,3 +1,4 @@
+import { withoutLegacyDrawings } from "../participants/photo-representation.js";
 import { FinalSnapshot, LogicalExport } from "@derby/contracts/tournament";
 import type pg from "pg";
 import { privateBets } from "./economy.js";
@@ -20,7 +21,9 @@ export async function logicalExport(
     matches = await bracket(c, e.id),
     data = await statistics(c, e),
     frozen =
-      e.status === "completed" ? FinalSnapshot.parse(e.final_snapshot) : null;
+      e.status === "completed"
+        ? FinalSnapshot.parse(withoutLegacyDrawings(e.final_snapshot))
+        : null;
   await raceProjections(c, matches, now);
   const wallets = (
     await c.query(

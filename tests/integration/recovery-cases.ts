@@ -16,7 +16,7 @@ import {
   type EditionCommand,
   EditionService,
 } from "../../apps/server/src/editions/service.js";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+const LEGACY_DRAWING = {};
 import {
   FinalSnapshot,
   LogicalExport,
@@ -140,7 +140,7 @@ export function registerRecoveryCases(url: string | undefined) {
         const pid = (
           await pool.query(
             "INSERT INTO participants(default_display_name,default_character) VALUES($1,$2) RETURNING id",
-            [name, DEFAULT_CHARACTER],
+            [name, LEGACY_DRAWING],
           )
         ).rows[0].id;
         players.push({ id: pid, token: (await account(pid)).token });

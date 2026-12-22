@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@derby/contracts": "workspace:*",
+    "@derby/domain": "workspace:*",
+    "@fastify/multipart": "10.1.10",
     "@fastify/static": "11.0.0",
     "@fastify/swagger": "^9.10.0",
     "@fastify/swagger-ui": "^5.2.6",
@@ -17,7 +19,7 @@
     "fastify-type-provider-zod": "^6.1.0",
     "pg": "8.23.1",
     "pino": "10.4.0",
-    "zod": "^4.6.7",
-    "@derby/domain": "workspace:*"
+    "sharp": "0.35.6",
+    "zod": "^4.6.7"
   }
 }

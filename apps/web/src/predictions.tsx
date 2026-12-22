@@ -17,7 +17,7 @@ import { useState } from "react";
 import type { z } from "zod";
 import { compactRating, FocusPanel } from "./admin-ui.js";
 import { BettingSummary, BettingWaiting } from "./betting-summary.js";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { useSession } from "./lib/auth.js";
 import {
   amountTone,
@@ -107,7 +107,7 @@ function Competitors({
         const forbidden = people.some((p) => p.id === owner) && p.id !== owner;
         const content = (
           <>
-            <CharacterPreview value={p.character} />
+            <ParticipantPhoto photo={p.photo} name={p.displayName} />
             <strong>{p.displayName}</strong>
             <span>Elo: {compactRating(p.rating)}</span>
             <span>

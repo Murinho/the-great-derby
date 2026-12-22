@@ -18,16 +18,7 @@ async function account(page: Page, name: string, code: string) {
     data: {
       defaultDisplayName: name,
       defaultNickname: null,
-      defaultCharacter: {
-        catalogVersion: "1",
-        skin: "warm",
-        hair: "short",
-        hairColor: "brown",
-        uniform: "burgundy",
-        hat: "helmet",
-        accessories: [],
-        horse: "chestnut",
-      },
+
       accessCode: code,
       pin: "000042",
     },

@@ -16,7 +16,8 @@
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.tools.json",
     "test": "vitest run --exclude \"tests/integration/**\" --exclude \"tests/e2e/**\" --exclude \"tests/e2e-m04/**\" --exclude \"tests/e2e-m05/**\" --exclude \"tests/e2e-m06/**\" --exclude \"tests/e2e-m07/**\"",
     "test:integration": "vitest run tests/integration",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test && playwright test --config playwright.photos.config.ts",
+    "test:e2e:photos": "playwright test --config playwright.photos.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "auth:bootstrap-admin": "tsx --env-file-if-exists=.env scripts/bootstrap-admin.ts",
@@ -38,6 +39,7 @@
     "drizzle-orm": "0.45.4",
     "fast-check": "4.11.0",
     "pg": "8.23.1",
+    "sharp": "0.35.6",
     "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
