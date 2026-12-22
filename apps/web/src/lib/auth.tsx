@@ -86,6 +86,14 @@ export function AuthSurface({
     client = useQueryClient();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [loginOutcomeUnknown, setLoginOutcomeUnknown] = useState(false);
+  async function recheckSession() {
+    const result = await session.refetch();
+    if (result.isSuccess) {
+      setError("");
+      setLoginOutcomeUnknown(false);
+    }
+  }
   async function logout() {
     setPending(true);
     setError("");
@@ -178,7 +186,11 @@ export function AuthSurface({
       return (
         <>
           <p role="alert">No se pudo consultar tu sesión.</p>
-          <button type="button" onClick={() => session.refetch()}>
+          <button
+            type="button"
+            disabled={session.isFetching}
+            onClick={() => void recheckSession()}
+          >
             Reconsultar
           </button>
         </>
@@ -278,6 +290,7 @@ export function AuthSurface({
             if (pending) return;
             setPending(true);
             setError("");
+            setLoginOutcomeUnknown(false);
             const form = event.currentTarget,
               data = new FormData(form);
             try {
@@ -305,14 +318,16 @@ export function AuthSurface({
               client.clear();
               client.setQueryData(["session"], value);
             } catch (e) {
+              const unknown = !(e instanceof HttpError) || e.status >= 500;
+              setLoginOutcomeUnknown(unknown);
               setError(
-                e instanceof HttpError
-                  ? e.code === "RATE_LIMITED"
+                unknown
+                  ? "Resultado desconocido por un problema de red. Reconsulta la sesión antes de repetir."
+                  : e instanceof HttpError && e.code === "RATE_LIMITED"
                     ? "Demasiados intentos. Espera antes de volver a intentar."
-                    : e.code === "CSRF_REJECTED"
+                    : e instanceof HttpError && e.code === "CSRF_REJECTED"
                       ? originError
-                      : "Acceso rechazado. Verifica tus credenciales."
-                  : "Resultado desconocido por un problema de red. Reconsulta la sesión antes de repetir.",
+                      : "Acceso rechazado. Verifica tus credenciales.",
               );
             } finally {
               setPending(false);
@@ -353,9 +368,15 @@ export function AuthSurface({
           </button>
         </form>
         {error && <p role="alert">{error}</p>}
-        <button type="button" onClick={() => session.refetch()}>
-          Reconsultar sesión
-        </button>
+        {error && loginOutcomeUnknown && (
+          <button
+            type="button"
+            disabled={pending || session.isFetching}
+            onClick={() => void recheckSession()}
+          >
+            Reconsultar sesión
+          </button>
+        )}
       </section>
     );
   }
