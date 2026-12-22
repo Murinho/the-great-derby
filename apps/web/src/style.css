@@ -16,7 +16,8 @@ body {
 }
 header,
 main,
-footer {
+footer,
+.auth-content {
   max-width: 70rem;
   margin: auto;
   padding: 2rem;
@@ -33,6 +34,13 @@ h1 {
 }
 h2 {
   font-size: 2rem;
+}
+.auth-title {
+  font:
+    700 clamp(30px, 8vw, 36px) / 1.25 "Playfair Display",
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
 }
 nav {
   display: flex;
@@ -173,7 +181,8 @@ button:focus-visible {
 @media (max-width: 500px) {
   header,
   main,
-  footer {
+  footer,
+  .auth-content {
     padding: 1rem;
   }
   form {

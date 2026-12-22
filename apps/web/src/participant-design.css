@@ -29,7 +29,8 @@ body:has(.participant-experience) {
 #root:has(.participant-experience) > footer {
   display: none;
 }
-main:has(.participant-experience) {
+main:has(.participant-experience),
+main:has(.participant-access) {
   max-width: none;
   padding: 0;
 }

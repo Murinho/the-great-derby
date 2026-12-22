@@ -148,6 +148,21 @@ export function AuthSurface({
       )}
     </>
   );
+  if (mode === "player")
+    return (
+      <div
+        className={
+          session.data ? "participant-experience" : "participant-access"
+        }
+      >
+        {masthead?.(session.data)}
+        {session.data ? (
+          renderSurface()
+        ) : (
+          <div className="auth-content">{renderSurface()}</div>
+        )}
+      </div>
+    );
   return (
     <>
       {masthead?.(session.data)}
@@ -212,7 +227,7 @@ export function AuthSurface({
         );
       return (
         <section>
-          <h2>
+          <h2 className="auth-title">
             {mode === "admin"
               ? "Administración"
               : mode === "family"
@@ -250,7 +265,7 @@ export function AuthSurface({
     }
     return (
       <section>
-        <h2>
+        <h2 className="auth-title">
           {mode === "admin"
             ? "Acceso de administración"
             : mode === "family"
