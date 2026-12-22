@@ -768,7 +768,6 @@ function Balance({
   const w = person.wallet;
   return (
     <>
-      <h2>Mi saldo</h2>
       {w ? (
         <div className="wallet-card">
           <span>Disponible</span>
@@ -1048,9 +1047,16 @@ function PlayerWorkspace({
         <div
           className={`prediction-page${tab === "predict" ? " participant-betting" : tab === "leaderboard" ? " participant-classification" : ""}`}
         >
-          {tab === "predict" && (
-            <h2 className="participant-page-title">Apuestas</h2>
-          )}
+          <h2 className="participant-page-title">
+            {
+              {
+                predict: "Apuestas",
+                balance: "Mi Saldo",
+                leaderboard: "Clasificación",
+                profile: "Perfil",
+              }[tab]
+            }
+          </h2>
           {(state.isError || person.isError) && (
             <p role="alert">
               No se pudo actualizar. Mostrando el último estado; las acciones
@@ -1102,15 +1108,12 @@ function PlayerWorkspace({
                 />
               </>
             ) : tab === "profile" ? (
-              <>
-                <h2>Perfil</h2>
-                <OwnProfile
-                  key={id}
-                  state={state.data.state}
-                  command={command}
-                  participantId={person.data.identity.id}
-                />
-              </>
+              <OwnProfile
+                key={id}
+                state={state.data.state}
+                command={command}
+                participantId={person.data.identity.id}
+              />
             ) : tab === "balance" ? (
               <Balance person={person.data} state={state.data.state} />
             ) : (

@@ -170,7 +170,7 @@ test("Saldo flags settled predictions, survives reload and clears when viewed", 
   await f.open();
   await f.balance.click();
   await expect(
-    page.getByRole("heading", { name: "Mi saldo", exact: true }),
+    page.getByRole("heading", { name: "Mi Saldo", exact: true }),
   ).toBeVisible();
   await expect(f.dot).toHaveCount(0);
   await f.nav.getByRole("button", { name: "Torneo", exact: true }).click();
@@ -303,8 +303,9 @@ test("opening Saldo while private data loads acknowledges it once displayed", as
   ).toBeNull();
   release();
   await expect(
-    page.getByRole("heading", { name: "Mi saldo", exact: true }),
+    page.getByRole("heading", { name: "Mi Saldo", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".wallet-card")).toBeVisible();
   await expect(f.dot).toHaveCount(0);
   await f.open();
   await expect(f.dot).toHaveCount(0);

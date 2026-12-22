@@ -124,9 +124,13 @@ main:has(.participant-experience) {
 }
 .participant-experience .tournament > h2,
 .participant-experience .participant-page-title {
-  margin: 0 8px 8px;
+  margin: 0 0 8px;
   font: 700 clamp(30px, 8vw, 36px) / 1.25 var(--participant-serif);
   letter-spacing: -0.025em;
+}
+.participant-experience .tournament > h2,
+.participant-experience .participant-betting > .participant-page-title {
+  margin-inline: 8px;
 }
 .participant-experience .tournament > label,
 .participant-experience .participant-betting > label {

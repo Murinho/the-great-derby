@@ -148,3 +148,21 @@ Visually reviewed 320, 375, 390, 430 and 1200 px. Passed lint, formatting, typec
 build, 185 unit tests and 32 participant browser tests, including connector
 attachment, live corrections and scroll retention for 16- and 25-person brackets.
 [Updated bracket footer](../evidence/participant-mobile/bracket-footer-390.png).
+
+## Follow-up — participant section titles
+
+Saldo, Tabla and Perfil now show “Mi Saldo”, “Clasificación” and “Perfil” above
+the edition selector, using the same shared heading typography as Torneo and
+Apuestas. Removed the former balance/profile headings below the selector.
+Headings remain visible while edition data loads. Updated existing balance
+notification checks for the title casing and to await wallet content explicitly.
+Each new title aligns with its edition selector's left edge; the original
+Torneo/Apuestas heading insets are preserved. The classification browser check
+now expects the accented page title to be visible. Alignment was also measured
+across all five sections at 320, 390 and 1440 px.
+
+Passed lint, formatting, typecheck and build; the participant suite passed all
+36 checks, followed by 17 focused balance/navigation/responsive checks after
+removing the old balance heading. Browser inspection confirmed matching font,
+size, weight, line height and letter spacing across all five sections at 320,
+390 and 1440 px, with one section title above each selector and no overflow.

@@ -186,7 +186,7 @@ for (const width of [320, 375, 390, 430]) {
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Clasificación", exact: true }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     await expect(page.getByText("Ver detalles de mis pronósticos")).toHaveCount(
       0,
     );
