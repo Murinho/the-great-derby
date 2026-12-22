@@ -3,6 +3,8 @@ import type { SessionDTO } from "@derby/contracts/auth";
 import type { z } from "zod";
 import christmasGreenery from "./assets/christmas-greenery.webp";
 import { useSelectedEdition } from "./lib/tournament.js";
+import "@fontsource/playfair-display/latin-700.css";
+import "./participant-masthead.css";
 
 export function ParticipantMasthead({
   session,

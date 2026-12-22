@@ -1,28 +1,3 @@
-/* Alias locally hosted fonts so loading this route cannot restyle admin or TV. */
-@font-face {
-  font-family: "Participant Inter";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("@fontsource/inter/files/inter-latin-400-normal.woff2")
-    format("woff2");
-}
-@font-face {
-  font-family: "Participant Inter";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("@fontsource/inter/files/inter-latin-600-normal.woff2")
-    format("woff2");
-}
-@font-face {
-  font-family: "Participant Inter";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("@fontsource/inter/files/inter-latin-700-normal.woff2")
-    format("woff2");
-}
 /* The participant palette is isolated from the administration and TV surfaces. */
 .participant-experience {
   --participant-page: #f7f3e8;
@@ -62,80 +37,6 @@ main:has(.participant-experience) {
 .participant-experience *::before,
 .participant-experience *::after {
   box-sizing: border-box;
-}
-.participant-masthead {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  max-width: none;
-  padding: 16px max(24px, calc((100% - 720px) / 2));
-  border-bottom: 3px double var(--participant-gold);
-  background: var(--participant-forest);
-  color: var(--participant-card);
-}
-.participant-masthead > p {
-  position: relative;
-  z-index: 2;
-  margin: 0 0 4px;
-  font-size: 10px;
-  letter-spacing: 0.02em;
-}
-.participant-masthead h1 {
-  position: relative;
-  z-index: 2;
-  max-width: 100%;
-  margin: 0;
-  font: 700 clamp(25px, 7.2vw, 36px) / 1.3 var(--participant-serif);
-  letter-spacing: -0.035em;
-}
-.participant-masthead nav {
-  position: relative;
-  z-index: 2;
-  margin-top: 12px;
-  gap: 16px;
-  font-size: 12px;
-}
-.participant-masthead a {
-  min-height: 44px;
-  color: var(--participant-card);
-}
-.participant-masthead-greenery {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-.participant-masthead-greenery img {
-  position: absolute;
-  max-width: none;
-  height: auto;
-}
-.participant-masthead-greenery .is-right {
-  top: -10px;
-  right: -10px;
-  width: clamp(160px, 46vw, 210px);
-}
-.participant-masthead-greenery .is-left {
-  top: -10px;
-  left: -12px;
-  width: clamp(88px, 26vw, 120px);
-  transform: scaleX(-1);
-}
-/* Keep the original text area quiet even when foliage extends behind it. */
-.participant-masthead::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(
-    to right,
-    #173e3200,
-    #173e32eb 24px,
-    #173e32eb 75%,
-    #173e3200
-  );
-  mask-image: linear-gradient(to bottom, transparent, #000 16px);
-  pointer-events: none;
 }
 .participant-experience .participant-surface {
   max-width: 760px;
@@ -469,27 +370,6 @@ main:has(.participant-experience) {
   .participant-experience .tournament,
   .participant-experience .prediction-page {
     padding: 24px 24px 0;
-  }
-  .participant-masthead > p {
-    font-size: 12px;
-  }
-  .participant-masthead-greenery .is-right {
-    top: -32px;
-    right: -12px;
-    width: clamp(240px, 28vw, 420px);
-  }
-  .participant-masthead-greenery .is-left {
-    top: -32px;
-    width: clamp(140px, 15vw, 210px);
-  }
-  .participant-masthead::after {
-    background: linear-gradient(
-      to right,
-      #173e3200,
-      #173e32db max(24px, calc((100% - 720px) / 2)),
-      #173e32db 70%,
-      #173e3200
-    );
   }
   .participant-experience .prediction-nav button {
     font-size: 14px;
