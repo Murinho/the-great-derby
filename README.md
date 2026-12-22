@@ -160,8 +160,10 @@ torneo, fotos de perfil, cliente HTTP/queries/SSE. `packages/contracts`: Zod com
 - Admin abre sin pedir credenciales: una sesión válida se conserva en este navegador
   hasta cerrar, revocar o expirar. Un navegador sin sesión debe mostrar el login.
 - Logout/login rechaza la dirección: comprobar que protocolo, host y puerto de la
-  barra del navegador coincidan exactamente con APP_ORIGIN. Para Vite local es
-  `http://localhost:5173`, no `https://localhost:5173`. Reiniciar el backend tras
+  barra del navegador coincidan exactamente con APP_ORIGIN. Para acceso directo
+  a Vite desde este equipo puede ser `http://localhost:5173`. Si ya usas una IP
+  por HTTPS, conserva ese origen y abre el proxy HTTPS, no localhost. Véase
+  [acceso local por LAN](docs/runbooks/local-lan-access.md). Reiniciar el backend tras
   cambiar `.env`; no quitar CSRF ni atributos Secure/HttpOnly de la cookie.
   Las lecturas pueden seguir funcionando con una sesión previa aunque se rechacen
   las escrituras. El error ofrece «Reconsultar sesión» para verificar el estado.
@@ -176,7 +178,8 @@ repositorio. Cambiar HMAC o pepper impide verificar credenciales existentes.
 Producción exige APP_ORIGIN HTTPS. Fastify no confía en forwarded headers; el
 proxy TLS debe conservar Origin. El acceso HTTP remoto no es compatible.
 
-En desarrollo usar `http://localhost:5173` con el proxy Vite. Chromium trata
+Para desarrollo solo en este equipo se puede usar `http://localhost:5173`
+con APP_ORIGIN coincidente y el proxy Vite. Chromium trata
 localhost como contexto confiable y admite cookies Secure; la cookie conserva
 siempre `__Host-`, Secure, HttpOnly, SameSite=Strict y Path=/. Verificar el navegador
 real del dispositivo; para acceso por LAN usar un proxy HTTPS con certificado
