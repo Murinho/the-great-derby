@@ -620,7 +620,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
           ).length,
         0,
       ),
-    ).toBe(56);
+    ).toBe(57);
   } finally {
     await app.close();
     await authPool.end();

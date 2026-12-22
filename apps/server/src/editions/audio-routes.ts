@@ -69,7 +69,7 @@ export async function registerBroadcastAudio(
         return BroadcastTracks.parse(
           (
             await c.query(
-              `SELECT ${columns} FROM broadcast_tracks WHERE edition_id=$1 ORDER BY created_at,id`,
+              `SELECT ${columns} FROM broadcast_tracks WHERE edition_id=$1 AND deleted_at IS NULL ORDER BY created_at,id`,
               [editionId],
             )
           ).rows,
@@ -117,7 +117,7 @@ export async function registerBroadcastAudio(
         if (!actor.account) throw new AuthError(403, "PERMISSION_DENIED");
         const previous = (
           await c.query(
-            `SELECT ${columns},uploaded_by,fingerprint FROM broadcast_tracks WHERE edition_id=$1 AND id=$2`,
+            `SELECT ${columns},uploaded_by,fingerprint,deleted_at FROM broadcast_tracks WHERE edition_id=$1 AND id=$2`,
             [editionId, trackId],
           )
         ).rows[0];
@@ -127,11 +127,13 @@ export async function registerBroadcastAudio(
             !previous.fingerprint.equals(fingerprint)
           )
             throw new AuthError(409, "IDEMPOTENCY_CONFLICT");
+          if (previous.deleted_at)
+            throw new AuthError(409, "AUDIO_TRACK_DELETED");
           return BroadcastTrack.parse(previous);
         }
         const count = (
           await c.query(
-            "SELECT count(*)::int n FROM broadcast_tracks WHERE edition_id=$1",
+            "SELECT count(*)::int n FROM broadcast_tracks WHERE edition_id=$1 AND deleted_at IS NULL",
             [editionId],
           )
         ).rows[0].n;
@@ -156,13 +158,35 @@ export async function registerBroadcastAudio(
       });
     },
   );
+  app.delete(
+    "/api/admin/editions/:editionId/audio/:trackId",
+    {
+      schema: { params, response: { 204: z.null(), ...errors } },
+      onRequest: async (req) => {
+        await auth.requireAdmin(requestToken(req));
+      },
+    },
+    async (req, reply) => {
+      const { editionId, trackId } = params.parse(req.params);
+      await transaction(auth.pool, async (c) => {
+        await edition(c, editionId, true);
+        await authorizeLocked(c, requestToken(req), [], true);
+        // Retain the upload identity, discard the audio, and make retries harmless.
+        await c.query(
+          "UPDATE broadcast_tracks SET deleted_at=now(),content=''::bytea WHERE edition_id=$1 AND id=$2 AND deleted_at IS NULL",
+          [editionId, trackId],
+        );
+      });
+      return reply.code(204).send();
+    },
+  );
   app.get(`${E}/:trackId`, { schema: { params } }, async (req, reply) => {
     const { editionId, trackId } = params.parse(req.params);
     const result = await readTransaction(auth.pool, async (c) => {
       await authorizeRead(c, requestToken(req), editionId);
       const track = (
         await c.query(
-          "SELECT mime_type,octet_length(content) AS size FROM broadcast_tracks WHERE edition_id=$1 AND id=$2",
+          "SELECT mime_type,octet_length(content) AS size FROM broadcast_tracks WHERE edition_id=$1 AND id=$2 AND deleted_at IS NULL",
           [editionId, trackId],
         )
       ).rows[0];

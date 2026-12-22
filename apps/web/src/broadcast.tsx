@@ -133,13 +133,13 @@ function TV({ id }: { id: number }) {
           Pantalla completa
         </button>
         <label>
-          Volumen{" "}
+          <span>Volumen</span>
           <input
             aria-label="Volumen local de TV"
             type="range"
             min="0"
             max="1"
-            step="0.05"
+            step="0.01"
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}
           />

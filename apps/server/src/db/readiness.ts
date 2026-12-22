@@ -12,7 +12,7 @@ export async function checkDatabaseSchema(database: {
     // LIMIT 0 validates the required column and runtime SELECT privileges without
     // reading event data or changing rows. The probe retains no connection.
     await database.query(
-      "SELECT presentation_mode, p.photo_key, t.content FROM broadcast_state CROSS JOIN participants p CROSS JOIN broadcast_tracks t LIMIT 0",
+      "SELECT presentation_mode, p.photo_key, t.content, t.deleted_at FROM broadcast_state CROSS JOIN participants p CROSS JOIN broadcast_tracks t LIMIT 0",
     );
   } catch (error) {
     if (

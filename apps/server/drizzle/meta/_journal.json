@@ -43,6 +43,13 @@
       "when": 1797969711418,
       "tag": "0005_rapid_zarda",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797971004904,
+      "tag": "0006_uneven_wildside",
+      "breakpoints": true
     }
   ]
 }

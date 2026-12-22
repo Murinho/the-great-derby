@@ -989,6 +989,7 @@ export const broadcastTracks = pgTable(
     mimeType: varchar("mime_type", { length: 16 }).notNull(),
     content: bytea("content").notNull(),
     fingerprint: bytea("fingerprint").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1007,7 +1008,7 @@ export const broadcastTracks = pgTable(
     }).onDelete("restrict"),
     check(
       "ck_broadcast_tracks_size",
-      sql`octet_length(content) BETWEEN 1 AND 20971520`,
+      sql`(deleted_at IS NULL AND octet_length(content) BETWEEN 1 AND 20971520) OR (deleted_at IS NOT NULL AND octet_length(content) = 0)`,
     ),
     check(
       "ck_broadcast_tracks_mime",

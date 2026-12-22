@@ -205,5 +205,75 @@ export function registerAudioCases(url: string | undefined) {
           .rows[0].n,
       ).toBe(20);
     });
+    test("admin deletion frees audio and capacity, cannot resurrect via upload retry", async () => {
+      const trackId = (
+        await pool.query(
+          "SELECT id FROM broadcast_tracks WHERE edition_id=$1 LIMIT 1",
+          [id],
+        )
+      ).rows[0].id;
+      const path = `/api/admin/editions/${id}/audio/${trackId}`;
+      const remove = (token = admin, requestOrigin = origin, target = path) =>
+        app.inject({
+          method: "DELETE",
+          url: target,
+          headers: { cookie: cookie(token), origin: requestOrigin },
+        });
+      expect(
+        (await app.inject({ method: "DELETE", url: path, headers: { origin } }))
+          .statusCode,
+      ).toBe(401);
+      expect((await remove(family)).statusCode).toBe(403);
+      expect((await remove(admin, "https://foreign.test")).statusCode).toBe(
+        403,
+      );
+      expect(
+        (
+          await remove(
+            admin,
+            origin,
+            `/api/admin/editions/${id + 1}/audio/${trackId}`,
+          )
+        ).statusCode,
+      ).toBe(204);
+      expect(
+        (
+          await pool.query(
+            "SELECT deleted_at FROM broadcast_tracks WHERE edition_id=$1 AND id=$2",
+            [id, trackId],
+          )
+        ).rows[0].deleted_at,
+      ).toBeNull();
+      const results = await Promise.all([remove(), upload(trackId)]);
+      expect(results[0]?.statusCode).toBe(204);
+      expect([200, 409]).toContain(results[1]?.statusCode);
+      expect((await remove()).statusCode).toBe(204);
+      expect((await upload(trackId)).statusCode).toBe(409);
+      const row = (
+        await pool.query(
+          "SELECT deleted_at,octet_length(content) AS bytes FROM broadcast_tracks WHERE edition_id=$1 AND id=$2",
+          [id, trackId],
+        )
+      ).rows[0];
+      expect(row.deleted_at).toBeInstanceOf(Date);
+      expect(row.bytes).toBe(0);
+      const list = await app.inject({
+        url: `/api/editions/${id}/audio`,
+        headers: { cookie: cookie(family) },
+      });
+      expect(list.json()).toHaveLength(19);
+      expect(
+        list.json().some((track: { id: string }) => track.id === trackId),
+      ).toBe(false);
+      expect(
+        (
+          await app.inject({
+            url: `/api/editions/${id}/audio/${trackId}`,
+            headers: { cookie: cookie(family) },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await upload()).statusCode).toBe(200);
+    });
   });
 }

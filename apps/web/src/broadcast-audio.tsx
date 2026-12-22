@@ -6,6 +6,7 @@ import {
 } from "@derby/contracts/tournament";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { HttpError, request } from "./lib/http.js";
 
 function useTracks(actor: string, id: number) {
@@ -34,6 +35,7 @@ export function AdminBroadcastAudio({
   const query = useTracks(`account:${actor}`, id);
   const client = useQueryClient();
   const [pending, setPending] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const intent = useRef<string | null>(null);
@@ -48,7 +50,7 @@ export function AdminBroadcastAudio({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!file || pending) return;
+          if (!file || pending || removing) return;
           if (!file.size || file.size > MAX_BROADCAST_AUDIO_BYTES) {
             setMessage("Elige un archivo de audio de hasta 20 MB.");
             return;
@@ -74,14 +76,17 @@ export function AdminBroadcastAudio({
             });
           } catch (error) {
             setMessage(
-              error instanceof HttpError && error.code === "AUDIO_INVALID_FILE"
-                ? "El archivo no es un MP3 o WAV válido."
+              error instanceof HttpError && error.code === "AUDIO_TRACK_DELETED"
+                ? "Esta canción se eliminó. Selecciona de nuevo el archivo para volver a subirlo."
                 : error instanceof HttpError &&
-                    error.code === "AUDIO_LIBRARY_FULL"
-                  ? "La biblioteca ya tiene 20 canciones."
-                  : error instanceof HttpError && error.status === 413
-                    ? "El archivo supera los 20 MB."
-                    : "No se confirmó la subida. Puedes reintentar el mismo archivo sin duplicarlo.",
+                    error.code === "AUDIO_INVALID_FILE"
+                  ? "El archivo no es un MP3 o WAV válido."
+                  : error instanceof HttpError &&
+                      error.code === "AUDIO_LIBRARY_FULL"
+                    ? "La biblioteca ya tiene 20 canciones."
+                    : error instanceof HttpError && error.status === 413
+                      ? "El archivo supera los 20 MB."
+                      : "No se confirmó la subida. Puedes reintentar el mismo archivo sin duplicarlo.",
             );
           } finally {
             setPending(false);
@@ -94,7 +99,7 @@ export function AdminBroadcastAudio({
             ref={input}
             type="file"
             accept="audio/mpeg,audio/wav,.mp3,.wav"
-            disabled={pending}
+            disabled={pending || !!removing}
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               intent.current = null;
@@ -107,6 +112,7 @@ export function AdminBroadcastAudio({
           disabled={
             !file ||
             pending ||
+            !!removing ||
             (query.data?.length ?? 0) >= MAX_BROADCAST_TRACKS
           }
         >
@@ -123,7 +129,37 @@ export function AdminBroadcastAudio({
       {query.data?.length ? (
         <ul>
           {query.data.map((track) => (
-            <li key={track.id}>{track.title}</li>
+            <li key={track.id}>
+              <span>{track.title}</span>
+              <button
+                type="button"
+                aria-label={`Eliminar ${track.title}`}
+                disabled={pending || !!removing}
+                onClick={async () => {
+                  setRemoving(track.id);
+                  setMessage("");
+                  try {
+                    await request(
+                      `/api/admin/editions/${id}/audio/${track.id}`,
+                      z.null(),
+                      "DELETE",
+                    );
+                    setMessage(`Se eliminó ${track.title}.`);
+                  } catch {
+                    setMessage(
+                      "No se confirmó la eliminación. Revisa la lista o vuelve a intentarlo.",
+                    );
+                  } finally {
+                    await client.invalidateQueries({
+                      queryKey: ["broadcast-audio", `account:${actor}`, id],
+                    });
+                    setRemoving(null);
+                  }
+                }}
+              >
+                {removing === track.id ? "Eliminando…" : "Eliminar"}
+              </button>
+            </li>
           ))}
         </ul>
       ) : (
@@ -142,7 +178,7 @@ export function TVMusic({ id, volume }: { id: number; volume: number }) {
   const [selected, setSelected] = useState("");
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("");
-  // An older play() promise must never change the state after pause/switch/stop.
+  // Ignore an older play() failure after pause, switch, deletion or unmount.
   const generation = useRef(0);
   useEffect(() => {
     if (audio.current) audio.current.volume = volume;
@@ -154,10 +190,30 @@ export function TVMusic({ id, volume }: { id: number; volume: number }) {
     },
     [],
   );
+  useEffect(() => {
+    if (
+      !selected ||
+      !query.isSuccess ||
+      query.isError ||
+      !query.data ||
+      query.data.some((track) => track.id === selected)
+    )
+      return;
+    generation.current++;
+    const player = audio.current;
+    if (player) {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+    }
+    setPlaying(false);
+    setSelected("");
+    setMessage("Se eliminó la canción seleccionada.");
+  }, [query.data, query.isSuccess, query.isError, selected]);
   return (
     <>
       <label>
-        Canción
+        <span>Canción</span>
         <select
           aria-label="Canción de TV"
           value={selected}
@@ -218,22 +274,6 @@ export function TVMusic({ id, volume }: { id: number; volume: number }) {
         }}
       >
         {playing ? "Pausar" : "Reproducir / Continuar"}
-      </button>
-      <button
-        type="button"
-        disabled={!selected}
-        onClick={() => {
-          generation.current++;
-          const player = audio.current;
-          if (player) {
-            player.pause();
-            if (player.readyState > 0) player.currentTime = 0;
-          }
-          setPlaying(false);
-          setMessage("");
-        }}
-      >
-        Detener
       </button>
       <span role="status">
         {message ||

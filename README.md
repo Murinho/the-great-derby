@@ -417,4 +417,4 @@ La migración 0002 añade únicamente el modo de presentación a `broadcast_stat
 aplicarla con el migrador antes de usar el runtime actualizado.
 
 La biblioteca opcional de música de TV se administra desde **Transmisión**.
-Aplicar la migración 0005 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).
+Aplicar las migraciones 0005–0006 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).

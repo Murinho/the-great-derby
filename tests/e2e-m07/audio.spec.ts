@@ -18,11 +18,11 @@ function wav(seconds = 12) {
   return data;
 }
 
-test("admin uploads and independent TV plays, pauses, resumes, stops and changes songs", async ({
+test("admin uploads and independent TV plays, pauses, resumes, changes and deletes songs", async ({
   page,
   browser,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
   await page.goto("/admin");
   await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
@@ -127,25 +127,77 @@ test("admin uploads and independent TV plays, pauses, resumes, stops and changes
       path: `docs/evidence/tv-audio/${browser.browserType().name()}/tv.png`,
     });
     await tv.getByRole("button", { name: "Pausar", exact: true }).click();
+    await expect(
+      tv.getByRole("button", { name: "Reproducir / Continuar", exact: true }),
+    ).toBeVisible();
     const paused = await state();
     expect(paused.paused).toBe(true);
-    await tv.getByLabel("Volumen local de TV").fill("0");
+    const volume = tv.getByLabel("Volumen local de TV");
+    const labels = await toolbar
+      .locator("label > span")
+      .evaluateAll((elements) =>
+        elements.map((e) => {
+          const box = e.getBoundingClientRect();
+          return box.y + box.height / 2;
+        }),
+      );
+    expect(labels).toHaveLength(2);
+    expect(Math.abs((labels[0] ?? 0) - (labels[1] ?? 0))).toBeLessThan(1);
+    async function dragVolume(end: 0 | 1) {
+      const box = await volume.boundingBox();
+      if (!box) throw new Error("Missing volume slider");
+      await tv.mouse.move(
+        box.x + 8 + (box.width - 16) * Number(await volume.inputValue()),
+        box.y + box.height / 2,
+      );
+      await tv.mouse.down();
+      await tv.mouse.move(
+        box.x + (end ? box.width - 1 : 1),
+        box.y + box.height / 2,
+        { steps: 12 },
+      );
+      await tv.mouse.up();
+    }
+    await dragVolume(1);
+    await expect(volume).toHaveValue("1");
+    await expect.poll(async () => (await state()).volume).toBe(1);
+    await dragVolume(0);
+    await expect(volume).toHaveValue("0");
     await expect.poll(async () => (await state()).volume).toBe(0);
+    await volume.focus();
+    await tv.keyboard.press("End");
+    await expect(volume).toHaveValue("1");
+    await tv.keyboard.press("Home");
+    await expect(volume).toHaveValue("0");
     await tv
       .getByRole("button", { name: "Reproducir / Continuar", exact: true })
       .click();
     await expect
       .poll(async () => (await state()).time)
       .toBeGreaterThan(paused.time + 0.2);
-    await tv.getByRole("button", { name: "Detener", exact: true }).click();
-    await expect.poll(async () => (await state()).time).toBe(0);
-    expect((await state()).paused).toBe(true);
+    await expect(
+      toolbar.getByRole("button", { name: "Detener", exact: true }),
+    ).toHaveCount(0);
     await tv.getByLabel("Canción de TV").selectOption({ label: "Segunda.wav" });
     await tv
       .getByRole("button", { name: "Reproducir / Continuar", exact: true })
       .click();
     await expect.poll(async () => (await state()).time).toBeGreaterThan(0.2);
     expect((await state()).src).not.toBe(paused.src);
+    await page
+      .getByRole("button", { name: "Eliminar Segunda.wav", exact: true })
+      .click();
+    await expect(page.getByText("Segunda.wav", { exact: true })).toHaveCount(0);
+    await expect(tv.getByLabel("Canción de TV")).toHaveValue("", {
+      timeout: 15000,
+    });
+    await expect.poll(async () => (await state()).paused).toBe(true);
+    await expect(tv.getByRole("option", { name: "Segunda.wav" })).toHaveCount(
+      0,
+    );
+    await expect(
+      tv.getByText("Se eliminó la canción seleccionada."),
+    ).toBeVisible();
     await tv.reload();
     await expect(tv.getByLabel("Canción de TV")).toHaveValue("");
     expect((await state()).paused).toBe(true);

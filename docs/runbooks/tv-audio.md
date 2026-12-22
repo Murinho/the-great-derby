@@ -6,7 +6,7 @@ por edición. La TV vuelve a consultar la biblioteca cada 10 segundos y al recup
 el foco/conexión. No se incluyen canciones ni datos familiares en el repositorio.
 
 En `/tv`, elegir canción y pulsar **Reproducir / Continuar**. **Pausar** conserva
-la posición; **Detener** vuelve al principio. Cambiar de canción pausa la anterior;
+la posición. No hay botón Detener independiente. Cambiar de canción pausa la anterior;
 pulsar Reproducir inicia la nueva. El volumen controla música y señal opcional de
 salida; cero silencia ambos. La primera interacción con los controles habilita esa
 señal cuando el navegador lo permite. Pantalla completa permanece disponible.
@@ -16,8 +16,10 @@ No hay botón de sonido ni consulta manual de estado en la TV.
 La música continúa entre escenas. Cada TV conserva su propia reproducción local;
 recargar, salir o cambiar de edición detiene el audio y exige nueva selección y
 clic para reproducir. No hay autoplay, reproducción remota desde admin, playlist
-automática, borrado de canciones ni cambios competitivos. Un archivo con cabecera
-válida pero contenido dañado puede fallar al decodificar; la TV informa el error y
+automática ni cambios competitivos. En Admin, **Eliminar** retira la canción y su
+contenido de audio. La TV detiene una canción eliminada y limpia su selección al
+recibir la siguiente consulta de biblioteca (hasta 10 s con conexión). Un archivo
+con cabecera válida pero contenido dañado puede fallar al decodificar; la TV informa el error y
 permite reintentar o elegir otra canción. Ensayar los archivos reales en la TV.
 
 ## Persistencia y entrega
@@ -45,12 +47,27 @@ recargar, revisar la lista antes de volver a subir. No hay reintentos automátic
 de escrituras. El audio no modifica versiones competitivas ni escenas y no emite
 SSE; se actualiza mediante consulta periódica independiente.
 
+La migración `0006_uneven_wildside.sql` añade `deleted_at` y adapta únicamente el
+CHECK de tamaño. Las filas existentes permanecen activas. Se revisaron SQL y
+snapshot; no se modificó la migración 0005 ya aplicada.
+
+- `DELETE /api/admin/editions/:editionId/audio/:trackId`: admin, mismo origen;
+  204 tras commit, repetible sin efectos adicionales. Bloquea Edition y revalida
+  sesión dentro de la transacción. Desconocido en esa edición también devuelve 204.
+- El borrado vacía el contenido y conserva UUID/fingerprint/metadata como comprobante
+  de eliminación. Ni un retry concurrente ni uno tardío de PUT puede restaurarlo;
+  PUT del mismo UUID eliminado devuelve 409 `AUDIO_TRACK_DELETED`. Una nueva subida
+  intencional utiliza UUID nuevo. No se modifica competencia, escenas ni versiones.
+- Listado, lectura de audio y límite de 20 canciones excluyen las eliminadas.
+  Un archivo eliminado devuelve 404 y libera una plaza en la biblioteca.
+
 ## Verificación
 
 Pruebas unitarias de rangos/cabeceras; integración PostgreSQL para concurrencia,
 reintentos, aislamiento de edición, permisos, CSRF, multipart inválido, límites y
 GET/HEAD/rangos; E2E con WAV sintético para subida por consola y reproducción,
-pausa, continuación, stop, cambio, volumen cero y recarga en una sesión TV separada.
+pausa, continuación, cambio, eliminación, volumen 0/1 y recarga en una sesión TV
+separada.
 Los WAV de prueba se generan en memoria. No se versionan canciones reales.
 
 ### Evidencia local (2026-12-22)
@@ -78,3 +95,19 @@ pruebas. La suite M07 completa no se declara verde.
 Se aplicó la migración y se actualizaron grants en la base local de desarrollo.
 Quedan pendientes ensayo físico con la TV/altavoces y los archivos elegidos por el
 organizador, y los gates cloud que requieren autorización independiente.
+
+### Ajustes posteriores (2026-12-22)
+
+Se retiró Detener, conservando el toggle Reproducir/Pausar/Continuar. Las etiquetas
+Volumen/Canción se centran verticalmente y el range ya no hereda padding de inputs
+de formulario. Se usa paso 0.01 y se verifican ambos extremos con drag real y con
+teclado. La prueba E2E comprueba también alineación y borrado de la canción activa.
+La prueba de integración cubre autorización/CSRF, aislamiento por edición,
+eliminación repetida, carrera con retry de upload, bytes vacíos y plaza liberada.
+
+Validación de estos ajustes: build, lint, format:check, typecheck, 211 unitarias y
+190 pruebas de integración completas correctos; E2E de audio correcto en Chromium
+y WebKit con HTTPS local; Docker build correcto. Capturas actualizadas arriba.
+Migración 0006 aplicada localmente y health/ready correcto. La suite M07 amplia no
+se repitió; conserva las limitaciones documentadas en la entrega anterior. El
+ensayo físico y el gate cloud siguen pendientes.
