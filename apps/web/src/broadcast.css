@@ -813,7 +813,7 @@ body:has(.tv-output) > #root > main {
   margin: 0.5cqw 0 0;
 }
 
-/* Complete TV draw: headings and footer stay outside the shared scroll canvas. */
+/* Complete TV draw: headings stay outside the shared scroll canvas. */
 .scene-bracket .tv-content {
   display: flex;
   flex-direction: column;
@@ -836,7 +836,7 @@ body:has(.tv-output) > #root > main {
   flex: none;
   color: var(--color-derby-gold);
   font-family: "Broadcast Cinzel", Georgia, serif;
-  font-size: 1.15cqw;
+  font-size: 1.35cqw;
   text-align: center;
 }
 .tv-bracket-headings span {
@@ -913,9 +913,9 @@ body:has(.tv-output) > #root > main {
   align-items: center;
   flex: 1;
   min-height: 0;
-  padding: 0.25cqw 0.4cqw;
+  padding: 0.1cqw 0.4cqw;
   gap: 0.15cqw;
-  font-size: 1.25cqw;
+  font-size: 1.35cqw;
   line-height: 1;
   overflow: hidden;
 }
@@ -928,7 +928,7 @@ body:has(.tv-output) > #root > main {
 .tv-tree-entrant strong {
   flex: 1;
   min-width: 0;
-  font-family: "Broadcast Barlow Condensed", sans-serif;
+  font-family: "Broadcast Cinzel", Georgia, serif;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -970,7 +970,7 @@ body:has(.tv-output) > #root > main {
 }
 .tv-final-honor strong {
   font:
-    700 1.25cqw / 1.1 "Broadcast Cinzel",
+    700 1.35cqw / 1.1 "Broadcast Cinzel",
     Georgia,
     serif;
   overflow-wrap: anywhere;
@@ -982,7 +982,7 @@ body:has(.tv-output) > #root > main {
 .tv-tree-bye {
   justify-content: center;
   padding: 0.5cqw;
-  font-size: 1.25cqw;
+  font-size: 1.35cqw;
   line-height: 1.2;
   background: #e3dfcc;
   box-shadow: none;
@@ -993,21 +993,13 @@ body:has(.tv-output) > #root > main {
   color: #52634e;
 }
 .tv-tree-bye strong {
-  font-family: "Broadcast Barlow Condensed", sans-serif;
+  font-family: "Broadcast Cinzel", Georgia, serif;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.tv-bracket-footer {
-  flex: none;
-  text-align: center;
-  margin: 0.6cqw 0 0;
-  font-size: 1cqw;
-  color: var(--color-derby-gold);
-}
-
 .tv-local-controls select {
   max-width: min(20rem, 60vw);
   min-height: 44px;

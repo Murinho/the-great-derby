@@ -20,12 +20,16 @@ que ocupa un slot de segunda ronda no se convierte en bye tras avanzar.
 
 Las tarjetas y conectores SVG comparten coordenadas y un solo lienzo desplazable.
 Hasta 32 slots caben en anchura; el exceso vertical queda dentro del viewport.
-Título, encabezados de ronda y estadísticas permanecen fuera. Se centra la final
+Título y encabezados de ronda permanecen fuera. Se centra la final
 al montar un sorteo distinto; resultados y reconsultas conservan el desplazamiento.
 Durante reconexión se mantiene el último bracket con el aviso existente, sin
 montar/desmontar la escena en cada consulta. El toolbar local se oculta en esta
 escena pasiva. El campeón requiere edición `completed`, `championships.final` y
 su identidad autoritativa. Las marcas de ganador requieren revisión oficial.
+
+Los encabezados de ronda usan 1.35cqw. Los nombres de participantes, incluidos
+pases directos y campeón, usan Cinzel como «Camino a la final», a 1.35cqw.
+La escena no muestra el resumen de carreras, pases directos y resultados oficiales.
 
 ## Verificación
 

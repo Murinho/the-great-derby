@@ -32,7 +32,6 @@ export const TVBracket = memo(function TVBracket({
           (p) => p.id === state.championships.raceChampionId,
         )
       : undefined;
-  const matches = layout.nodes.flatMap((n) => (n.match ? [n.match] : []));
   return (
     <div className="tv-tournament">
       <div className="tv-bracket-headings">
@@ -133,11 +132,6 @@ export const TVBracket = memo(function TVBracket({
           })}
         </div>
       </div>
-      <p className="tv-bracket-footer">
-        {matches.length} carreras · {state.tournament.byes.length} pases
-        directos · {matches.filter((m) => m.result?.revisionId).length}{" "}
-        resultados oficiales
-      </p>
     </div>
   );
 });
