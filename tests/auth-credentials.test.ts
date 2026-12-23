@@ -47,9 +47,10 @@ test("hash operations reject excess concurrency and release capacity", async () 
   await expect(hasher.hash("000042")).resolves.toMatch(/^\$argon2id/);
 });
 
-test("strict auth contracts reject role injection and invalid catalog keys", async () => {
-  const { LoginInput, PlayerPin, Character, DEFAULT_CHARACTER, SessionDTO } =
-    await import("../packages/contracts/src/auth.js");
+test("strict auth contracts reject role injection and legacy appearance input", async () => {
+  const { LoginInput, PlayerPin, ProfilePatch, SessionDTO } = await import(
+    "../packages/contracts/src/auth.js"
+  );
   expect(PlayerPin.parse("000042")).toBe("000042");
   expect(
     LoginInput.safeParse({
@@ -58,12 +59,7 @@ test("strict auth contracts reject role injection and invalid catalog keys", asy
       role: "admin",
     }).success,
   ).toBe(false);
-  expect(
-    Character.safeParse({
-      ...DEFAULT_CHARACTER,
-      horse: "https://example.com/photo",
-    }).success,
-  ).toBe(false);
+  expect(ProfilePatch.safeParse({ defaultCharacter: {} }).success).toBe(false);
   expect(
     SessionDTO.safeParse({
       kind: "family_viewer",

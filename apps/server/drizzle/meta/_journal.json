@@ -22,6 +22,34 @@
       "when": 1797603023137,
       "tag": "0002_superb_jimmy_woo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797880243914,
+      "tag": "0003_busy_red_hulk",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797909088249,
+      "tag": "0004_participant_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797969711418,
+      "tag": "0005_rapid_zarda",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797971004904,
+      "tag": "0006_uneven_wildside",
+      "breakpoints": true
     }
   ]
 }

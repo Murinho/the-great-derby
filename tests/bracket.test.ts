@@ -125,14 +125,14 @@ test("unbiased integer-source Fisher-Yates enumerates every two-person order onc
 });
 test("strict exact contracts and canonical intent fingerprint inputs", () => {
   for (const rating of [
-    "100.000000000000",
-    "4000.000000000000",
+    "1200.000000000000",
+    "1800.000000000000",
     "1500.000000000001",
   ])
     expect(InitialRating.safeParse(rating).success).toBe(true);
   for (const rating of [
-    "99.999999999999",
-    "4000.000000000001",
+    "1199.999999999999",
+    "1800.000000000001",
     "1500.0000000000001",
     "NaN",
     "1.5e3",

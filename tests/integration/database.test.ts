@@ -1,3 +1,5 @@
+import { registerAudioCases } from "./audio-cases.js";
+import { registerPhotoCases } from "./photo-cases.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -38,10 +40,12 @@ test("migration creates exactly the approved tables, types and scoped foreign ke
     "audit_logs",
     "bets",
     "broadcast_state",
+    "broadcast_tracks",
     "edition_participants",
     "editions",
     "idempotency_records",
     "matches",
+    "participant_photo_files",
     "participants",
     "race_attempts",
     "sessions",
@@ -52,7 +56,7 @@ test("migration creates exactly the approved tables, types and scoped foreign ke
   const constraints = await pool.query(
     "select conname from pg_constraint where contype='f' and connamespace='public'::regnamespace",
   );
-  expect(constraints.rowCount).toBe(41);
+  expect(constraints.rowCount).toBe(43);
   const columns = await pool.query(
     "select column_name,data_type,numeric_precision,numeric_scale from information_schema.columns where table_name='matches'",
   );
@@ -272,9 +276,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
   const { AuthService } = await import("../../apps/server/src/auth/service.js");
   const { buildApp } = await import("../../apps/server/src/app.js");
   const { parseConfig } = await import("../../apps/server/src/config.js");
-  const { DEFAULT_CHARACTER } = await import(
-    "../../packages/contracts/src/auth.js"
-  );
+  const LEGACY_DRAWING = {};
   const authPool = new pg.Pool({ connectionString: url, max: 5 });
   const service = new AuthService(authPool, {
     origin: "https://derby.test",
@@ -322,7 +324,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
     const input = {
       defaultDisplayName: "Ficción",
       defaultNickname: null,
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: "BCDEFGHJKL",
       pin: "000042",
     };
@@ -507,7 +509,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
     ).toBe(201);
     await authPool.query(
       "INSERT INTO edition_participants(edition_id,participant_id,display_name,character) VALUES($1,$2,'Histórico',$3)",
-      [edition, participant.id, DEFAULT_CHARACTER],
+      [edition, participant.id, LEGACY_DRAWING],
     );
     expect(
       (
@@ -608,17 +610,17 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       /00004|BCDEFGHJKL|fictional-admin-secret/,
     );
     await app.ready();
-    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(47);
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(52);
     expect(
       Object.values(app.swagger().paths ?? {}).reduce(
         (total, path) =>
           total +
           Object.keys(path ?? {}).filter((method) =>
-            ["get", "post", "patch", "delete"].includes(method),
+            ["get", "post", "put", "patch", "delete"].includes(method),
           ).length,
         0,
       ),
-    ).toBe(50);
+    ).toBe(57);
   } finally {
     await app.close();
     await authPool.end();
@@ -636,3 +638,7 @@ registerRaceCases(url);
 registerRecoveryCases(url);
 
 registerBroadcastCases(url);
+
+registerPhotoCases(url);
+
+registerAudioCases(url);

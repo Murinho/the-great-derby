@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 test("M06 admin recovery, lost rollback response, corrected final, integrity and permanent championships", async ({
   page,
   browser,
-}) => {
+}, info) => {
   test.setTimeout(120000);
   page.setDefaultTimeout(15000);
   await page.goto("/admin");
@@ -48,10 +48,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
     const p = await post("/api/admin/participants", {
       defaultDisplayName: name,
       defaultNickname: "Ensayo",
-      defaultCharacter: {
-        ...DEFAULT_CHARACTER,
-        uniform: i === 0 ? "green" : "burgundy",
-      },
+
       accessCode: ["MNBVCXZASD", "MNBVCXZASF", "MNBVCXZASG", "MNBVCXZASH"][i],
       pin: "000042",
     });
@@ -159,6 +156,28 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       path: `${dir}/participant-refunded-390.png`,
       fullPage: true,
     });
+    await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
+    await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
+      "Anulado · Reembolsado",
+    );
+    await expect(mobile.locator(".prediction-result dd")).toHaveText("0 DC");
+    await expect(mobile.locator(".prediction-power")).toContainText("Liberado");
+    await expect(
+      mobile.locator(".ledger-entry").first().locator(".outcome-badge"),
+    ).toHaveCount(0);
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Cambio+100 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").first()).toContainText(
+      "Disponible1,000 DC",
+    );
+    await expect(mobile.locator(".ledger-entry").nth(1)).toContainText(
+      "Disponible900 DC",
+    );
+    await mobile
+      .locator(".balance-history")
+      .screenshot({ path: info.outputPath("balance-annulled-390.png") });
+    await mobile.getByRole("button", { name: "Torneo", exact: true }).click();
     await page
       .getByRole("button", { name: "Reprogramar", exact: true })
       .click();
@@ -194,8 +213,14 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Confirmar resultado", exact: true })
       .click();
     await expect(
-      page.getByText("Liquidación completada", { exact: true }),
+      page.getByText("Último ganador", { exact: true }),
     ).toBeVisible();
+    await expect(mobile.locator(".latest-winner-name")).toHaveText(
+      people.find((p) => p.id === winner).defaultDisplayName,
+    );
+    await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
+      "1516 ELO",
+    );
     await page.goto(`/admin?edition=${id}&view=recovery`);
     await page
       .getByRole("button", { name: "Revertir último resultado", exact: true })
@@ -228,6 +253,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Consultar comprobante", exact: true })
       .click();
     await page.unroute(`**/matches/${m.id}/rollback`);
+    await expect(mobile.locator(".latest-winner")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Pausar edición", exact: true }),
     ).toBeEnabled();
@@ -248,8 +274,14 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Confirmar resultado", exact: true })
       .click();
     await expect(
-      page.getByText("Liquidación completada", { exact: true }),
+      page.getByText("Último ganador", { exact: true }),
     ).toBeVisible();
+    await expect(mobile.locator(".latest-winner-name")).toHaveText(
+      people.find((p) => p.id === opponent).defaultDisplayName,
+    );
+    await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
+      "1516 ELO",
+    );
     // A failed fresh diagnostic stays visibly failed; close rechecks under lock.
     const pool = new pg.Pool({
       connectionString:
@@ -311,9 +343,9 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       path: `${dir}/participant-leaderboard-390.png`,
       fullPage: true,
     });
-    await mobile
-      .getByRole("button", { name: "Campeones", exact: true })
-      .click();
+    await expect(
+      mobile.getByRole("button", { name: "Campeones", exact: true }),
+    ).toHaveCount(0);
     await expect(
       mobile.getByText("Resultado definitivo", { exact: true }),
     ).toBeVisible();
@@ -414,7 +446,7 @@ test("M06 nonpower tournament: official void, closed reschedule, unopened forfei
     const p = await post("/api/admin/participants", {
       defaultDisplayName: `Ensayo cinco ${i + 1}`,
       defaultNickname: null,
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: [
         "QWERTYABCD",
         "QWERTYABCE",
@@ -464,8 +496,12 @@ test("M06 nonpower tournament: official void, closed reschedule, unopened forfei
         .getByRole("button", { name: "Confirmar resultado", exact: true })
         .click();
       await expect(
-        page.getByText("Liquidación completada", { exact: true }),
+        page.getByRole("button", {
+          name: "Presentar siguiente carrera",
+          exact: true,
+        }),
       ).toBeVisible();
+      await expect(page.locator(".latest-winner")).toHaveCount(0);
       const match = (await state()).tournament.rounds
         .flatMap(
           (r: {

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Character, ProfileInput } from "./auth.js";
+import { Photo, ProfileInput } from "./auth.js";
+import { ELO_K, ELO_MAX, ELO_MIN } from "./elo-policy.js";
 import {
   Coins,
   Elo,
@@ -32,7 +33,7 @@ export const RatingSource = z.enum([
 export const InitialRating = Elo.refine((v) => {
   if (!/^[0-9]+\.[0-9]{12}$/.test(v)) return false;
   const n = BigInt(v.replace(".", ""));
-  return n >= 100000000000000n && n <= 4000000000000000n;
+  return n >= BigInt(ELO_MIN) * 10n ** 12n && n <= BigInt(ELO_MAX) * 10n ** 12n;
 });
 export const VersionInput = z.strictObject({
   expectedStateVersion: StateVersion,
@@ -119,14 +120,12 @@ export const RosterPatch = z
     ratingSourceEditionId: Id.nullable().optional(),
     displayName: DisplayName.optional(),
     nickname: Nickname.optional(),
-    character: Character.optional(),
   })
   .refine((v) => Object.keys(v).length > 1);
 export const EditionProfilePatch = z
   .strictObject({
     displayName: DisplayName.optional(),
     nickname: Nickname.optional(),
-    character: Character.optional(),
   })
   .refine((v) => Object.keys(v).length > 0);
 export const OrderInput = z.strictObject({
@@ -160,14 +159,14 @@ export const PublicParticipant = z.strictObject({
   id: Id,
   displayName: DisplayName,
   nickname: Nickname,
-  character: Character,
+  photo: Photo.nullable().default(null),
   canRace: z.boolean(),
   canBet: z.boolean(),
   rating: Elo.nullable(),
   sportingStatus: z.enum(["spectator", "competing", "eliminated", "champion"]),
 });
 export const RosterDTO = PublicParticipant.extend({
-  initialRating: InitialRating.nullable(),
+  initialRating: Elo.nullable(),
   ratingSource: RatingSource.nullable(),
   ratingSourceEditionId: Id.nullable(),
 });
@@ -242,6 +241,7 @@ export const ParticipantSnapshot = z.strictObject({
       ]),
       availableDelta: LedgerDelta,
       committedDelta: LedgerDelta,
+      availableAfter: Coins,
       matchId: Id.nullable(),
       betId: Id.nullable(),
       revisionId: Id.nullable(),
@@ -456,8 +456,8 @@ export const EditionSnapshot = z.strictObject({
   rules: z.strictObject({
     rulesVersion: z.string(),
     initialCoins: z.literal(1000),
-    eloK: z.literal(32),
-    eloScale: z.literal(400),
+    eloK: z.literal(ELO_K),
+    eloScale: z.number().int().positive(),
     raceDurationSeconds: z.literal(120),
     countdownSeconds: z.literal(3),
   }),
@@ -811,3 +811,17 @@ export type BroadcastInput = z.infer<typeof BroadcastInput>;
 export type BroadcastRefs = z.infer<typeof BroadcastRefs>;
 export type BroadcastSnapshot = z.infer<typeof BroadcastSnapshot>;
 export type SceneEligibility = z.infer<typeof SceneEligibility>;
+
+// Edition-scoped, optional local TV soundtrack. Audio bytes never enter snapshots.
+export const MAX_BROADCAST_AUDIO_BYTES = 20 * 1024 * 1024;
+export const MAX_BROADCAST_TRACKS = 20;
+export const BroadcastTrack = z.object({
+  id: z.uuid(),
+  title: z.string().min(1).max(160),
+  mimeType: z.enum(["audio/mpeg", "audio/wav"]),
+  bytes: z.number().int().positive().max(MAX_BROADCAST_AUDIO_BYTES),
+});
+export type BroadcastTrack = z.infer<typeof BroadcastTrack>;
+export const BroadcastTracks = z
+  .array(BroadcastTrack)
+  .max(MAX_BROADCAST_TRACKS);

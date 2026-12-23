@@ -1,0 +1,3 @@
+ALTER TABLE "broadcast_tracks" DROP CONSTRAINT "ck_broadcast_tracks_size";--> statement-breakpoint
+ALTER TABLE "broadcast_tracks" ADD COLUMN "deleted_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "broadcast_tracks" ADD CONSTRAINT "ck_broadcast_tracks_size" CHECK ((deleted_at IS NULL AND octet_length(content) BETWEEN 1 AND 20971520) OR (deleted_at IS NOT NULL AND octet_length(content) = 0));

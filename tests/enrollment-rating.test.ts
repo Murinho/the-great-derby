@@ -8,7 +8,7 @@ test("new racers use 1500 by default and explicit overrides use exact organizer-
       ratingSource: "new_default",
       ratingSourceEditionId: null,
     });
-  for (const raw of ["100.000000000001", "4000.000000000000"])
+  for (const raw of ["1200.000000000001", "1800.000000000000"])
     expect(enrollmentRating(true, raw)).toEqual({
       initialRating: raw,
       ratingSource: "custom",
@@ -81,8 +81,8 @@ test("non-racers clear rating metadata and can become new racers without a histo
 test("invalid, out-of-range or excessive-scale Elo is rejected without rounding", () => {
   for (const raw of [
     "",
-    "99.999999999999",
-    "4000.000000000001",
+    "1199.999999999999",
+    "1800.000000000001",
     "1500.0000000000001",
     "NaN",
     "Infinity",

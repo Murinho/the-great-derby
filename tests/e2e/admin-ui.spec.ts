@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+
 import { adminView, closePanel } from "./admin-helpers.js";
 const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 async function login(page: Page) {
@@ -19,7 +19,7 @@ async function person(page: Page, name: string, code: string) {
     data: {
       defaultDisplayName: name,
       defaultNickname: "Ensayo",
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: code,
       pin: "000042",
     },
@@ -132,13 +132,9 @@ test("directory search, keyboard focus, access availability, deep links and resp
     p.defaultDisplayName,
   );
   const name = page.getByLabel("Nombre", { exact: true });
-  const uniform = page.getByRole("combobox", { name: "Uniforme", exact: true });
-  expect((await uniform.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  expect(
-    await page
-      .getByLabel("Bufanda", { exact: true })
-      .evaluate((e) => e.closest("label")?.getBoundingClientRect().height),
-  ).toBeGreaterThanOrEqual(44);
+  await expect(
+    page.getByRole("button", { name: "Subir foto", exact: true }),
+  ).toBeVisible();
   await name.focus();
   expect(
     await name.evaluate((e) => {

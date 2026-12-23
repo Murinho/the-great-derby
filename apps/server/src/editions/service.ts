@@ -1,9 +1,15 @@
+import { withoutLegacyDrawings } from "../participants/photo-representation.js";
 import { createHash, randomInt } from "node:crypto";
-import { Character } from "@derby/contracts/auth";
+import {
+  ELO_DEFAULT,
+  ELO_K,
+  ELO_RULES_VERSION,
+  ELO_SCALE,
+} from "@derby/contracts";
 import {
   type AddRosterInput,
-  type BroadcastInput,
   AdminSnapshot,
+  type BroadcastInput,
   CommandReceipt,
   type CommandType,
   type CreateEditionInput,
@@ -29,12 +35,19 @@ import {
 import { AuthError } from "../auth/security.js";
 import { updateParticipantProfile } from "../participants/profile.js";
 import {
+  applyBroadcast,
+  broadcastDTO,
+  broadcastRow,
+  reconcileBroadcast,
+} from "./broadcast.js";
+import {
   applyEconomy,
   currentMatch,
   type EconomyCommand,
   privateBets,
   privateParticipant,
 } from "./economy.js";
+import { requireEloModel, validateCurrentRatings } from "./elo-policy.js";
 import { logicalExport } from "./export.js";
 import { reconcile } from "./integrity.js";
 import {
@@ -68,12 +81,6 @@ import {
   type RecoveryCommand,
 } from "./recovery.js";
 import { statistics } from "./statistics.js";
-import {
-  applyBroadcast,
-  broadcastDTO,
-  broadcastRow,
-  reconcileBroadcast,
-} from "./broadcast.js";
 export type EditionCommand =
   | { type: "broadcast.changed"; body: BroadcastInput }
   | RecoveryCommand
@@ -150,7 +157,7 @@ export class EditionService {
     readonly pool: pg.Pool,
     readonly clock: () => Date = () => new Date(),
   ) {}
-  private publish(event: StateChanged) {
+  publish(event: StateChanged) {
     for (const listener of this.listeners) {
       try {
         listener(event);
@@ -284,8 +291,8 @@ export class EditionService {
         if (replay) return replay;
         const e = (
           await c.query<{ id: number }>(
-            "INSERT INTO editions(year,title,rules_version) VALUES($1,$2,'1.0') RETURNING id",
-            [body.year, body.title],
+            "INSERT INTO editions(year,title,rules_version,elo_k,elo_scale) VALUES($1,$2,$3,$4,$5) RETURNING id",
+            [body.year, body.title, ELO_RULES_VERSION, ELO_K, ELO_SCALE],
           )
         ).rows[0];
         if (!e) throw new Error("Creation failed");
@@ -347,6 +354,12 @@ export class EditionService {
         );
         if (replay) return replay;
         if (
+          e.status === "in_progress" &&
+          command.type !== "broadcast.changed" &&
+          command.type !== "profile.updated"
+        )
+          requireEloModel(e);
+        if (
           "expectedStateVersion" in command.body &&
           BigInt(command.body.expectedStateVersion) !== BigInt(e.state_version)
         )
@@ -383,6 +396,11 @@ export class EditionService {
             extra,
           );
         }
+        if (
+          command.type === "match.betting_opened" ||
+          command.type === "settlement.confirmed"
+        )
+          await validateCurrentRatings(c, e);
         if (e.paused_at) {
           const recoveryForfeit =
             (command.type === "result.provisional" &&
@@ -469,20 +487,19 @@ export class EditionService {
           await this.validateRating(c, e, b);
           const p = (
             await c.query(
-              "SELECT default_display_name,default_nickname,default_character FROM participants WHERE id=$1 FOR SHARE",
+              "SELECT default_display_name,default_nickname FROM participants WHERE id=$1 FOR SHARE",
               [b.participantId],
             )
           ).rows[0];
           if (!p) throw new AuthError(404, "RESOURCE_NOT_FOUND");
           await invalidateBracket(c, id);
           await c.query(
-            "INSERT INTO edition_participants(edition_id,participant_id,display_name,nickname,character,can_race,can_bet,initial_rating,rating_source,rating_source_edition_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            "INSERT INTO edition_participants(edition_id,participant_id,display_name,nickname,can_race,can_bet,initial_rating,rating_source,rating_source_edition_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
             [
               id,
               b.participantId,
               p.default_display_name,
               p.default_nickname,
-              p.default_character,
               b.canRace,
               b.canBet,
               b.initialRating,
@@ -505,8 +522,7 @@ export class EditionService {
           if (
             command.type === "roster.updated" &&
             (command.body.displayName !== undefined ||
-              command.body.nickname !== undefined ||
-              command.body.character !== undefined)
+              command.body.nickname !== undefined)
           ) {
             const current = (await roster(c, id)).find(
               (p) => p.participant_id === pid,
@@ -517,9 +533,6 @@ export class EditionService {
               defaultDisplayName: body.displayName ?? current.display_name,
               defaultNickname:
                 body.nickname === undefined ? current.nickname : body.nickname,
-              defaultCharacter: Character.parse(
-                body.character ?? current.character,
-              ),
             });
           }
           const p = (await roster(c, id, true)).find(
@@ -562,13 +575,12 @@ export class EditionService {
               await invalidateBracket(c, id);
           }
           await c.query(
-            "UPDATE edition_participants SET display_name=$3,nickname=$4,character=$5,can_race=$6,can_bet=$7,initial_rating=$8,rating_source=$9,rating_source_edition_id=$10,updated_at=now() WHERE edition_id=$1 AND participant_id=$2",
+            "UPDATE edition_participants SET display_name=$3,nickname=$4,can_race=$5,can_bet=$6,initial_rating=$7,rating_source=$8,rating_source_edition_id=$9,updated_at=now() WHERE edition_id=$1 AND participant_id=$2",
             [
               id,
               pid,
               b.displayName ?? p.display_name,
               b.nickname === undefined ? p.nickname : b.nickname,
-              b.character ?? p.character,
               next.can_race,
               next.can_bet,
               next.initial_rating,
@@ -641,18 +653,26 @@ export class EditionService {
               [id],
             );
           else {
+            requireEloModel(e);
             if (e.status !== "prepared" || !e.bracket_confirmed_at)
               fail("BRACKET_NOT_CONFIRMED");
             if (
-              e.rules_version !== "1.0" ||
+              e.rules_version !== ELO_RULES_VERSION ||
               e.initial_coins !== 1000 ||
-              e.elo_k !== 32 ||
-              e.elo_scale !== 400 ||
+              e.elo_k !== ELO_K ||
+              e.elo_scale !== ELO_SCALE ||
               e.race_duration_seconds !== 120 ||
               e.countdown_seconds !== 3
             )
               fail("INVALID_EDITION_STATE");
-            for (const p of people)
+            for (const p of people) {
+              if (
+                p.can_race &&
+                (!InitialRating.safeParse(p.initial_rating).success ||
+                  (p.current_rating !== null &&
+                    !InitialRating.safeParse(p.current_rating).success))
+              )
+                fail("ELO_RATING_OUT_OF_RANGE");
               await this.validateRating(c, e, {
                 participantId: p.participant_id,
                 canRace: p.can_race,
@@ -660,6 +680,7 @@ export class EditionService {
                 ratingSource: p.rating_source,
                 ratingSourceEditionId: p.rating_source_edition_id,
               });
+            }
             if (
               (
                 await c.query(
@@ -816,7 +837,7 @@ export class EditionService {
       if (
         p.ratingSourceEditionId !== null ||
         (p.ratingSource === "new_default" &&
-          p.initialRating !== "1500.000000000000")
+          p.initialRating !== `${ELO_DEFAULT}.000000000000`)
       )
         throw new AuthError(400, "VALIDATION_ERROR");
     } else {
@@ -880,7 +901,9 @@ export class EditionService {
     const ranking = await currentRanking(c, id);
     const liveStatistics = await statistics(c, e);
     const frozen =
-      e.status === "completed" ? FinalSnapshot.parse(e.final_snapshot) : null;
+      e.status === "completed"
+        ? FinalSnapshot.parse(withoutLegacyDrawings(e.final_snapshot))
+        : null;
     const ordered = tournament.rounds.flatMap((r) => r.matches);
     const state = EditionSnapshot.parse({
       editionId: id,
@@ -931,6 +954,14 @@ export class EditionService {
       leaderboard: frozen?.leaderboard ?? liveStatistics.leaderboard,
       runnerStatistics: frozen?.finalRatings ?? liveStatistics.runnerStatistics,
     });
+    // Photos remain current presentation data even for completed editions.
+    const photos = new Map(
+      people.map((p) => [p.participant_id, participantDTO(p).photo]),
+    );
+    state.participants = state.participants.map((p) => ({
+      ...p,
+      photo: photos.get(p.id) ?? null,
+    }));
     if (!admin) return state;
     const preparing = e.status === "draft" || e.status === "prepared",
       valid = validBracket(

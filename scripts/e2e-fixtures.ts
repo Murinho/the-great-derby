@@ -1,3 +1,8 @@
+import {
+  ELO_K,
+  ELO_RULES_VERSION,
+  ELO_SCALE,
+} from "../packages/contracts/src/elo-policy.js";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
@@ -25,7 +30,8 @@ try {
     [accessCodeDigest("ABCDEFGHJK", settings.hmacKey), hash],
   );
   await pool.query(
-    "INSERT INTO editions(year,title,rules_version) VALUES(2099,'Fixture E2E','1')",
+    "INSERT INTO editions(year,title,rules_version,elo_k,elo_scale) VALUES(2099,'Fixture E2E',$1,$2,$3)",
+    [ELO_RULES_VERSION, ELO_K, ELO_SCALE],
   );
 } finally {
   await pool.end();

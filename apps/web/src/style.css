@@ -4,6 +4,7 @@
   --color-derby-burgundy: #8e2d38;
   --color-derby-gold: #d4af67;
   --color-derby-cream: #f5ebd7;
+  --color-derby-sage: #e3e8d7;
 }
 :root {
   font-family: system-ui, sans-serif;
@@ -15,7 +16,8 @@ body {
 }
 header,
 main,
-footer {
+footer,
+.auth-content {
   max-width: 70rem;
   margin: auto;
   padding: 2rem;
@@ -32,6 +34,13 @@ h1 {
 }
 h2 {
   font-size: 2rem;
+}
+.auth-title {
+  font:
+    700 clamp(30px, 8vw, 36px) / 1.25 "Playfair Display",
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
 }
 nav {
   display: flex;
@@ -90,6 +99,12 @@ button:disabled {
   opacity: 0.6;
   cursor: wait;
 }
+.auth-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
 form,
 aside {
   padding: 1rem;
@@ -103,6 +118,11 @@ fieldset {
 svg {
   max-width: 100%;
   height: auto;
+}
+.auth-logout-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
 }
 input:focus-visible,
 select:focus-visible,
@@ -161,7 +181,8 @@ button:focus-visible {
 @media (max-width: 500px) {
   header,
   main,
-  footer {
+  footer,
+  .auth-content {
     padding: 1rem;
   }
   form {

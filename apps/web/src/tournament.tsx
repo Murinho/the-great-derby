@@ -1,25 +1,21 @@
 import { CommandStatus } from "./command-status.js";
 export { CommandStatus } from "./command-status.js";
-import type { SessionDTO } from "@derby/contracts/auth";
 import {
   CreateEditionInput,
   EditionProfilePatch,
   type EditionSnapshot,
 } from "@derby/contracts/tournament";
 import { type ReactNode, useState } from "react";
-import {
-  CharacterEditor,
-  CharacterPreview,
-  characterFromForm,
-} from "./character.js";
+import { PhotoEditor } from "./photo-editor.js";
 import { useSession } from "./lib/auth.js";
 import {
   type EditionCommandController,
-  useCommand,
   useEdition,
   useSelectedEdition,
 } from "./lib/tournament.js";
-import { RaceClock, RaceResult } from "./race-lifecycle.js";
+import { ParticipantBracket } from "./participant-bracket.js";
+import { ParticipantRoster } from "./participant-roster.js";
+import { LatestRaceWinner } from "./latest-race-winner.js";
 export function Tournament({
   personalSummary,
 }: {
@@ -34,18 +30,15 @@ export function Tournament({
     <EditionSelector
       key={identity}
       identity={identity}
-      session={s}
       personalSummary={personalSummary}
     />
   );
 }
 function EditionSelector({
   identity,
-  session,
   personalSummary,
 }: {
   identity: string;
-  session: SessionDTO;
   personalSummary?: ReactNode;
 }) {
   const { editions: list, id, select } = useSelectedEdition(identity);
@@ -60,7 +53,7 @@ function EditionSelector({
         <p>Sesión activa. Aún no hay ediciones autorizadas para esta cuenta.</p>
       ) : (
         <label>
-          Edición del torneo
+          Edición
           <select
             value={id ?? ""}
             onChange={(e) => select(Number(e.target.value))}
@@ -73,14 +66,10 @@ function EditionSelector({
           </select>
         </label>
       )}
-      <button type="button" onClick={() => void list.refetch()}>
-        Actualizar ediciones
-      </button>
       {id && (
         <EditionView
           key={`${identity}:${id}`}
           identity={identity}
-          session={session}
           personalSummary={personalSummary}
           id={id}
         />
@@ -142,15 +131,14 @@ export function NewEdition({
 }
 function EditionView({
   identity,
-  session,
   id,
   personalSummary,
 }: {
   identity: string;
-  session: SessionDTO;
   id: number;
   personalSummary?: ReactNode;
 }) {
+  const session = useSession();
   const query = useEdition(identity, id, false);
   if (query.isPending) return <p>Cargando torneo…</p>;
   if (query.isError && !query.data)
@@ -166,77 +154,40 @@ function EditionView({
   const state = query.data.state;
   return (
     <>
-      <p className="eyebrow">
-        {query.fresh
-          ? "Conectado · Actualizado"
-          : "Reconectando… · Mostrando el último estado"}{" "}
-        · Versión {state.stateVersion}
-      </p>
       {query.isError && (
         <p role="alert">
           No se pudo actualizar el torneo. Mostrando el último estado.
         </p>
       )}
-      <h3>{state.edition.title}</h3>
-      <p>
-        Estado:{" "}
-        {
+      <div className="participant-tournament-summary">
+        <h3>{state.edition.title}</h3>
+        <p className="participant-status">
+          Estado:{" "}
           {
-            draft: "Borrador",
-            prepared: "Preparado",
-            in_progress: "En curso",
-            completed: "Finalizado",
-          }[state.edition.status]
-        }
-        {state.edition.pausedAt ? " · Pausado" : ""}
-      </p>
-      {state.currentMatch?.status === "attempt_active" && (
-        <RaceClock match={state.currentMatch} serverTime={state.serverTime} />
-      )}
-      {state.tournament.rounds
-        .flatMap((r) => r.matches)
-        .filter((m) => m.result)
-        .slice(-1)
-        .map((m) => (
-          <RaceResult key={m.id} match={m} state={state} />
-        ))}
+            {
+              draft: "Borrador",
+              prepared: "Preparado",
+              in_progress: "En curso",
+              completed: "Finalizado",
+            }[state.edition.status]
+          }
+          {state.edition.pausedAt ? " · Pausado" : ""}
+        </p>
+      </div>
+      <LatestRaceWinner state={state} />
       {personalSummary}
-      <Bracket state={state} />
-      {session.kind === "account" && (
-        <OwnProfile
-          key={state.editionId}
-          state={state}
-          actor={session.accountId}
-          participantId={session.participantId}
-        />
-      )}
-      <h3>Participantes de la edición</h3>
-      <ul className="roster-list">
-        {state.participants.map((p) => (
-          <li key={p.id}>
-            <CharacterPreview value={p.character} />
-            <strong>{p.displayName}</strong>
-            {p.nickname && ` · ${p.nickname}`}
-            <p>
-              {p.canRace ? "Corredor" : "Sin carrera"} ·{" "}
-              {p.canBet ? "Pronosticador" : "Sin pronósticos"}
-            </p>
-            {p.rating && <p>Elo: {p.rating}</p>}
-          </li>
-        ))}
-      </ul>
-      <h3>Clasificación</h3>
-      {state.ranking.length ? (
-        <ol>
-          {state.ranking.map((p) => (
-            <li key={p.participantId}>
-              Puesto {p.rank} · {p.displayName} · {p.wealth} DC
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p>Sin clasificación inicial hasta el inicio oficial.</p>
-      )}
+      <ParticipantBracket
+        state={state}
+        participantId={
+          session.data?.kind === "account" ? session.data.participantId : null
+        }
+      />
+      <ParticipantRoster
+        participants={state.participants}
+        participantId={
+          session.data?.kind === "account" ? session.data.participantId : null
+        }
+      />
     </>
   );
 }
@@ -270,7 +221,7 @@ export function Bracket({
         Bracket {state.tournament.confirmedAt ? "confirmado" : "en borrador"}
       </h3>
       {!state.tournament.rounds.length ? (
-        <p>Aún no hay sorteo.</p>
+        <p></p>
       ) : (
         <>
           {byRound && (
@@ -353,30 +304,33 @@ export function Bracket({
     </>
   );
 }
-function OwnProfile({
+export function OwnProfile({
   state,
-  actor,
+  command,
   participantId,
 }: {
   state: EditionSnapshot;
-  actor: number;
+  command: EditionCommandController;
   participantId: number | null;
 }) {
-  const own = state.participants.find((p) => p.id === participantId),
-    command = useCommand(actor, state.editionId);
+  const own = state.participants.find((p) => p.id === participantId);
   if (!own) return null;
   return (
-    <details>
-      <summary>Mi perfil de esta edición</summary>
+    <>
+      <PhotoEditor
+        key={own.id}
+        participantId={own.id}
+        name={own.displayName}
+        photo={own.photo}
+      />
       <form
-        key={state.stateVersion}
+        key={own.id}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const parsed = EditionProfilePatch.safeParse({
             displayName: String(data.get("ownName")),
             nickname: String(data.get("ownNickname")) || null,
-            character: characterFromForm(data),
           });
           if (parsed.success)
             void command.submit(
@@ -410,11 +364,11 @@ function OwnProfile({
               maxLength={40}
             />
           </label>
-          <CharacterEditor initial={own.character} />
+
           <button type="submit">Guardar mi perfil</button>
         </fieldset>
       </form>
       <CommandStatus command={command} />
-    </details>
+    </>
   );
 }

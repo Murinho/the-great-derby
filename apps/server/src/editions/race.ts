@@ -1,6 +1,7 @@
 import {
   AttemptDTO,
   type AttemptInput,
+  InitialRating,
   LeaderboardSnapshot,
   type ProvisionalInput,
   type RepeatInput,
@@ -376,6 +377,12 @@ export async function applyRace(
     reject();
   const before = await ranking(c, e.id);
   if (!m.rating_a_before || !m.rating_b_before) reject();
+  if (
+    physical &&
+    (!InitialRating.safeParse(m.rating_a_before).success ||
+      !InitialRating.safeParse(m.rating_b_before).success)
+  )
+    throw new AuthError(409, "ELO_RATING_OUT_OF_RANGE");
   const elo = physical
     ? eloAfter(
         m.rating_a_before,

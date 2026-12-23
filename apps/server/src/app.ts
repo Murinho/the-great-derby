@@ -1,3 +1,5 @@
+import { registerBroadcastAudio } from "./editions/audio-routes.js";
+import { registerPhotos } from "./participants/photo-routes.js";
 import { randomUUID } from "node:crypto";
 import type { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -16,8 +18,8 @@ import { HashCapacityError } from "./auth/credentials.js";
 import { registerAuth } from "./auth/routes.js";
 import { AuthError } from "./auth/security.js";
 import type { AuthService } from "./auth/service.js";
-import { registerEditions } from "./editions/routes.js";
 import type { Config } from "./config.js";
+import { registerEditions } from "./editions/routes.js";
 
 export function buildApp(
   config: Config,
@@ -83,12 +85,22 @@ export function buildApp(
         .header("Referrer-Policy", "no-referrer")
         .header(
           "Content-Security-Policy",
-          "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
         );
     });
     if (auth) {
       app.register(async (child) => registerAuth(child, auth));
+      app.register(async (child) =>
+        registerPhotos(
+          child,
+          auth,
+          config.PHOTO_STORAGE_DIR ??
+            process.env.PHOTO_STORAGE_DIR ??
+            `${process.cwd()}/private/photos`,
+        ),
+      );
       app.register(async (child) => registerEditions(child, auth));
+      app.register(async (child) => registerBroadcastAudio(child, auth));
     }
     app.setErrorHandler((error, request, reply) => {
       if (error instanceof AuthError) {
@@ -105,7 +117,19 @@ export function buildApp(
           );
         return reply.status(error.status).send({
           code: error.code,
-          message: "No se pudo completar la solicitud",
+          message: error.code.startsWith("PHOTO_")
+            ? ({
+                PHOTO_INVALID_IMAGE:
+                  "La imagen no es válida. Usa JPG, PNG o WebP estático de hasta 24 megapíxeles.",
+                PHOTO_INVALID_CROP: "El recorte no es válido.",
+                PHOTO_STORAGE_FAILED:
+                  "No se pudo guardar la foto. Intenta de nuevo.",
+              }[error.code] ?? "No se pudo procesar la foto.")
+            : error.code === "ELO_MODEL_INCOMPATIBLE"
+              ? "Esta edición usa reglas Elo anteriores. Requiere una conversión explícita o una nueva edición; no puede continuar con el modelo actual."
+              : error.code === "ELO_RATING_OUT_OF_RANGE"
+                ? "Los ratings de la edición deben estar entre 1200 y 1800. No se ha aplicado la operación."
+                : "No se pudo completar la solicitud",
           requestId: request.id,
         });
       }

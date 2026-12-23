@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { DEFAULT_CHARACTER } from "../packages/contracts/src/auth.js";
 
 const base = process.env.SMOKE_BASE_URL ?? "http://localhost:3212";
 if (!["localhost", "127.0.0.1"].includes(new URL(base).hostname))
@@ -34,7 +33,7 @@ const created = await call(
   {
     defaultDisplayName: "Docker ficticio",
     defaultNickname: null,
-    defaultCharacter: DEFAULT_CHARACTER,
+
     accessCode: "BCDEFGHJKL",
     pin: "000042",
   },

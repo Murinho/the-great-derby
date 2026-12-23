@@ -1,22 +1,22 @@
 {
-  "measuredAt": "2026-12-18T14:38:38.620Z",
+  "measuredAt": "2026-12-21T19:19:36.800Z",
   "environment": "Local loopback HTTP, macOS, PostgreSQL Docker, one Fastify process, max PG pool 5; synthetic family readers",
   "measurement": "3 cohort samples per connection count, dispatch-to-last-receipt including HTTP command/commit; not a statistically representative production p95",
   "cohorts": [
     {
       "clients": 25,
       "samples": 3,
-      "p95Ms": 30,
-      "maxMs": 30
+      "p95Ms": 31,
+      "maxMs": 31
     },
     {
       "clients": 50,
       "samples": 3,
-      "p95Ms": 26,
-      "maxMs": 26
+      "p95Ms": 28,
+      "maxMs": 28
     }
   ],
-  "lostNotificationHeartbeatRecoveryMs": 14899,
+  "lostNotificationHeartbeatRecoveryMs": 14901,
   "maxConnections": 50,
   "overflowStatus": 503,
   "terminalRevocation": true,

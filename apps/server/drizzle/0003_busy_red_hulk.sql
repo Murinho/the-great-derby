@@ -1,0 +1,1 @@
+ALTER TABLE "editions" ALTER COLUMN "elo_scale" SET DEFAULT 1000;

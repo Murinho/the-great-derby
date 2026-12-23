@@ -1,5 +1,8 @@
 # M04 — Economía, Elo y pronósticos
 
+Nota histórica: el rango y modelo Elo descritos aquí fueron sustituidos para nuevos
+cálculos por la [decisión Elo 1.1](../decisions/2026-12-21-elo-base-odds.md).
+
 Implementación local para revisión, 2026-12-17 UTC. Rama
 `codex/m04-economy-predictions`; sin commit, publicación, merge ni despliegue.
 

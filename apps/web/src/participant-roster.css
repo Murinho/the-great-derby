@@ -1,0 +1,150 @@
+.participant-roster {
+  margin-block: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-width: 0;
+  color: var(--participant-text);
+}
+.participant-roster-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 12px;
+  border-bottom: 1px solid var(--participant-gold);
+}
+.participant-experience .participant-roster-heading h3 {
+  margin: 0;
+  font: 700 clamp(24px, 7vw, 32px) / 1.25 var(--participant-serif);
+  overflow-wrap: anywhere;
+}
+.participant-roster-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--participant-border);
+  border-radius: 999px;
+  background: #f0e9d8;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.participant-roster-count svg {
+  width: 20px;
+  height: 20px;
+}
+.participant-roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.participant-roster-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(3ch, auto);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--participant-border);
+  border-radius: 14px;
+  background: var(--participant-card);
+  box-shadow: var(--participant-shadow);
+  line-height: 1.4;
+}
+.participant-roster-card.is-own {
+  background: var(--participant-sage);
+  border-color: var(--participant-forest);
+}
+.participant-roster-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid var(--participant-gold);
+  background: #f3ead6;
+}
+.participant-roster-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+}
+.participant-roster-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.participant-roster-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.participant-roster-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.participant-roster-name strong {
+  min-width: 0;
+  font: 700 17px / 1.3 var(--participant-sans);
+}
+.participant-roster-own {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--participant-forest);
+  color: var(--participant-card);
+  font-size: 10px;
+}
+.participant-roster-secondary,
+.participant-roster-roles {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--participant-muted);
+}
+.participant-roster-rating {
+  padding-left: 12px;
+  border-left: 1px solid var(--participant-border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+  min-width: max-content;
+}
+.participant-roster-rating > span {
+  color: var(--participant-gold-ink);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.participant-roster-rating strong {
+  display: block;
+  font-size: 21px;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+@media (max-width: 639px) {
+  .participant-roster-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 359px) {
+  .participant-roster-card {
+    gap: 8px;
+    padding: 10px;
+  }
+  .participant-roster-rating {
+    padding-left: 8px;
+  }
+  .participant-roster-name strong {
+    font-size: 15px;
+  }
+}

@@ -201,3 +201,73 @@
 .tournament > .race-result {
   margin-bottom: 1rem;
 }
+.panel.latest-winner {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid
+    color-mix(in srgb, var(--color-derby-green) 45%, var(--color-derby-cream));
+  border-radius: 1.25rem;
+  color: var(--color-derby-green);
+  box-shadow: 0 2px 5px
+    color-mix(in srgb, var(--color-derby-green) 8%, transparent);
+}
+.latest-winner-avatar {
+  flex: 0 0 clamp(4rem, 12vw, 8rem);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid var(--color-derby-gold);
+  border-radius: 50%;
+  background: var(--color-derby-sage);
+}
+.latest-winner-avatar svg {
+  display: block;
+  width: 100%;
+}
+.latest-winner-body {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  min-width: 0;
+}
+.latest-winner-identity {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.latest-winner-label {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+}
+.latest-winner .latest-winner-name {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: clamp(1.75rem, 6cqw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.latest-winner-elo {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  border-radius: 999px;
+  background: var(--color-derby-sage);
+  font-size: clamp(1.125rem, 4cqw, 1.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .latest-winner-identity {
+    flex-basis: 100%;
+  }
+}

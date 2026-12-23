@@ -36,7 +36,7 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI 0.7.0 incluye 50 métodos sobre 47 paths. M05 añade intentos, resultados y
+variables descritas abajo. OpenAPI 0.7.0 incluye 53 métodos sobre 49 paths. M05 añade intentos, resultados y
 liquidación atómica con cambios efectivos de Elo.
 
 ## Variables
@@ -98,6 +98,7 @@ NODE_ENV=production pnpm start
 # En otra terminal, detener el servidor anterior o usar otro puerto:
 docker build -t derby:m07 .
 docker run --rm --name derby-m03 -p 3200:3000 \
+  -v derby_photos:/var/lib/derby/photos \
   --env-file .env \
   -e DATABASE_URL=postgres://derby_runtime:local_only@host.docker.internal:5432/derby derby:m07
 curl --fail http://localhost:3200/health/live
@@ -133,7 +134,7 @@ Ejecución remota requiere publicar rama/PR; no se ha realizado desde este check
 ## Estructura y documentación
 
 `apps/server`: Fastify/auth/ediciones/DB/migraciones. `apps/web`: administración,
-torneo, personajes, cliente HTTP/queries/SSE. `packages/contracts`: Zod compartido.
+torneo, fotos de perfil, cliente HTTP/queries/SSE. `packages/contracts`: Zod compartido.
 `packages/domain`: generador puro de bracket. `tests`: unit/integration/e2e.
 `scripts`: migrador y permisos.
 `docs/specifications`: snapshots fieles de Notion con origen, fecha y versión.
@@ -159,8 +160,10 @@ torneo, personajes, cliente HTTP/queries/SSE. `packages/contracts`: Zod comparti
 - Admin abre sin pedir credenciales: una sesión válida se conserva en este navegador
   hasta cerrar, revocar o expirar. Un navegador sin sesión debe mostrar el login.
 - Logout/login rechaza la dirección: comprobar que protocolo, host y puerto de la
-  barra del navegador coincidan exactamente con APP_ORIGIN. Para Vite local es
-  `http://localhost:5173`, no `https://localhost:5173`. Reiniciar el backend tras
+  barra del navegador coincidan exactamente con APP_ORIGIN. Para acceso directo
+  a Vite desde este equipo puede ser `http://localhost:5173`. Si ya usas una IP
+  por HTTPS, conserva ese origen y abre el proxy HTTPS, no localhost. Véase
+  [acceso local por LAN](docs/runbooks/local-lan-access.md). Reiniciar el backend tras
   cambiar `.env`; no quitar CSRF ni atributos Secure/HttpOnly de la cookie.
   Las lecturas pueden seguir funcionando con una sesión previa aunque se rechacen
   las escrituras. El error ofrece «Reconsultar sesión» para verificar el estado.
@@ -175,7 +178,8 @@ repositorio. Cambiar HMAC o pepper impide verificar credenciales existentes.
 Producción exige APP_ORIGIN HTTPS. Fastify no confía en forwarded headers; el
 proxy TLS debe conservar Origin. El acceso HTTP remoto no es compatible.
 
-En desarrollo usar `http://localhost:5173` con el proxy Vite. Chromium trata
+Para desarrollo solo en este equipo se puede usar `http://localhost:5173`
+con APP_ORIGIN coincidente y el proxy Vite. Chromium trata
 localhost como contexto confiable y admite cookies Secure; la cookie conserva
 siempre `__Host-`, Secure, HttpOnly, SameSite=Strict y Path=/. Verificar el navegador
 real del dispositivo; para acceso por LAN usar un proxy HTTPS con certificado
@@ -215,8 +219,8 @@ Si se pierde la pantalla, revisar el directorio antes de crear otra identidad.
 
 El cliente limita cada request a 15 s, rechaza destinos externos y redirects y
 no reintenta mutaciones. La vista privada se limpia al perder/cambiar sesión.
-El editor mínimo permite todas las claves aprobadas del catálogo v1, con preview
-SVG local y fallback; no editor avanzado ni fotografías.
+El perfil utiliza una foto opcional por participante o sus iniciales. Véase
+[operación de fotos](docs/runbooks/participant-photos.md) para migración y volumen persistente.
 
 `TEST_DATABASE_URL=... pnpm test:integration`, `pnpm test:e2e` y
 `TEST_DATABASE_URL=... pnpm test:docker` **reinicializan datos de prueba**: ejecutar
@@ -254,12 +258,12 @@ refinación en [reporte UI M03](docs/runbooks/m03-admin-ui-report.md).
 Con sesión admin en `/admin`: crear edición con año único y título; preparar las
 cuentas en el directorio M02; añadir identidades al roster y elegir modalidades.
 Ambas desmarcadas significan espectador. Los nuevos corredores empiezan en 1500;
-se puede asignar rating 100..4000 explícitamente antes de iniciar. El formulario pide
+se puede asignar rating 1200..1800 (sugerido 1300–1700) explícitamente antes de iniciar. El formulario pide
 solo el Elo y maneja su procedencia internamente; no pide IDs históricos. Un Elo
 existente sin cambios conserva su fuente validada; un valor modificado se registra
 como asignación del organizador. La API conserva la validación de fuentes históricas
 anteriores y nunca fabrica historia. Elo se envía como string con 12 decimales.
-El catálogo de personajes es el existente.
+Las fotos son opcionales y comparten fallback de iniciales.
 
 Generar bracket con al menos dos corredores, revisar byes y slots «Ganador de Cx»,
 reordenar dentro de ronda, confirmar bracket y confirmar explícitamente el inicio.
@@ -286,7 +290,7 @@ Ver [reporte M03](docs/runbooks/m03-report.md) para evidencia, límites y handof
 ### Perfil e inscripción en administración
 
 En «Participantes y cuentas», seleccionar una identidad en la lista completa y usar
-«Guardar perfil» para nombre, apodo y personaje. Antes del inicio, si ya está inscrita
+«Guardar perfil» para nombre y apodo; la foto tiene acciones independientes. Antes del inicio, si ya está inscrita
 en la edición seleccionada, se guardan el perfil permanente y el de esa edición
 atómicamente. No es necesario retirar/reinscribir ni regenerar el bracket por cosméticos.
 «Editar inscripción» contiene únicamente modalidades y Elo inicial.
@@ -306,6 +310,14 @@ Simplificación del Elo: [M03-DR-002](docs/decisions/2026-12-16-enrollment-ratin
 Los campos de procedencia se retiraron de la UI; sus datos y validaciones permanecen
 en el backend. Cambiar únicamente la elegibilidad no descarta una fuente histórica
 válida; cambiar explícitamente el Elo lo registra como una nueva asignación manual.
+
+## Modelo Elo vigente
+
+Para nuevas ediciones, reglas 1.1: rango 1200–1800, default 1500, escala 1000,
+K=32 y cuotas base máximas 5.00x. Los poderes multiplican la ganancia neta sin
+limitar el retorno. [Reglas, compatibilidad y migración](docs/decisions/2026-12-21-elo-base-odds.md).
+Las notas de implementación M01–M07 y snapshots v1.0 son históricos donde describen
+el modelo anterior. No continuar una edición antigua cambiándole solo la versión.
 
 ## M04 — Economía, Elo y pronósticos
 
@@ -371,7 +383,13 @@ ratings, clasificación y ambos títulos. Un timeout conserva la intención y su
 consultar comprobante o repetir exactamente la misma intención; 404 no prueba fallo.
 
 Participantes: pausa/devolución confirmada, saldo propio, **Clasificación** y
-**Campeones**, navegación inferior en móvil. P=D+C, posiciones compartidas, deltas
+**Perfil**, navegación inferior en móvil. Clasificación reúne la tabla y, únicamente
+con estado oficial `completed`, ambos campeonatos encima de ella. Perfil contiene el
+editor existente por edición; Torneo conserva el bracket y participantes sin edición
+de perfil. Las pestañas siguen usando estado local; la edición conserva su parámetro
+de URL y la actualización en vivo usa la sincronización SSE existente.
+[Evidencia de la clasificación móvil](docs/evidence/participant-navigation/classification-390.png).
+P=D+C, posiciones compartidas, deltas
 por rank y estadísticas válidas. Campeón deportivo independiente del financiero;
 este último admite empate o ausencia, y puede coincidir con el primero (Doble Corona).
 Antes del cierre se indica provisional; después se lee el archivo definitivo.
@@ -397,3 +415,6 @@ Documentación técnica y evidencia:
 `pnpm test:e2e:m07` ejecuta los escenarios de las cuatro sesiones y fixtures visuales.
 La migración 0002 añade únicamente el modo de presentación a `broadcast_state`;
 aplicarla con el migrador antes de usar el runtime actualizado.
+
+La biblioteca opcional de música de TV se administra desde **Transmisión**.
+Aplicar las migraciones 0005–0006 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).

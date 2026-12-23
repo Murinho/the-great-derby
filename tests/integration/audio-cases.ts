@@ -1,0 +1,279 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { buildApp } from "../../apps/server/src/app.js";
+import {
+  generateSessionToken,
+  tokenDigest,
+} from "../../apps/server/src/auth/credentials.js";
+import { AuthService } from "../../apps/server/src/auth/service.js";
+import { MAX_BROADCAST_AUDIO_BYTES } from "../../packages/contracts/src/tournament.js";
+
+export function registerAudioCases(url: string | undefined) {
+  describe("edition soundtrack HTTP and PostgreSQL", () => {
+    let pool: pg.Pool,
+      app: ReturnType<typeof buildApp>,
+      admin: string,
+      family: string,
+      other: string,
+      id: number;
+    const origin = "https://derby.test";
+    const bytes = Buffer.concat([
+      Buffer.from([0xff, 0xfb, 0x90, 0]),
+      Buffer.alloc(100),
+    ]);
+    const cookie = (token: string) => `__Host-derby_session=${token}`;
+    beforeAll(async () => {
+      if (!url || !new URL(url).pathname.endsWith("_test"))
+        throw new Error("Dedicated *_test required");
+      pool = new pg.Pool({ connectionString: url });
+      await pool.query(
+        "TRUNCATE accounts,participants,editions RESTART IDENTITY CASCADE",
+      );
+      id = (
+        await pool.query(
+          "INSERT INTO editions(year,title,rules_version) VALUES(2098,'Audio ficticio','elo-1200-1800-v1') RETURNING id",
+        )
+      ).rows[0].id;
+      const account = (
+        await pool.query(
+          "INSERT INTO accounts(access_code_digest,pin_hash,role) VALUES($1,'fictional','admin') RETURNING id",
+          [Buffer.from(randomUUID())],
+        )
+      ).rows[0].id;
+      admin = generateSessionToken();
+      family = generateSessionToken();
+      other = generateSessionToken();
+      await pool.query(
+        "INSERT INTO sessions(token_hash,account_id,kind,credential_version,expires_at) VALUES($1,$2,'account',1,now()+interval '1 day')",
+        [tokenDigest(admin), account],
+      );
+      for (const [token, editionId] of [
+        [family, id],
+        [
+          other,
+          (
+            await pool.query(
+              "INSERT INTO editions(year,title,rules_version) VALUES(2097,'Otro audio','elo-1200-1800-v1') RETURNING id",
+            )
+          ).rows[0].id,
+        ],
+      ] as const)
+        await pool.query(
+          "INSERT INTO sessions(token_hash,edition_id,kind,expires_at) VALUES($1,$2,'family_viewer',now()+interval '1 day')",
+          [tokenDigest(token), editionId],
+        );
+      const auth = new AuthService(pool, {
+        origin,
+        hmacKey: "h".repeat(32),
+        pepper: "p".repeat(32),
+        familyKey: "f".repeat(20),
+      });
+      app = buildApp(
+        { NODE_ENV: "test", DATABASE_URL: url, HOST: "127.0.0.1", PORT: 0 },
+        async () => {},
+        async () => {},
+        undefined,
+        auth,
+      );
+      await app.ready();
+    });
+    afterAll(async () => {
+      await app?.close();
+      await pool?.end();
+    });
+    function upload(
+      trackId = randomUUID(),
+      payload = bytes,
+      token = admin,
+      requestOrigin = origin,
+      extra = "",
+    ) {
+      return app.inject({
+        method: "PUT",
+        url: `/api/admin/editions/${id}/audio/${trackId}`,
+        headers: {
+          cookie: cookie(token),
+          origin: requestOrigin,
+          "content-type": "multipart/form-data; boundary=audio",
+        },
+        payload: Buffer.concat([
+          Buffer.from(
+            '--audio\r\nContent-Disposition: form-data; name="audio"; filename="song.mp3"\r\nContent-Type: audio/mpeg\r\n\r\n',
+          ),
+          payload,
+          Buffer.from(`\r\n${extra}--audio--\r\n`),
+        ]),
+      });
+    }
+    test("atomic retry, metadata list, protected ranges and full bytes", async () => {
+      const trackId = randomUUID();
+      const [a, b] = await Promise.all([upload(trackId), upload(trackId)]);
+      expect(a.statusCode, a.body).toBe(200);
+      expect(b.json()).toEqual(a.json());
+      expect(
+        (
+          await upload(
+            trackId,
+            Buffer.concat([bytes, Buffer.from("different")]),
+          )
+        ).statusCode,
+      ).toBe(409);
+      const path = `/api/editions/${id}/audio`;
+      const list = await app.inject({
+        url: path,
+        headers: { cookie: cookie(family) },
+      });
+      expect(list.json()).toEqual([a.json()]);
+      expect(list.body).not.toContain("fingerprint");
+      for (const token of [admin, family]) {
+        const full = await app.inject({
+          url: `${path}/${trackId}`,
+          headers: { cookie: cookie(token) },
+        });
+        expect(full.statusCode).toBe(200);
+        expect(full.rawPayload).toEqual(bytes);
+        const part = await app.inject({
+          url: `${path}/${trackId}`,
+          headers: { cookie: cookie(token), range: "bytes=0-1" },
+        });
+        expect(part.statusCode).toBe(206);
+        expect(part.rawPayload).toEqual(bytes.subarray(0, 2));
+        expect(part.headers["content-range"]).toBe(`bytes 0-1/${bytes.length}`);
+        expect(
+          (
+            await app.inject({
+              url: `${path}/${trackId}`,
+              headers: { cookie: cookie(token), range: "bytes=1000-" },
+            })
+          ).statusCode,
+        ).toBe(416);
+        const head = await app.inject({
+          method: "HEAD",
+          url: `${path}/${trackId}`,
+          headers: { cookie: cookie(token) },
+        });
+        expect(head.statusCode).toBe(200);
+        expect(head.body).toBe("");
+        expect(Number(head.headers["content-length"])).toBe(bytes.length);
+      }
+      expect((await app.inject(`${path}/${trackId}`)).statusCode).toBe(401);
+      expect(
+        (
+          await app.inject({
+            url: `${path}/${trackId}`,
+            headers: { cookie: cookie(other) },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await upload(randomUUID(), bytes, family)).statusCode).toBe(403);
+      expect(
+        (await upload(randomUUID(), bytes, admin, "https://foreign.test"))
+          .statusCode,
+      ).toBe(403);
+    });
+    test("reject invalid, oversized and extra parts without persisting", async () => {
+      const count = async () =>
+        (await pool.query("SELECT count(*)::int n FROM broadcast_tracks"))
+          .rows[0].n;
+      const before = await count();
+      expect(
+        (await upload(randomUUID(), Buffer.from("not audio"))).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await upload(
+            randomUUID(),
+            Buffer.alloc(MAX_BROADCAST_AUDIO_BYTES + 1),
+          )
+        ).statusCode,
+      ).toBe(413);
+      const extra =
+        '--audio\r\nContent-Disposition: form-data; name="extra"\r\n\r\noops\r\n';
+      expect(
+        (await upload(randomUUID(), bytes, admin, origin, extra)).statusCode,
+      ).toBeGreaterThanOrEqual(400);
+      expect(await count()).toBe(before);
+    });
+    test("concurrent uploads serialize the edition library limit", async () => {
+      for (let n = 1; n < 19; n++)
+        expect((await upload()).statusCode).toBe(200);
+      const results = await Promise.all([upload(), upload()]);
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(
+        (await pool.query("SELECT count(*)::int n FROM broadcast_tracks"))
+          .rows[0].n,
+      ).toBe(20);
+    });
+    test("admin deletion frees audio and capacity, cannot resurrect via upload retry", async () => {
+      const trackId = (
+        await pool.query(
+          "SELECT id FROM broadcast_tracks WHERE edition_id=$1 LIMIT 1",
+          [id],
+        )
+      ).rows[0].id;
+      const path = `/api/admin/editions/${id}/audio/${trackId}`;
+      const remove = (token = admin, requestOrigin = origin, target = path) =>
+        app.inject({
+          method: "DELETE",
+          url: target,
+          headers: { cookie: cookie(token), origin: requestOrigin },
+        });
+      expect(
+        (await app.inject({ method: "DELETE", url: path, headers: { origin } }))
+          .statusCode,
+      ).toBe(401);
+      expect((await remove(family)).statusCode).toBe(403);
+      expect((await remove(admin, "https://foreign.test")).statusCode).toBe(
+        403,
+      );
+      expect(
+        (
+          await remove(
+            admin,
+            origin,
+            `/api/admin/editions/${id + 1}/audio/${trackId}`,
+          )
+        ).statusCode,
+      ).toBe(204);
+      expect(
+        (
+          await pool.query(
+            "SELECT deleted_at FROM broadcast_tracks WHERE edition_id=$1 AND id=$2",
+            [id, trackId],
+          )
+        ).rows[0].deleted_at,
+      ).toBeNull();
+      const results = await Promise.all([remove(), upload(trackId)]);
+      expect(results[0]?.statusCode).toBe(204);
+      expect([200, 409]).toContain(results[1]?.statusCode);
+      expect((await remove()).statusCode).toBe(204);
+      expect((await upload(trackId)).statusCode).toBe(409);
+      const row = (
+        await pool.query(
+          "SELECT deleted_at,octet_length(content) AS bytes FROM broadcast_tracks WHERE edition_id=$1 AND id=$2",
+          [id, trackId],
+        )
+      ).rows[0];
+      expect(row.deleted_at).toBeInstanceOf(Date);
+      expect(row.bytes).toBe(0);
+      const list = await app.inject({
+        url: `/api/editions/${id}/audio`,
+        headers: { cookie: cookie(family) },
+      });
+      expect(list.json()).toHaveLength(19);
+      expect(
+        list.json().some((track: { id: string }) => track.id === trackId),
+      ).toBe(false);
+      expect(
+        (
+          await app.inject({
+            url: `/api/editions/${id}/audio/${trackId}`,
+            headers: { cookie: cookie(family) },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await upload()).statusCode).toBe(200);
+    });
+  });
+}

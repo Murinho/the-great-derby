@@ -1,4 +1,4 @@
-import { DEFAULT_CHARACTER, ProfileInput } from "@derby/contracts/auth";
+import { ProfileInput } from "@derby/contracts/auth";
 import type pg from "pg";
 import {
   accessCodeDigest,
@@ -20,7 +20,6 @@ export async function bootstrapAdmin(
       : ProfileInput.parse({
           defaultDisplayName: name,
           defaultNickname: null,
-          defaultCharacter: DEFAULT_CHARACTER,
         });
   const accessCode = generateAccessCode(),
     pin = generateStrongCredential();
@@ -35,8 +34,8 @@ export async function bootstrapAdmin(
     const participantId = profile
       ? (
           await c.query<{ id: number }>(
-            "INSERT INTO participants(default_display_name,default_character) VALUES($1,$2) RETURNING id",
-            [profile.defaultDisplayName, profile.defaultCharacter],
+            "INSERT INTO participants(default_display_name) VALUES($1) RETURNING id",
+            [profile.defaultDisplayName],
           )
         ).rows[0]?.id
       : null;

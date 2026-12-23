@@ -1,8 +1,9 @@
-import { Reconciliation } from "@derby/contracts/tournament";
-import { validBracket } from "./mappers.js";
+import { ELO_RULES_VERSION } from "@derby/contracts";
+import { InitialRating, Reconciliation } from "@derby/contracts/tournament";
 import { eloAfter, predictionPreview } from "@derby/domain";
 import type pg from "pg";
 import type { z } from "zod";
+import { validBracket } from "./mappers.js";
 import {
   bracket,
   type EditionRow,
@@ -339,11 +340,23 @@ export async function reconcile(c: pg.PoolClient, e: EditionRow) {
           "El contexto previo no coincide con el historial efectivo.",
         );
       if (r.kind === "physical" && m.rating_a_before && m.rating_b_before) {
-        const elo = eloAfter(
-          m.rating_a_before,
-          m.rating_b_before,
-          r.winner_id === m.participant_a_id ? "a" : "b",
-        );
+        if (
+          e.rules_version === ELO_RULES_VERSION &&
+          (!InitialRating.safeParse(m.rating_a_before).success ||
+            !InitialRating.safeParse(m.rating_b_before).success)
+        )
+          issue("elo", [m.id], "Rating previo fuera del rango 1200–1800.");
+        // Historical revisions are evidence. Only the current rules are recalculated.
+        const elo =
+          e.rules_version === ELO_RULES_VERSION &&
+          InitialRating.safeParse(m.rating_a_before).success &&
+          InitialRating.safeParse(m.rating_b_before).success
+            ? eloAfter(
+                m.rating_a_before,
+                m.rating_b_before,
+                r.winner_id === m.participant_a_id ? "a" : "b",
+              )
+            : { ratingA: r.elo_a_after, ratingB: r.elo_b_after };
         if (r.elo_a_after !== elo.ratingA || r.elo_b_after !== elo.ratingB)
           issue(
             "elo",

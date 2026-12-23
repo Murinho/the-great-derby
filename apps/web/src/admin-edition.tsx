@@ -1,24 +1,24 @@
 import { DirectoryDTO } from "@derby/contracts/auth";
 import {
   AddRosterInput,
-  EditionPatch,
-  RosterPatch,
-  type EditionSnapshot,
   type AdminSnapshot,
+  EditionPatch,
+  type EditionSnapshot,
+  RosterPatch,
 } from "@derby/contracts/tournament";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import { CharacterPreview } from "./character.js";
-import { FocusPanel, compactRating, editionStatus } from "./admin-ui.js";
+import { useSearchParams } from "react-router";
 import type { AdminView } from "./admin-shell.js";
+import { compactRating, editionStatus, FocusPanel } from "./admin-ui.js";
+import { ParticipantPhoto } from "./participant-photo.js";
 import { enrollmentRating } from "./lib/enrollment-rating.js";
 import { request } from "./lib/http.js";
 import {
-  useEditions,
   type EditionCommandController,
+  useEditions,
 } from "./lib/tournament.js";
-import { CommandStatus, Bracket } from "./tournament.js";
+import { Bracket, CommandStatus } from "./tournament.js";
 
 type Props = {
   view: AdminView;
@@ -193,7 +193,8 @@ export function AdminEditionPage(props: Props) {
               <dd>1,000 DC · una sola vez al iniciar</dd>
               <dt>Elo inicial de corredores nuevos</dt>
               <dd>
-                1500 · asignación permitida de 100 a 4000 antes del inicio
+                1500 · asignación permitida de 1200 a 1800 antes del inicio;
+                sugerido 1300–1700
               </dd>
             </dl>
           </div>
@@ -258,7 +259,7 @@ function Enrollments({
     );
     if (!rating) {
       setValidation(
-        "Revisa el Elo inicial: de 100 a 4000, con hasta 12 decimales.",
+        "Revisa el Elo inicial: de 1200 a 1800, con hasta 12 decimales.",
       );
       return;
     }
@@ -299,7 +300,7 @@ function Enrollments({
     <>
       <div className="page-actions">
         <p>
-          La participación pertenece a esta edición. Edita nombres, personajes y
+          La participación pertenece a esta edición. Edita nombres, fotos y
           acceso en Participantes y cuentas.
         </p>
         {allowed && (
@@ -337,7 +338,7 @@ function Enrollments({
               <tr key={p.id}>
                 <td>
                   <div className="person-cell">
-                    <CharacterPreview value={p.character} />
+                    <ParticipantPhoto photo={p.photo} name={p.displayName} />
                     <div>
                       <strong>{p.displayName}</strong>
                       <small>
@@ -351,7 +352,7 @@ function Enrollments({
                 <td
                   data-label="Elo inicial"
                   className="rating"
-                  title={p.initialRating ?? undefined}
+                  title={compactRating(p.initialRating)}
                 >
                   {compactRating(p.initialRating)}
                 </td>
@@ -465,7 +466,7 @@ function Enrollments({
                         name="initialRating"
                         inputMode="decimal"
                         defaultValue={compactRating(
-                          row?.initialRating ?? "1500",
+                          row?.initialRating ?? "1500.000000000000",
                         )}
                         required
                         pattern="[0-9]+(\.[0-9]{1,12})?"

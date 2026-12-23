@@ -28,7 +28,9 @@ export async function beginPerson(page: Page, name: string) {
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
 }
 export async function personAccessStep(page: Page) {
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Generar credenciales", exact: true }),
+  ).toBeVisible();
 }
 export async function closePanel(page: Page) {
   await page

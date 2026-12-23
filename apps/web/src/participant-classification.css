@@ -1,0 +1,312 @@
+/* Tabla only: retain the shared leaderboard's admin presentation. */
+.participant-experience .participant-classification {
+  display: grid;
+  gap: 0;
+  color: var(--participant-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.participant-experience .participant-classification > label {
+  margin-bottom: 0;
+}
+/* Keep content cards spaced without adding a grid gap below the page title. */
+.participant-experience .participant-classification > label ~ * {
+  margin-top: 20px;
+}
+.participant-classification
+  :is(.participant-leaderboard, .participant-statistics) {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #fff;
+  border-radius: 26px;
+  background: linear-gradient(120deg, #fffcf5, #faf4e8);
+  box-shadow:
+    0 1px 1px #b8a58655,
+    var(--participant-shadow);
+}
+.participant-leaderboard .own-position {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #064634, #073b2d);
+  color: var(--participant-card);
+  font: 700 18px / 1.4 var(--participant-serif);
+}
+.participant-leaderboard .own-position span {
+  min-width: 0;
+}
+.participant-leaderboard .participant-gold-trophy {
+  width: 28px;
+  height: 32px;
+}
+.participant-classification .leaderboard-rows {
+  display: table;
+  width: 100%;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0 3px;
+  border-radius: 0;
+  overflow: visible;
+}
+.participant-classification .leaderboard-rows thead {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+.participant-classification .leaderboard-rows tbody {
+  display: table-row-group;
+}
+.participant-classification .leaderboard-rows tr {
+  display: table-row;
+  padding: 0;
+  border: 0;
+}
+.participant-classification .leaderboard-rows :is(th, td) {
+  padding: 7px 4px;
+  border: 1px solid transparent;
+  border-bottom-color: #eadecb;
+  font-size: 14px;
+  vertical-align: middle;
+}
+.participant-classification .leaderboard-rows th {
+  background: #f3e9d7;
+  font-weight: 700;
+}
+.participant-classification .leaderboard-rows :is(th, td):first-child {
+  width: 32px;
+  text-align: center;
+  border-radius: 12px 0 0 12px;
+}
+.participant-classification .leaderboard-rows th:nth-child(2) {
+  width: auto;
+}
+.participant-classification .leaderboard-rows :is(th, td):nth-child(3) {
+  width: 24%;
+  text-align: right;
+}
+.participant-classification .leaderboard-rows :is(th, td):last-child {
+  width: 48px;
+  text-align: center;
+  border-radius: 0 12px 12px 0;
+}
+.participant-classification .leaderboard-rows td::before,
+.participant-classification .leaderboard-rows td::after {
+  content: none;
+}
+.participant-classification .leaderboard-rows .own-row {
+  background: #fbe5e4;
+  color: var(--participant-burgundy);
+}
+.participant-classification .own-row td {
+  border-inline-width: 0;
+  border-block-color: var(--participant-burgundy);
+}
+.participant-classification .own-row td:first-child {
+  border-left-width: 1px;
+  border-left-color: var(--participant-burgundy);
+}
+.participant-classification .own-row td:last-child {
+  border-right-width: 1px;
+  border-right-color: var(--participant-burgundy);
+}
+.participant-leaderboard .rank-identity {
+  gap: 8px;
+}
+.participant-leaderboard .rank-identity > span:last-child {
+  min-width: 0;
+}
+.participant-leaderboard .participant-rank-avatar {
+  display: flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid #d4c7af;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 20%, #f6ecda, #b9b29b);
+}
+.participant-leaderboard .participant-rank-avatar svg {
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 32px;
+  object-fit: cover;
+}
+.participant-leaderboard .rank-identity strong,
+.participant-leaderboard .exact-coins {
+  font-family: var(--participant-sans);
+  font-weight: 700;
+}
+.participant-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-height: 24px;
+  border: 1px solid #dfd0b6;
+  border-radius: 50%;
+  background: #efe5cf;
+  font-weight: 700;
+  color: var(--participant-forest);
+}
+.participant-rank.rank-1 {
+  border-color: #daa133;
+  background: linear-gradient(135deg, #fff0ae, #e5b544);
+  box-shadow: inset 0 0 0 2px #ffe7a0;
+}
+.participant-rank.rank-2 {
+  border-color: #acafad;
+  background: linear-gradient(135deg, #f5f5ef, #a5abaa);
+  box-shadow: inset 0 0 0 2px #d6d8d4;
+}
+.participant-rank.rank-3 {
+  border-color: #c19261;
+  background: linear-gradient(135deg, #f6d9a9, #be8354);
+  box-shadow: inset 0 0 0 2px #e4b989;
+}
+.participant-rank-change {
+  display: inline-block;
+  padding: 2px 4px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #eee8dc;
+  font-size: 12px;
+  font-weight: 700;
+}
+.participant-rank-change.change-positive {
+  background: #d4e8ce;
+  color: #165833;
+}
+.participant-rank-change.change-negative {
+  background: #f8dcd5;
+  color: #83283a;
+}
+.participant-ranking-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 4px 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.participant-info-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font:
+    700 12px / 14px Georgia,
+    serif;
+  text-align: center;
+}
+.participant-ranking-status {
+  margin: 6px 4px 0 28px;
+  color: var(--participant-muted);
+  font-size: 12px;
+}
+.participant-classification .participant-statistics h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--participant-text);
+  font: 700 26px / 1.25 var(--participant-serif);
+  letter-spacing: -0.035em;
+}
+.participant-experience .participant-statistics svg {
+  width: 26px;
+  height: 28px;
+  color: var(--participant-gold-ink);
+}
+.participant-statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.participant-statistic {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-content: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 1px solid #e7dac4;
+  border-radius: 16px;
+  background: #fffcf533;
+}
+.participant-experience .participant-statistic > svg {
+  width: 24px;
+  margin-top: 2px;
+}
+.participant-experience .participant-statistics h3 svg {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 36px;
+}
+.participant-statistic dt {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.participant-statistic dd {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.participant-statistic .statistic-positive {
+  color: var(--participant-positive);
+}
+.participant-statistic .statistic-negative {
+  color: var(--participant-negative);
+}
+.participant-statistics > small {
+  display: block;
+  margin: 12px 4px 0;
+  color: var(--participant-muted);
+  font-size: 12px;
+}
+@media (max-width: 359px) {
+  .participant-statistics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .participant-statistic {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .participant-leaderboard .rank-identity {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+@media (min-width: 390px) {
+  .participant-classification .leaderboard-rows :is(th, td) {
+    font-size: 16px;
+  }
+  .participant-classification .leaderboard-rows :is(th, td):last-child {
+    width: 54px;
+  }
+}
+@media (min-width: 640px) {
+  .participant-classification
+    :is(.participant-leaderboard, .participant-statistics) {
+    padding: 16px;
+  }
+  .participant-statistic {
+    padding: 16px;
+  }
+  .participant-statistic dd {
+    font-size: 24px;
+  }
+}

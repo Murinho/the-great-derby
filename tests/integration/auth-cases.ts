@@ -25,7 +25,7 @@ import {
 } from "../../apps/server/src/auth/persistence.js";
 import { AuthService } from "../../apps/server/src/auth/service.js";
 import { parseConfig } from "../../apps/server/src/config.js";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+const LEGACY_DRAWING = {};
 
 export function registerAuthCases(url: string | undefined) {
   if (!url || !new URL(url).pathname.endsWith("_test"))
@@ -68,7 +68,7 @@ export function registerAuthCases(url: string | undefined) {
       const p = await service.create(token, {
         defaultDisplayName: "Ficción",
         defaultNickname: null,
-        defaultCharacter: DEFAULT_CHARACTER,
+
         accessCode,
         pin,
       });
@@ -340,7 +340,7 @@ export function registerAuthCases(url: string | undefined) {
       ).rejects.toMatchObject({ status: 403 });
       await pool.query(
         "INSERT INTO edition_participants(edition_id,participant_id,display_name,character) VALUES($1,$2,'Ficción',$3)",
-        [edition, p.id, DEFAULT_CHARACTER],
+        [edition, p.id, LEGACY_DRAWING],
       );
       await expect(
         authorize(p.token, edition, "participant"),
@@ -420,7 +420,7 @@ export function registerAuthCases(url: string | undefined) {
       const input = {
         defaultDisplayName: "Concurrente",
         defaultNickname: null,
-        defaultCharacter: DEFAULT_CHARACTER,
+
         accessCode: generateAccessCode(),
         pin: "000042",
       };
@@ -488,7 +488,11 @@ export function registerAuthCases(url: string | undefined) {
         },
       });
       const app = buildApp(
-        parseConfig({ NODE_ENV: "production", DATABASE_URL: url }),
+        parseConfig({
+          NODE_ENV: "production",
+          DATABASE_URL: url,
+          PHOTO_STORAGE_DIR: "/tmp/derby-test-photos",
+        }),
         async () => {},
         async () => {},
         undefined,
@@ -601,7 +605,7 @@ export function registerAuthCases(url: string | undefined) {
             {
               defaultDisplayName: "Ficción",
               defaultNickname: null,
-              defaultCharacter: DEFAULT_CHARACTER,
+
               accessCode: generateAccessCode(),
               pin: "000042",
             },

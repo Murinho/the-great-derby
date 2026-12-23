@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
+export { compactRating } from "./lib/roster-rating.js";
+
 /** Native modal semantics provide focus containment, Escape and focus restoration. */
 export function FocusPanel({
   open,
@@ -33,6 +35,33 @@ export function FocusPanel({
       ref={ref}
       aria-labelledby={id}
       className="focus-panel"
+      onKeyDown={(e) => {
+        // Wrap keyboard focus explicitly at the panel boundary; nested photo
+        // dialogs retain their own native focus scope.
+        if (
+          e.key !== "Tab" ||
+          (e.target as HTMLElement).closest("dialog") !== e.currentTarget
+        )
+          return;
+        const controls = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>(
+            "button,input,select,textarea,a[href],[tabindex]",
+          ),
+        ).filter(
+          (el) =>
+            !el.matches(":disabled,[hidden],[tabindex='-1']") &&
+            el.getClientRects().length > 0,
+        );
+        const first = controls[0],
+          last = controls.at(-1);
+        if (e.shiftKey && e.target === first && last) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && e.target === last && first) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         if (!blocked) onClose();
@@ -68,7 +97,3 @@ export const editionStatus = {
   in_progress: "En curso",
   completed: "Finalizado",
 };
-/** Strip display-only zeroes without converting the authoritative decimal to Number. */
-export function compactRating(value: string | null) {
-  return value?.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") ?? "—";
-}

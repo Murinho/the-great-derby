@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_CHARACTER } from "../packages/contracts/src/auth.js";
+
 import {
   AdminSnapshot,
   AdminParticipantDetail,
@@ -63,7 +63,7 @@ for (const [index, code] of [
     await call("/api/admin/participants", "POST", {
       defaultDisplayName: `Docker M03 ${index}`,
       defaultNickname: null,
-      defaultCharacter: DEFAULT_CHARACTER,
+
       accessCode: code,
       pin: "000042",
     })
@@ -91,7 +91,6 @@ const profileKey = randomUUID(),
     expectedStateVersion: beforeProfile.publicState.stateVersion,
     displayName: "Docker perfil unificado",
     nickname: "Perfil compartido",
-    character: { ...DEFAULT_CHARACTER, uniform: "green" },
   };
 const profileReceipt = CommandReceipt.parse(
   await (

@@ -272,36 +272,12 @@ test("lost reset response never inferred from refetch and requires a deliberate 
   );
 });
 
-test("all catalog layers preview, save, reload and remain usable on mobile", async ({
+test("profile without a photo reloads with initials and remains usable on mobile", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await enterAdmin(page);
-  await beginPerson(page, "Personaje ficticio");
-  await page
-    .getByRole("combobox", { name: "Piel", exact: true })
-    .selectOption("deep");
-  await page
-    .getByRole("combobox", { name: "Cabello", exact: true })
-    .selectOption("none");
-  await page
-    .getByRole("combobox", { name: "Color del cabello", exact: true })
-    .selectOption("black");
-  await page
-    .getByRole("combobox", { name: "Sombrero", exact: true })
-    .selectOption("none");
-  await page
-    .getByRole("combobox", { name: "Uniforme", exact: true })
-    .selectOption("green");
-  await page
-    .getByRole("combobox", { name: "Caballo", exact: true })
-    .selectOption("cream");
-  await page.getByLabel("Bufanda", { exact: true }).check();
-  await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("img", { name: "Vista previa del personaje" }),
-  ).toBeVisible();
+  await beginPerson(page, "Perfil ficticio");
   await personAccessStep(page);
   await page
     .getByRole("button", { name: "Generar credenciales", exact: true })
@@ -313,12 +289,9 @@ test("all catalog layers preview, save, reload and remain usable on mobile", asy
   await page.reload();
   await page.getByRole("button", { name: "Perfil", exact: true }).click();
   await expect(
-    page.getByRole("combobox", { name: "Piel", exact: true }),
-  ).toHaveValue("deep");
-  await expect(
-    page.getByRole("combobox", { name: "Cabello", exact: true }),
-  ).toHaveValue("none");
-  await expect(page.getByLabel("Bufanda", { exact: true })).toBeChecked();
+    page.getByRole("button", { name: "Subir foto", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".photo-editor-portrait")).toContainText("PF");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

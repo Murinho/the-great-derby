@@ -240,7 +240,9 @@ export async function privateParticipant(
   const current = currentMatch(await bracket(c, e.id));
   const ledger = (
     await c.query(
-      "SELECT id,kind,available_delta,committed_delta,match_id,bet_id,settlement_revision_id,operation_id,created_at FROM wallet_transactions WHERE edition_id=$1 AND participant_id=$2 ORDER BY id DESC",
+      // Edition writes serialize before allocating ledger IDs. Accumulate the
+      // complete wallet history in that order, independently of display order.
+      "SELECT id,kind,available_delta,committed_delta,(sum(available_delta) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW))::text available_after,match_id,bet_id,settlement_revision_id,operation_id,created_at FROM wallet_transactions WHERE edition_id=$1 AND participant_id=$2 ORDER BY id DESC",
       [e.id, owner],
     )
   ).rows;
@@ -294,6 +296,7 @@ export async function privateParticipant(
       kind: t.kind,
       availableDelta: t.available_delta,
       committedDelta: t.committed_delta,
+      availableAfter: t.available_after,
       matchId: t.match_id,
       betId: t.bet_id,
       revisionId: t.settlement_revision_id,

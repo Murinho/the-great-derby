@@ -16,7 +16,7 @@ import {
   type EditionCommand,
   EditionService,
 } from "../../apps/server/src/editions/service.js";
-import { DEFAULT_CHARACTER } from "../../packages/contracts/src/auth.js";
+const LEGACY_DRAWING = {};
 export function registerRaceCases(url: string | undefined) {
   if (!url || !new URL(url).pathname.endsWith("_test"))
     throw new Error("Dedicated *_test required");
@@ -89,7 +89,7 @@ export function registerRaceCases(url: string | undefined) {
         const pid = (
           await pool.query(
             "INSERT INTO participants(default_display_name,default_character) VALUES($1,$2) RETURNING id",
-            [`Ficción M04 ${i}`, DEFAULT_CHARACTER],
+            [`Ficción M04 ${i}`, LEGACY_DRAWING],
           )
         ).rows[0].id as number;
         owners.push({ id: pid, token: await account("player", pid) });
@@ -121,6 +121,122 @@ export function registerRaceCases(url: string | undefined) {
       if (!context.task.name.startsWith("unopened"))
         await run("match.betting_opened");
     });
+    for (const target of ["current", "frozen"] as const) {
+      test.each(["0.000000000000", "1199.999999999999", "1800.000000000001"])(
+        `invalid ${target} Elo %s rejects settlement without partial writes`,
+        async (rating) => {
+          await provisional();
+          if (target === "current")
+            await pool.query(
+              "UPDATE edition_participants SET current_rating=$3 WHERE edition_id=$1 AND participant_id=$2",
+              [id, a, rating],
+            );
+          else
+            await pool.query(
+              "UPDATE matches SET rating_a_before=$2 WHERE id=$1",
+              [match, rating],
+            );
+          const before = await dump();
+          await expect(settle()).rejects.toMatchObject({
+            code: "ELO_RATING_OUT_OF_RANGE",
+          });
+          expect(await dump()).toEqual(before);
+        },
+      );
+    }
+    for (const side of ["a", "b"] as const) {
+      test.each([
+        [
+          "1800.000000000000",
+          "1500.000000000000",
+          "1800.000000000000",
+          "1500.000000000000",
+        ],
+        [
+          "1500.000000000000",
+          "1200.000000000000",
+          "1500.000000000000",
+          "1200.000000000000",
+        ],
+        [
+          "1200.000000000000",
+          "1200.000000000000",
+          "1200.000000000000",
+          "1200.000000000000",
+        ],
+        [
+          "1799.999999999999",
+          "1500.000000000000",
+          "1800.000000000000",
+          "1499.999999999999",
+        ],
+        [
+          "1500.000000000000",
+          "1200.000000000001",
+          "1500.000000000001",
+          "1200.000000000000",
+        ],
+      ])(
+        `unopened Elo boundary: side ${side} wins at %s against %s`,
+        async (winnerBefore, loserBefore, winnerAfter, loserAfter) => {
+          const winner = side === "a" ? a : b;
+          const loser = side === "a" ? b : a;
+          // Disposable fixture only: set ratings before freezing the duel.
+          await pool.query(
+            "UPDATE edition_participants SET initial_rating=CASE participant_id WHEN $2 THEN $4::numeric ELSE $5::numeric END,current_rating=CASE participant_id WHEN $2 THEN $4::numeric ELSE $5::numeric END,rating_source='custom' WHERE edition_id=$1 AND participant_id IN($2,$3)",
+            [id, winner, loser, winnerBefore, loserBefore],
+          );
+          await run("match.betting_opened");
+          await provisional(winner);
+          const key = randomUUID();
+          const body = await settleInput();
+          const committed = await settle(key, body);
+          expect((await settle(key, body)).receipt).toEqual(committed.receipt);
+
+          const ratings = (
+            await pool.query(
+              "SELECT participant_id,current_rating FROM edition_participants WHERE edition_id=$1",
+              [id],
+            )
+          ).rows;
+          expect(
+            ratings.find((p) => p.participant_id === winner).current_rating,
+          ).toBe(winnerAfter);
+          expect(
+            ratings.find((p) => p.participant_id === loser).current_rating,
+          ).toBe(loserAfter);
+          const snapshot = await new EditionService(pool, () => now).snapshot(
+            admin,
+            id,
+          );
+          const state =
+            "publicState" in snapshot ? snapshot.publicState : snapshot;
+          expect(state.participants.find((p) => p.id === winner)?.rating).toBe(
+            winnerAfter,
+          );
+          expect(state.participants.find((p) => p.id === loser)?.rating).toBe(
+            loserAfter,
+          );
+          const result = state.tournament.rounds
+            .flatMap((r) => r.matches)
+            .find((m) => m.id === match)?.result;
+          expect(result).toMatchObject({
+            ratingABefore: side === "a" ? winnerBefore : loserBefore,
+            ratingBBefore: side === "a" ? loserBefore : winnerBefore,
+            ratingAAfter: side === "a" ? winnerAfter : loserAfter,
+            ratingBAfter: side === "a" ? loserAfter : winnerAfter,
+          });
+          expect(
+            (
+              await pool.query(
+                "SELECT count(*)::int n FROM settlement_revisions WHERE edition_id=$1",
+                [id],
+              )
+            ).rows[0].n,
+          ).toBe(1);
+        },
+      );
+    }
     async function predict(
       index = 2,
       amount = "100",
@@ -349,6 +465,24 @@ export function registerRaceCases(url: string | undefined) {
       });
       expect(p.betHistory[0]?.payout).toBe("200");
       expect(
+        p.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_won", "1100"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
+      const lost = await service.participant(
+        owners[3]?.token ?? "missing-fixture",
+        id,
+      );
+      expect(
+        lost.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_lost", "900"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
+      expect(
         (await service.participant(owners[3]?.token ?? "missing-fixture", id))
           .wallet?.available,
       ).toBe("900");
@@ -374,6 +508,34 @@ export function registerRaceCases(url: string | undefined) {
       expect(
         (await service.participant(loser.token, id)).identity.sportingStatus,
       ).toBe("eliminated");
+    });
+    test("historical available uses the complete scoped ledger ID order, independently of timestamps", async () => {
+      await predict(2, "100", 3);
+      await provisional();
+      await settle();
+      // Deliberately misleading timestamps in the disposable fixture: sequence
+      // order under the Edition lock remains authoritative, not wall-clock time.
+      await pool.query(
+        "UPDATE wallet_transactions SET created_at=now()-id*interval '1 second'",
+      );
+      const own = await service.participant(
+        owners[2]?.token ?? "missing-fixture",
+        id,
+      );
+      expect(
+        own.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_won", "1300"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
+      const untouched = await service.participant(
+        owners[3]?.token ?? "missing-fixture",
+        id,
+      );
+      expect(
+        untouched.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([["initial_credit", "1000"]]);
     });
     test("10 concurrent settlements different keys, replay and changed intent", async () => {
       await predict(2, "100", 3);
@@ -489,6 +651,13 @@ export function registerRaceCases(url: string | undefined) {
       expect(p.wallet?.available).toBe("1000");
       expect(p.powers.find((p) => p.factor === 3)?.status).toBe("available");
       expect(p.betHistory[0]?.payout).toBe("100");
+      expect(
+        p.walletTransactions.map((t) => [t.kind, t.availableAfter]),
+      ).toEqual([
+        ["bet_refunded", "1000"],
+        ["bet_reserved", "900"],
+        ["initial_credit", "1000"],
+      ]);
     });
     test("unopened forfeit has no odds/attempt/opening or Elo", async () => {
       await run("result.provisional", {
@@ -604,6 +773,14 @@ export function registerRaceCases(url: string | undefined) {
         await reconcile();
         const person = await service.participant(owner.token, id);
         expect(person.betHistory[0]?.payout).toBe(total);
+        expect(person.walletTransactions.map((t) => t.availableAfter)).toEqual([
+          (BigInt(amount) > 1000n
+            ? BigInt(total)
+            : 1000n - BigInt(amount) + BigInt(total)
+          ).toString(),
+          (BigInt(amount) > 1000n ? 0n : 1000n - BigInt(amount)).toString(),
+          BigInt(amount) > 1000n ? amount : "1000",
+        ]);
         expect(person.wallet?.available).toBe(
           (BigInt(amount) > 1000n
             ? BigInt(total)

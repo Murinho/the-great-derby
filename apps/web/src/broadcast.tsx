@@ -1,3 +1,4 @@
+import { TVMusic } from "./broadcast-audio.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BroadcastRenderer } from "./broadcast-renderer.js";
 import { AuthSurface, useSession } from "./lib/auth.js";
@@ -8,7 +9,6 @@ import "./broadcast.css";
 function TV({ id }: { id: number }) {
   const query = useBroadcast(`family:${id}`, id, true);
   const [controls, setControls] = useState(true),
-    [sound, setSound] = useState(false),
     [volume, setVolume] = useState(0.35),
     [message, setMessage] = useState("");
   const audio = useRef<AudioContext | null>(null),
@@ -25,8 +25,7 @@ function TV({ id }: { id: number }) {
     [],
   );
   useEffect(() => {
-    if (!sound || !query.fresh || !attempt || attempt.status !== "active")
-      return;
+    if (!query.fresh || !attempt || attempt.status !== "active") return;
     const elapsed = now - Date.parse(attempt.startsAt);
     if (
       elapsed >= 0 &&
@@ -49,7 +48,15 @@ function TV({ id }: { id: number }) {
         gain.disconnect();
       };
     }
-  }, [sound, query.fresh, attempt, now, volume]);
+  }, [query.fresh, attempt, now, volume]);
+  const activateAudio = () => {
+    try {
+      audio.current ??= new AudioContext();
+      void audio.current.resume().catch(() => {});
+    } catch {
+      /* The start signal is optional. */
+    }
+  };
   const reveal = useCallback(() => {
     setControls(true);
     clearTimeout(timer.current);
@@ -75,9 +82,6 @@ function TV({ id }: { id: number }) {
             ? "No se pudo consultar la transmisión."
             : "Preparando la transmisión…"}
         </p>
-        <button type="button" onClick={() => void query.refetch()}>
-          Consultar estado
-        </button>
       </div>
     );
   return (
@@ -104,6 +108,13 @@ function TV({ id }: { id: number }) {
         aria-label="Controles locales de TV"
         className={`tv-local-controls ${controls ? "visible" : ""}`}
         onFocus={reveal}
+        onClick={() => {
+          reveal();
+          activateAudio();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") activateAudio();
+        }}
       >
         <button
           type="button"
@@ -121,43 +132,19 @@ function TV({ id }: { id: number }) {
         >
           Pantalla completa
         </button>
-        <button
-          type="button"
-          aria-pressed={sound}
-          onClick={async () => {
-            try {
-              if (sound) {
-                setSound(false);
-                return;
-              }
-              audio.current ??= new AudioContext();
-              await audio.current.resume();
-              setSound(true);
-              setMessage("");
-            } catch {
-              setMessage(
-                "Audio no disponible. Usa la señal verbal del organizador.",
-              );
-            }
-          }}
-        >
-          Sonido: {sound ? "encendido" : "apagado"}
-        </button>
         <label>
-          Volumen{" "}
+          <span>Volumen</span>
           <input
             aria-label="Volumen local de TV"
             type="range"
             min="0"
             max="1"
-            step="0.05"
+            step="0.01"
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}
           />
         </label>
-        <button type="button" onClick={() => void query.refetch()}>
-          Consultar estado
-        </button>
+        <TVMusic id={id} volume={volume} />
         <span role="status">{message}</span>
       </div>
     </div>

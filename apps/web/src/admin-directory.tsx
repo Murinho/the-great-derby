@@ -2,7 +2,6 @@ import {
   AccountDTO,
   Confirmation,
   type CreateParticipantInput,
-  DEFAULT_CHARACTER,
   DirectoryDTO,
   type ParticipantDTO as Participant,
   ParticipantDTO,
@@ -14,11 +13,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { z } from "zod";
 import { FocusPanel } from "./admin-ui.js";
-import {
-  CharacterEditor,
-  CharacterPreview,
-  characterFromForm,
-} from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
+import { PhotoEditor } from "./photo-editor.js";
 import { useSession } from "./lib/auth.js";
 import { credentials } from "./lib/credentials.js";
 import { HttpError, request } from "./lib/http.js";
@@ -114,6 +110,7 @@ export function Directory({
     busy = useRef(false);
   const list = useQuery({
     queryKey: ["participants", identity],
+    refetchInterval: 15000,
     queryFn: ({ signal }) =>
       request(
         "/api/admin/participants",
@@ -298,12 +295,10 @@ export function Directory({
         const expected = ProfileInput.parse({
             defaultDisplayName: operation.body.defaultDisplayName,
             defaultNickname: operation.body.defaultNickname,
-            defaultCharacter: operation.body.defaultCharacter,
           }),
           actual = ProfileInput.parse({
             defaultDisplayName: participant.defaultDisplayName,
             defaultNickname: participant.defaultNickname,
-            defaultCharacter: participant.defaultCharacter,
           });
         if (
           JSON.stringify(expected) !== JSON.stringify(actual) ||
@@ -367,8 +362,8 @@ export function Directory({
     <div>
       <div className="page-actions">
         <p>
-          Identidades permanentes, personajes y acceso. Las modalidades y el Elo
-          se configuran en Inscripciones.
+          Identidades permanentes, fotos y acceso. Las modalidades y el Elo se
+          configuran en Inscripciones.
         </p>
         <button
           className="primary"
@@ -414,7 +409,10 @@ export function Directory({
                 <tr key={participant.id}>
                   <td>
                     <div className="person-cell">
-                      <CharacterPreview value={participant.defaultCharacter} />
+                      <ParticipantPhoto
+                        photo={participant.photo}
+                        name={participant.defaultDisplayName}
+                      />
                       <div>
                         <strong>{participant.defaultDisplayName}</strong>
                         <small>
@@ -512,25 +510,31 @@ export function Directory({
                 <li aria-current={step === 0 ? "step" : undefined}>
                   1. Identidad
                 </li>
+
                 <li aria-current={step === 1 ? "step" : undefined}>
-                  2. Personaje
-                </li>
-                <li aria-current={step === 2 ? "step" : undefined}>
-                  3. Acceso
+                  2. Acceso
                 </li>
               </ol>
+            )}
+            {selected && !access && (
+              <PhotoEditor
+                key={selected.id}
+                participantId={selected.id}
+                name={selected.defaultDisplayName}
+                photo={selected.photo}
+              />
             )}
             <form
               hidden={!!selected && access}
               key={
                 selected
-                  ? `${editionId}:${selected.id}:${profile?.defaultDisplayName}:${profile?.defaultNickname}:${JSON.stringify(profile?.defaultCharacter)}`
+                  ? `${editionId}:${selected.id}:${profile?.defaultDisplayName}:${profile?.defaultNickname}`
                   : "new"
               }
               onSubmit={(event) => {
                 event.preventDefault();
                 if (blocked || (selected && !profileReady)) return;
-                if (!selected && step < 2) {
+                if (!selected && step < 1) {
                   setStep(step + 1);
                   return;
                 }
@@ -539,10 +543,9 @@ export function Directory({
                     defaultDisplayName: String(data.get("name")),
                     defaultNickname:
                       String(data.get("nickname")).trim() || null,
-                    defaultCharacter: characterFromForm(data),
                   });
                 if (!result.success) {
-                  setMessage("Revisa nombre, apodo y personaje.");
+                  setMessage("Revisa nombre y apodo.");
                   return;
                 }
                 if (selected && entry && preparing) {
@@ -557,7 +560,6 @@ export function Directory({
                       expectedStateVersion: edition.data.state.stateVersion,
                       displayName: result.data.defaultDisplayName,
                       nickname: result.data.defaultNickname,
-                      character: result.data.defaultCharacter,
                     },
                   );
                 } else if (selected)
@@ -610,12 +612,7 @@ export function Directory({
                     />
                   </label>
                 </div>
-                <div hidden={!selected && step !== 1}>
-                  <CharacterEditor
-                    initial={profile?.defaultCharacter ?? DEFAULT_CHARACTER}
-                  />
-                </div>
-                {!selected && step === 2 && (
+                {!selected && step === 1 && (
                   <button
                     type="button"
                     disabled={!!delivery}
@@ -632,11 +629,11 @@ export function Directory({
                 <button
                   className="primary"
                   type="submit"
-                  disabled={!selected && step === 2 && (!secrets || !!delivery)}
+                  disabled={!selected && step === 1 && (!secrets || !!delivery)}
                 >
                   {selected
                     ? "Guardar perfil"
-                    : step < 2
+                    : step < 1
                       ? "Continuar"
                       : "Crear cuenta"}
                 </button>
@@ -887,6 +884,5 @@ function permanentProfile(
   return {
     defaultDisplayName: entry.displayName,
     defaultNickname: entry.nickname,
-    defaultCharacter: entry.character,
   };
 }

@@ -18,16 +18,7 @@ async function account(page: Page, name: string, code: string) {
     data: {
       defaultDisplayName: name,
       defaultNickname: null,
-      defaultCharacter: {
-        catalogVersion: "1",
-        skin: "warm",
-        hair: "short",
-        hairColor: "brown",
-        uniform: "burgundy",
-        hat: "helmet",
-        accessories: [],
-        horse: "chestnut",
-      },
+
       accessCode: code,
       pin: "000042",
     },
@@ -290,15 +281,21 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
       .getByRole("button", { name: "Entrar", exact: true })
       .click();
     await participant
-      .getByLabel("Edición del torneo")
+      .getByRole("combobox", { name: "Edición", exact: true })
       .selectOption(String(editionId));
     await expect(
       participant.getByText("Estado: En curso", { exact: true }),
     ).toBeVisible();
-    await expect(participant.locator(".match")).toHaveCount(5);
+    await expect(participant.locator("button[data-race-id]")).toHaveCount(5);
+    await expect(
+      participant.getByRole("textbox", { name: "Mi nombre", exact: true }),
+    ).toHaveCount(0);
     await participant
-      .getByText("Mi perfil de esta edición", { exact: true })
+      .getByRole("button", { name: "Perfil", exact: true })
       .click();
+    await expect(
+      participant.getByRole("textbox", { name: "Mi nombre", exact: true }),
+    ).toBeVisible();
     await participant
       .getByLabel("Mi apodo", { exact: true })
       .fill("Jinete de prueba");
@@ -326,7 +323,7 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
         ),
       ),
     ).toEqual([]);
-    await expect(participant.locator(".match")).toHaveCount(0);
+    await expect(participant.locator("button[data-race-id]")).toHaveCount(0);
   } finally {
     await context.close();
   }

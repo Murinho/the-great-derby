@@ -1,5 +1,9 @@
 # Especificaciones v1.0 — snapshot de consulta
 
+La [decisión Elo 1.1](../decisions/2026-12-21-elo-base-odds.md) reemplaza las reglas
+Elo/cuotas anteriores para nuevos cálculos. Estas copias conservan fielmente la
+fuente histórica; no se ha modificado Notion.
+
 Recuperadas de Notion el 2026-12-15 sin modificar las fuentes. Cada archivo
 conserva el contenido devuelto, origen, título y fecha de edición de la fuente.
 Las marcas «pendiente/no implementado» describen la fuente al capturarla, no el

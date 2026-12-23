@@ -3,8 +3,11 @@ import type {
   EditionSnapshot,
 } from "@derby/contracts/tournament";
 import type { z } from "zod";
-import { CharacterPreview } from "./character.js";
+import { ParticipantPhoto } from "./participant-photo.js";
+import { GoldTrophy } from "./participant-art.js";
+import { StatisticIcon } from "./participant-statistic-icon.js";
 import "./recovery.css";
+import "./participant-classification.css";
 
 const coins = (value: string) => BigInt(value).toLocaleString("es-MX");
 export function StatisticsSummary({
@@ -12,42 +15,62 @@ export function StatisticsSummary({
 }: {
   statistics: z.infer<typeof BettorStatistics>;
 }) {
+  const profit = BigInt(s.netProfit);
+  const tiles = [
+    {
+      icon: "target",
+      label: "Aciertos",
+      value: `${s.won}/${s.won + s.lost} · ${s.accuracy === null ? "Sin datos" : `${s.accuracy}%`}`,
+    },
+    {
+      icon: "coins",
+      label: "Beneficio neto",
+      value: `${profit > 0n ? "+" : ""}${coins(s.netProfit)} DC`,
+      tone: profit > 0n ? "positive" : profit < 0n ? "negative" : "neutral",
+    },
+    {
+      icon: "streak",
+      label: "Racha actual / máxima",
+      value: `${s.currentStreak} / ${s.maxStreak}`,
+    },
+    {
+      icon: "chart",
+      label: "Retorno de Inversión",
+      value: s.roi === null ? "Sin datos" : `${s.roi}%`,
+    },
+    {
+      icon: "coins",
+      label: "Importe válido liquidado",
+      value: `${coins(s.settledStake)} DC`,
+    },
+    {
+      icon: "rise",
+      label: "Mayor ascenso / remontada",
+      value: `${s.largestRise} / ${s.largestRecovery} puestos`,
+    },
+  ] as const;
   return (
-    <section className="panel statistics-summary">
-      <h3>Mis estadísticas</h3>
-      <div className="champion-grid">
-        <p>
-          Aciertos
-          <strong>
-            {s.won}/{s.won + s.lost} ·{" "}
-            {s.accuracy === null ? "Sin datos" : `${s.accuracy}%`}
-          </strong>
-        </p>
-        <p>
-          Beneficio neto
-          <strong>
-            {BigInt(s.netProfit) > 0n ? "+" : ""}
-            {coins(s.netProfit)} DC
-          </strong>
-        </p>
-      </div>
-      <details>
-        <summary>Ver detalles de mis pronósticos</summary>
-        <dl className="rules">
-          <dt>Racha actual / máxima</dt>
-          <dd>
-            {s.currentStreak} / {s.maxStreak}
-          </dd>
-          <dt>Importe válido liquidado</dt>
-          <dd>{coins(s.settledStake)} DC</dd>
-          <dt>ROI</dt>
-          <dd>{s.roi === null ? "Sin datos" : `${s.roi}%`}</dd>
-          <dt>Mayor ascenso / remontada</dt>
-          <dd>
-            {s.largestRise} / {s.largestRecovery} puestos
-          </dd>
-        </dl>
-      </details>
+    <section
+      className="statistics-summary participant-statistics"
+      aria-labelledby="personal-statistics-title"
+    >
+      <h3 id="personal-statistics-title">
+        <StatisticIcon name="chart" />
+        Mis estadísticas
+      </h3>
+      <dl className="participant-statistics-grid">
+        {tiles.map((tile) => (
+          <div className="participant-statistic" key={tile.label}>
+            <StatisticIcon name={tile.icon} />
+            <dt>{tile.label}</dt>
+            <dd
+              className={"tone" in tile ? `statistic-${tile.tone}` : undefined}
+            >
+              {tile.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
       <small>
         Anulaciones, retiros y efectos revertidos excluidos. Abstenerse conserva
         la racha.
@@ -58,127 +81,156 @@ export function StatisticsSummary({
 export function Leaderboard({
   state,
   ownId,
+  participantView = false,
 }: {
   state: EditionSnapshot;
   ownId?: number;
+  participantView?: boolean;
 }) {
   const own = state.leaderboard.find((r) => r.participantId === ownId);
+  const status = state.championships.final
+    ? "Final · Edición cerrada"
+    : "Provisional · Puede corregirse";
   return (
-    <section className="leaderboard">
-      <h2>Clasificación</h2>
-      <p className="status-chip">
-        {state.championships.final
-          ? "Final · Edición cerrada"
-          : "Provisional · Puede corregirse"}
-      </p>
-      {own && (
-        <p className="own-position">
-          Tu posición: {own.rank} · {own.displayName}
-        </p>
-      )}
-      {!state.leaderboard.length ? (
-        <p>La clasificación estará disponible al iniciar la edición.</p>
-      ) : (
-        <table
-          className="leaderboard-rows"
-          aria-label="Clasificación por patrimonio"
-        >
-          <thead>
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">Participante</th>
-              <th scope="col">Total DC</th>
-              <th scope="col" aria-label="Cambio de posición">
-                Δ
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.leaderboard.map((r) => {
-              const p = state.participants.find(
-                (p) => p.id === r.participantId,
-              );
-              return (
-                <tr
-                  className={r.participantId === ownId ? "own-row" : ""}
-                  key={r.participantId}
-                >
-                  <td>{r.rank}</td>
-                  <td>
-                    <div className="rank-identity">
-                      {p && <CharacterPreview value={p.character} />}
-                      <span>
-                        <strong>{r.displayName}</strong>
-                        {!r.championshipEligible && (
-                          <small>
-                            Sin pronósticos válidos · Sin título financiero
-                          </small>
-                        )}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="exact-coins">{coins(r.wealth)}</td>
-                  <td
-                    aria-label={`Cambio de posición: ${r.delta > 0 ? "+" : ""}${r.delta}`}
+    <>
+      <section
+        className={`leaderboard${participantView ? " participant-leaderboard" : ""}`}
+        aria-label="Clasificación"
+      >
+        {!participantView && (
+          <>
+            <h2>Clasificación</h2>
+            <p className="status-chip">{status}</p>
+          </>
+        )}
+        {(own || participantView) && (
+          <p className="own-position">
+            {participantView && <GoldTrophy />}
+            <span>
+              {own ? (
+                <>
+                  Tu posición: {own.rank} · {own.displayName}
+                </>
+              ) : (
+                "Tu posición: no disponible"
+              )}
+            </span>
+          </p>
+        )}
+        {!state.leaderboard.length ? (
+          <p>La clasificación estará disponible al iniciar la edición.</p>
+        ) : (
+          <table
+            className="leaderboard-rows"
+            aria-label="Clasificación por patrimonio"
+          >
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Participante</th>
+                <th scope="col">Total DC</th>
+                <th scope="col" aria-label="Cambio de posición">
+                  Δ
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.leaderboard.map((r) => {
+                const p = state.participants.find(
+                  (p) => p.id === r.participantId,
+                );
+                return (
+                  <tr
+                    className={r.participantId === ownId ? "own-row" : ""}
+                    key={r.participantId}
                   >
-                    {r.delta > 0 ? "+" : ""}
-                    {r.delta}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td>
+                      {participantView ? (
+                        <span
+                          className={`participant-rank rank-${r.rank <= 3 ? r.rank : "other"}`}
+                        >
+                          {r.rank}
+                        </span>
+                      ) : (
+                        r.rank
+                      )}
+                    </td>
+                    <td>
+                      <div className="rank-identity">
+                        {participantView ? (
+                          <span
+                            className="participant-rank-avatar"
+                            aria-hidden="true"
+                          >
+                            <ParticipantPhoto
+                              photo={p?.photo}
+                              name={p?.displayName}
+                            />
+                          </span>
+                        ) : (
+                          p && (
+                            <ParticipantPhoto
+                              photo={p.photo}
+                              name={p.displayName}
+                            />
+                          )
+                        )}
+                        <span>
+                          <strong>{r.displayName}</strong>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="exact-coins">{coins(r.wealth)}</td>
+                    <td
+                      aria-label={`Cambio de posición: ${r.delta > 0 ? "+" : ""}${r.delta}`}
+                    >
+                      {participantView ? (
+                        <span
+                          className={`participant-rank-change change-${r.delta > 0 ? "positive" : r.delta < 0 ? "negative" : "neutral"}`}
+                        >
+                          {r.delta > 0 ? "+" : ""}
+                          {r.delta}
+                          <span aria-hidden="true">
+                            {r.delta > 0 ? " ▲" : r.delta < 0 ? " ▼" : " —"}
+                          </span>
+                        </span>
+                      ) : (
+                        <>
+                          {r.delta > 0 ? "+" : ""}
+                          {r.delta}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        <p className={participantView ? "participant-ranking-note" : undefined}>
+          {participantView && (
+            <span className="participant-info-icon" aria-hidden="true">
+              i
+            </span>
+          )}
+          <span>
+            Los empates comparten posición. Total = disponible + reservado.
+          </span>
+        </p>
+        {participantView && (
+          <p className="participant-ranking-status">{status}</p>
+        )}
+        {!participantView && own && (
+          <StatisticsSummary statistics={own.statistics} />
+        )}
+      </section>
+      {participantView && own && (
+        <StatisticsSummary statistics={own.statistics} />
       )}
-      <p>Los empates comparten posición. Total = disponible + reservado.</p>
-      {own && <StatisticsSummary statistics={own.statistics} />}
-      <details className="panel">
-        <summary>Trayectorias y estadísticas de corredores</summary>
-        {state.runnerStatistics.map((r) => (
-          <article key={r.participantId}>
-            <h3>
-              {
-                state.participants.find((p) => p.id === r.participantId)
-                  ?.displayName
-              }
-            </h3>
-            <p>
-              Victorias / derrotas físicas: {r.physicalWins} /{" "}
-              {r.physicalLosses} · Intentos: {r.attempts}
-            </p>
-            <p>
-              Pases directos: {r.byes} · Retiros a favor / en contra:{" "}
-              {r.forfeitsWon} / {r.forfeitsLost}
-            </p>
-            <p>
-              Elo inicial: {r.initialElo} · {r.finalElo ? "Final" : "Actual"}:{" "}
-              {r.finalElo ?? r.currentElo}
-            </p>
-            <p>
-              Tiempo físico fiable:{" "}
-              {r.fastestFinishMs === null
-                ? "Sin datos"
-                : `${r.fastestFinishMs} ms`}
-            </p>
-            <ol>
-              {r.path.map((m) => (
-                <li key={m.matchId}>
-                  C{m.matchId} ·{" "}
-                  {
-                    state.participants.find((p) => p.id === m.opponentId)
-                      ?.displayName
-                  }{" "}
-                  · {m.kind === "forfeit" ? "Retiro" : "Carrera física"} ·{" "}
-                  {m.won ? "Victoria" : "Derrota"}
-                </li>
-              ))}
-            </ol>
-          </article>
-        ))}
-      </details>
-    </section>
+    </>
   );
 }
+
 function Trophy({ coin }: { coin: boolean }) {
   return (
     <svg
@@ -214,7 +266,7 @@ export function Champions({ state }: { state: EditionSnapshot }) {
       const p = state.participants.find((p) => p.id === id);
       return p ? (
         <div className="champion-person" key={id}>
-          <CharacterPreview value={p.character} />
+          <ParticipantPhoto photo={p.photo} name={p.displayName} />
           <h3>{p.displayName}</h3>
         </div>
       ) : null;

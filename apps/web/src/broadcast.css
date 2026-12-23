@@ -159,7 +159,7 @@
   position: absolute;
   width: 100%;
   text-align: center;
-  bottom: 0;
+  bottom: -1.5cqw;
 }
 .tv-live {
   position: absolute;
@@ -267,20 +267,6 @@
 .tv-rank-change {
   text-align: center;
 }
-.tv-bracket-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.6cqw;
-  padding: 0.5cqw 3cqw;
-}
-.tv-match-node {
-  position: relative;
-  color: var(--color-derby-midnight);
-  background: var(--color-derby-cream);
-  border: 0.1cqw solid var(--color-derby-gold);
-  padding: 2cqw 1cqw 0.5cqw;
-  border-radius: 0.6cqw;
-}
 .tv-awards {
   display: flex;
   justify-content: center;
@@ -344,6 +330,9 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;
+}
+.tv-local-controls[hidden] {
+  display: none;
 }
 .tv-access {
   max-width: 40rem;
@@ -490,19 +479,6 @@
 .tv-coins small {
   font-size: 1.4cqw;
 }
-.tv-match-node > div {
-  display: flex;
-  align-items: center;
-  gap: 0.7cqw;
-  font-family: Georgia, serif;
-  font-size: 2cqw;
-  min-height: 4.4cqw;
-}
-.tv-match-node strong {
-  flex: 1;
-  overflow-wrap: anywhere;
-  line-height: 1;
-}
 .tv-award h2 {
   font-size: 2.4cqw;
 }
@@ -529,15 +505,22 @@
 }
 .tv-local-controls label {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+  margin: 0;
 }
-.tv-local-controls input {
-  width: 6rem;
+.tv-local-controls input[type="range"] {
+  width: 8rem;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
 }
 .tv-local-controls button {
   min-height: 44px;
 }
-.tv-local-controls span {
+.tv-local-controls > [role="status"] {
   font-size: 0.8rem;
 }
 .presentation-controls h2,
@@ -570,9 +553,6 @@ fieldset.presentation-mode {
   display: flex;
   align-items: center;
   text-decoration: underline;
-}
-.tv-match-node > div + div {
-  border-top: 0.07cqw solid var(--color-derby-gold);
 }
 .broadcast-frame::before {
   content: "";
@@ -667,8 +647,8 @@ fieldset.presentation-mode {
     serif;
 }
 .tv-ranking-person .tv-portrait {
-  width: 4cqw;
-  height: 4cqw;
+  width: 3cqw;
+  height: 3cqw;
   object-fit: cover;
 }
 .broadcast-frame .tv-page {
@@ -677,21 +657,6 @@ fieldset.presentation-mode {
     1.6cqw Georgia,
     serif;
   margin-top: 1cqw;
-}
-.tv-match-node .tv-ribbon {
-  position: absolute;
-  left: 15%;
-  right: 15%;
-  top: -0.4cqw;
-  font-size: 1.5cqw;
-  padding: 0.3cqw;
-}
-.tv-match-node .tv-portrait {
-  width: 5cqw;
-  height: 4.5cqw;
-}
-.tv-match-node.active {
-  outline: 0.3cqw solid var(--color-derby-gold);
 }
 .tv-champions .tv-portrait {
   max-height: 13cqw;
@@ -825,41 +790,6 @@ body:has(.tv-output) > #root > main {
   }
 }
 
-.tv-bracket-tree {
-  display: grid;
-  grid-template-columns: 52% 48%;
-  gap: 1cqw;
-  padding: 1cqw 0;
-}
-.tv-bracket-tree .tv-bracket-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 2cqw;
-  padding: 0.5cqw 2cqw 0 0;
-}
-.tv-bracket-next {
-  display: flex;
-  align-items: center;
-  padding-left: 3cqw;
-  position: relative;
-}
-.tv-bracket-next::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 3cqw;
-  top: 25%;
-  bottom: 25%;
-  border: 0.1cqw solid var(--color-derby-gold);
-  border-left: 0;
-}
-.tv-bracket-next .tv-match-node {
-  width: 100%;
-}
-.tv-bracket-tree .tv-page {
-  grid-column: 1 / -1;
-}
-
 .tv-opponent .tv-odds {
   grid-column: 1 / -1;
   grid-row: 1 / -1;
@@ -881,4 +811,223 @@ body:has(.tv-output) > #root > main {
 .tv-award > .tv-shared-page {
   font-size: 1.3cqw;
   margin: 0.5cqw 0 0;
+}
+
+/* Complete TV draw: headings stay outside the shared scroll canvas. */
+.scene-bracket .tv-content {
+  display: flex;
+  flex-direction: column;
+  height: 39cqw;
+}
+.scene-bracket .tv-title {
+  flex: none;
+  margin: 0.3cqw 0 0.7cqw;
+  font-size: 3.2cqw;
+}
+.tv-tournament {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.tv-bracket-headings {
+  position: relative;
+  height: 2.6cqw;
+  flex: none;
+  color: var(--color-derby-gold);
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  font-size: 1.35cqw;
+  text-align: center;
+}
+.tv-bracket-headings span {
+  position: absolute;
+}
+.tv-bracket-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.tv-bracket-viewport::-webkit-scrollbar {
+  display: none;
+}
+.tv-bracket-canvas {
+  position: relative;
+  width: 100%;
+}
+.tv-bracket-connectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--color-derby-gold);
+  stroke-width: 0.08;
+  pointer-events: none;
+}
+.tv-tree-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border: 0.07cqw solid var(--color-derby-gold);
+  border-radius: 0.4cqw;
+  background: var(--color-derby-warm-cream);
+  color: var(--color-derby-midnight);
+  box-shadow: 0 0.3cqw 0.8cqw #0003;
+  overflow: hidden;
+}
+.tv-tree-card.active {
+  outline: 0.2cqw solid var(--color-derby-gold);
+  outline-offset: 0.15cqw;
+}
+.tv-tree-card.completed {
+  border-color: #728c59;
+}
+.tv-tree-ribbon {
+  box-sizing: border-box;
+  height: 18%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin: 0;
+  padding: 0.2cqw 0.3cqw;
+  color: var(--color-derby-warm-cream);
+  background: var(--color-derby-burgundy);
+  font:
+    700 1.1cqw "Broadcast Cinzel",
+    Georgia,
+    serif;
+  text-align: center;
+}
+.tv-tree-final .tv-tree-ribbon {
+  height: 8%;
+}
+.tv-tree-entrant {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  padding: 0.1cqw 0.4cqw;
+  gap: 0.15cqw;
+  font-size: 1.35cqw;
+  line-height: 1;
+  overflow: hidden;
+}
+.tv-tree-entrant + .tv-tree-final .tv-tree-ribbon {
+  height: 8%;
+}
+.tv-tree-entrant {
+  border-top: 0.05cqw solid #143b2e30;
+}
+.tv-tree-entrant strong {
+  flex: 1;
+  min-width: 0;
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tv-tree-entrant span {
+  color: #345d32;
+  font-weight: 700;
+}
+.tv-tree-entrant small {
+  width: 100%;
+  font-size: 0.8cqw;
+  color: #4e5d52;
+}
+.tv-final-honor {
+  flex: none;
+  height: 52%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.4cqw;
+  gap: 0.4cqw;
+}
+.tv-final-honor .tv-trophy {
+  width: 3cqw;
+  height: 3cqw;
+  flex: none;
+}
+.tv-tree-card .tv-final-honor p {
+  margin: 0;
+  font:
+    700 1.1cqw "Broadcast Cinzel",
+    Georgia,
+    serif;
+}
+.tv-final-honor strong {
+  font:
+    700 1.35cqw / 1.1 "Broadcast Cinzel",
+    Georgia,
+    serif;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-tree-bye {
+  justify-content: center;
+  padding: 0.5cqw;
+  font-size: 1.35cqw;
+  line-height: 1.2;
+  background: #e3dfcc;
+  box-shadow: none;
+}
+.tv-tree-card.tv-tree-bye p {
+  margin: 0 0 0.5cqw;
+  font-size: 0.95cqw;
+  color: #52634e;
+}
+.tv-tree-bye strong {
+  font-family: "Broadcast Cinzel", Georgia, serif;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-local-controls select {
+  max-width: min(20rem, 60vw);
+  min-height: 44px;
+}
+.broadcast-audio-library form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.broadcast-audio-library label {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+.broadcast-audio-library input {
+  max-width: 100%;
+}
+.broadcast-audio-library li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.broadcast-audio-library li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.broadcast-audio-library li > button {
+  flex-shrink: 0;
 }

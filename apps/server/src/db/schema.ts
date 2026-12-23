@@ -1,3 +1,4 @@
+import { ELO_K, ELO_SCALE } from "@derby/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -108,7 +109,8 @@ export const participants = pgTable(
       length: 80,
     }).notNull(),
     defaultNickname: varchar("default_nickname", { length: 40 }),
-    defaultCharacter: jsonb("default_character").notNull(),
+    defaultCharacter: jsonb("default_character").notNull().default({}),
+    photoKey: uuid("photo_key"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -205,8 +207,8 @@ export const editions = pgTable(
     status: editionStatus("status").notNull().default("draft"),
     rulesVersion: varchar("rules_version", { length: 40 }).notNull(),
     initialCoins: integer("initial_coins").notNull().default(1000),
-    eloK: smallint("elo_k").notNull().default(32),
-    eloScale: smallint("elo_scale").notNull().default(400),
+    eloK: smallint("elo_k").notNull().default(ELO_K),
+    eloScale: smallint("elo_scale").notNull().default(ELO_SCALE),
     raceDurationSeconds: smallint("race_duration_seconds")
       .notNull()
       .default(120),
@@ -253,7 +255,7 @@ export const editionParticipants = pgTable(
     participantId: integer("participant_id").notNull(),
     displayName: varchar("display_name", { length: 80 }).notNull(),
     nickname: varchar("nickname", { length: 40 }),
-    character: jsonb("character").notNull(),
+    character: jsonb("character").notNull().default({}),
     canRace: boolean("can_race").notNull().default(false),
     canBet: boolean("can_bet").notNull().default(false),
     initialRating: numeric("initial_rating", { precision: 20, scale: 12 }),
@@ -959,5 +961,59 @@ export const broadcastState = pgTable(
       "ck_broadcast_state_scope",
       sql`(attempt_id IS NULL AND settlement_revision_id IS NULL) OR match_id IS NOT NULL`,
     ),
+  ],
+);
+
+// Registry includes pending/unreferenced files so cleanup survives process failures.
+export const participantPhotoFiles = pgTable(
+  "participant_photo_files",
+  {
+    key: uuid("key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "pk_participant_photo_files", columns: [table.key] }),
+  ],
+);
+
+// Small, bounded soundtrack library; PostgreSQL owns both metadata and bytes.
+export const broadcastTracks = pgTable(
+  "broadcast_tracks",
+  {
+    id: uuid("id").notNull(),
+    editionId: integer("edition_id").notNull(),
+    uploadedBy: integer("uploaded_by").notNull(),
+    title: varchar("title", { length: 160 }).notNull(),
+    mimeType: varchar("mime_type", { length: 16 }).notNull(),
+    content: bytea("content").notNull(),
+    fingerprint: bytea("fingerprint").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_broadcast_tracks", columns: [t.editionId, t.id] }),
+    foreignKey({
+      name: "fk_broadcast_tracks_edition",
+      columns: [t.editionId],
+      foreignColumns: [editions.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "fk_broadcast_tracks_actor",
+      columns: [t.uploadedBy],
+      foreignColumns: [accounts.id],
+    }).onDelete("restrict"),
+    check(
+      "ck_broadcast_tracks_size",
+      sql`(deleted_at IS NULL AND octet_length(content) BETWEEN 1 AND 20971520) OR (deleted_at IS NOT NULL AND octet_length(content) = 0)`,
+    ),
+    check(
+      "ck_broadcast_tracks_mime",
+      sql`mime_type IN ('audio/mpeg','audio/wav')`,
+    ),
+    check("ck_broadcast_tracks_title", sql`length(trim(title)) > 0`),
   ],
 );
