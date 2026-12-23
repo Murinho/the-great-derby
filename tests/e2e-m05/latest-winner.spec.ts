@@ -38,7 +38,13 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
   );
   await expect(card.locator(".latest-winner-elo")).toHaveText("1515 ELO");
   await expect(card).not.toContainText("Cambio:");
-  await expect(card.getByRole("img")).toBeVisible();
+  // Portraits are decorative beside the winner's visible name. This fixture has
+  // no uploaded photo, so verify the visible initials without querying ARIA roles.
+  const portrait = card.locator(".participant-photo");
+  await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveAttribute("aria-hidden", "true");
+  await expect(portrait).toHaveText("GE");
+  await expect(portrait.locator("img")).toHaveCount(0);
   await expect(card).not.toContainText(
     /Liquidación|Avanza|Intento|Tiempo|pronósticos|Bracket|1500|1484/,
   );
@@ -94,6 +100,44 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
   await page.evaluate(() => {
     document.documentElement.style.zoom = "1";
   });
+
+  // Exercise real image loading, failure fallback, and recovery on a new photo
+  // URL while keeping the same mounted card and its decorative semantics.
+  for (const [index, loads] of [true, false, true].entries()) {
+    const url = `/api/participants/${result.profileA.id}/photo/00000000-0000-4000-8000-00000000000${index + 1}`;
+    await page.route(`**${url}`, (route) =>
+      loads
+        ? route.fulfill({
+            contentType: "image/svg+xml",
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#38715c"/></svg>',
+          })
+        : route.abort(),
+    );
+    match.result = {
+      ...result,
+      profileA: { ...result.profileA, photo: { url } },
+    };
+    state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(portrait).toBeVisible();
+    await expect(portrait).toHaveAttribute("aria-hidden", "true");
+    const image = portrait.locator("img");
+    if (loads) {
+      await expect(image).toBeVisible();
+      await expect(image).toHaveAttribute("src", url);
+      await expect
+        .poll(() =>
+          image.evaluate(
+            (element: HTMLImageElement) =>
+              element.complete && element.naturalWidth > 0,
+          ),
+        )
+        .toBe(true);
+    } else {
+      await expect(image).toHaveCount(0);
+      await expect(portrait).toHaveText("GE");
+    }
+  }
 
   for (const side of ["a", "b"] as const) {
     for (const rating of ["1200", "1800"]) {
