@@ -66,6 +66,9 @@ export function AdminBroadcastAudio({
               BroadcastTrack,
               "PUT",
               body,
+              undefined,
+              {},
+              300_000,
             );
             setMessage("Canción disponible en TV.");
             setFile(null);

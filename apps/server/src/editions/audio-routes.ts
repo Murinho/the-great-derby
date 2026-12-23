@@ -9,6 +9,7 @@ import {
 import { ErrorEnvelope } from "@derby/contracts";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance } from "fastify";
+import type pg from "pg";
 import { z } from "zod";
 import { authorizeLocked, transaction } from "../auth/persistence.js";
 import { requestToken } from "../auth/routes.js";
@@ -16,6 +17,23 @@ import { AuthError } from "../auth/security.js";
 import type { AuthService } from "../auth/service.js";
 import { authorizeRead, edition, readTransaction } from "./persistence.js";
 import { audioMime, audioRange } from "./audio.js";
+
+// Only blob transfers need a larger budget than ordinary runtime queries.
+// Call inside a transaction: SET LOCAL is undone on both commit and rollback.
+async function audioContentQuery(
+  c: pg.PoolClient,
+  text: string,
+  values: unknown[],
+) {
+  await c.query("SET LOCAL statement_timeout = '15s'");
+  // pg supports this per-query option; its QueryConfig declarations omit it.
+  const query: pg.QueryConfig & { query_timeout: number } = {
+    text,
+    values,
+    query_timeout: 20_000,
+  };
+  return c.query(query);
+}
 
 export async function registerBroadcastAudio(
   app: FastifyInstance,
@@ -141,7 +159,8 @@ export async function registerBroadcastAudio(
           throw new AuthError(409, "AUDIO_LIBRARY_FULL");
         return BroadcastTrack.parse(
           (
-            await c.query(
+            await audioContentQuery(
+              c,
               `INSERT INTO broadcast_tracks(edition_id,id,uploaded_by,title,mime_type,content,fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${columns}`,
               [
                 editionId,
@@ -194,7 +213,8 @@ export async function registerBroadcastAudio(
       const range = audioRange(req.headers.range, track.size);
       if (!range) return { track, range, content: null };
       const content = (
-        await c.query(
+        await audioContentQuery(
+          c,
           "SELECT substring(content FROM $3 FOR $4) AS data FROM broadcast_tracks WHERE edition_id=$1 AND id=$2",
           [editionId, trackId, range.start + 1, range.end - range.start + 1],
         )

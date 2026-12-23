@@ -111,3 +111,42 @@ y WebKit con HTTPS local; Docker build correcto. Capturas actualizadas arriba.
 Migración 0006 aplicada localmente y health/ready correcto. La suite M07 amplia no
 se repitió; conserva las limitaciones documentadas en la entrega anterior. El
 ensayo físico y el gate cloud siguen pendientes.
+
+### Corrección de timeouts de producción (2026-12-23)
+
+Se reprodujo un HTTP 500 al guardar audio con una escritura de 1.2 s y los
+timeouts runtime de 1 s. Las pruebas anteriores usaban un pool sin esos límites
+y archivos pequeños; por eso no detectaban el fallo. Este comportamiento es
+compatible con el error de subida observado aproximadamente a los 2 s en Render;
+no se inspeccionó la base ni los logs de producción.
+
+Las consultas que transfieren contenido binario de música usan ahora un límite
+PostgreSQL de 15 s y uno de node-postgres de 20 s. El primero se aplica con
+`SET LOCAL` dentro de la transacción y desaparece tanto al confirmar como al
+revertir. El resto de consultas conserva el presupuesto de 1 s. No cambian los
+locks, autorización, límites de biblioteca ni comprobantes de subida/eliminación.
+La subida desde el navegador dispone de hasta 5 minutos para enviar el archivo
+y recibir confirmación; el resto de peticiones conserva el límite de 15 s.
+No hay retry automático y se conserva el mismo UUID tras un resultado incierto.
+
+Esta corrección no requiere migraciones, variables nuevas ni almacenamiento
+externo. Reconstruir y desplegar juntos servidor y SPA. Tras desplegar, subir un
+MP3/WAV desde Transmisión, comprobar su aparición y reproducción en una sesión TV
+y eliminarlo para verificar que desaparece de ambas vistas. Si persiste un error,
+registrar HTTP status, código del error y requestId de la respuesta de subida,
+sin compartir cookies, contenido del archivo ni credenciales. Las migraciones
+0005/0006 y los grants indicados arriba siguen siendo prerrequisitos existentes.
+
+Regresiones añadidas: escritura mayor de 1 s con límites runtime reales, retry
+sin duplicación, restauración del timeout tras commit/rollback y ausencia de fila
+tras fallo; subida por HTTP de 20 MiB de bytes sintéticos no compresibles con
+lectura idéntica; confirmación de subida demorada 16 s en navegador.
+
+Verificación local: build, lint, format:check, typecheck, 211 pruebas unitarias y
+192 de integración completas correctos. Las seis pruebas de audio se volvieron
+a ejecutar con cinco conexiones y timeouts runtime: correctas. El flujo E2E de
+audio pasó en Chromium y WebKit con HTTPS, incluyendo demora de 16 s, reproducción,
+pausa, cambio y eliminación de canción. Docker build con frozen lockfile correcto.
+La primera simulación de demora mediante `route.fetch` alteraba el multipart de
+WebKit; se sustituyó por una demora del fetch nativo, sin reconstruir su body.
+No se repitió la suite M07 completa ni se desplegó o verificó Render desde aquí.
