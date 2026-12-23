@@ -38,6 +38,7 @@ import {
   applyBroadcast,
   broadcastDTO,
   broadcastRow,
+  initializeBroadcast,
   reconcileBroadcast,
 } from "./broadcast.js";
 import {
@@ -684,7 +685,7 @@ export class EditionService {
             if (
               (
                 await c.query(
-                  "SELECT 1 FROM wallets WHERE edition_id=$1 UNION ALL SELECT 1 FROM wallet_transactions WHERE edition_id=$1 UNION ALL SELECT 1 FROM broadcast_state WHERE edition_id=$1",
+                  "SELECT 1 FROM wallets WHERE edition_id=$1 UNION ALL SELECT 1 FROM wallet_transactions WHERE edition_id=$1",
                   [id],
                 )
               ).rowCount
@@ -726,10 +727,9 @@ export class EditionService {
               "UPDATE editions SET initial_leaderboard=$2 WHERE id=$1",
               [id, initialLeaderboard],
             );
-            await c.query(
-              "INSERT INTO broadcast_state(edition_id,scene,scene_version) VALUES($1,'welcome',1)",
-              [id],
-            );
+            // Pre-start TV commands legitimately create presentation state.
+            // Only pre-existing financial state blocks economic initialization.
+            await initializeBroadcast(c, id, this.clock());
           }
         } else if (command.type === "bracket.ordered") {
           if (e.status === "completed") fail("INVALID_EDITION_STATE");

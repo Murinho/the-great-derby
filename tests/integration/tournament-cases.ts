@@ -23,6 +23,7 @@ import {
 const LEGACY_DRAWING = {};
 import {
   AdminSnapshot,
+  BroadcastInput,
   EditionSnapshot,
 } from "../../packages/contracts/src/tournament.js";
 export function registerTournamentCases(url: string | undefined) {
@@ -912,44 +913,204 @@ export function registerTournamentCases(url: string | undefined) {
           .rows[0].n,
       ).toBe(3);
     });
-    test("deferred COMMIT failure rolls back every start effect, audit/version/receipt and emits nothing", async () => {
-      const id = await prepared(),
-        before = await version(id),
-        key = randomUUID(),
-        events: unknown[] = [];
-      const listener = (e: unknown) => events.push(e);
-      service.listeners.add(listener);
-      await pool.query(
-        "CREATE FUNCTION m03_reject_start() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_type='edition.started' THEN RAISE EXCEPTION 'fixture'; END IF; RETURN NEW; END $$; CREATE CONSTRAINT TRIGGER m03_reject_start AFTER UPDATE ON idempotency_records DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION m03_reject_start()",
-      );
-      try {
-        await expect(
-          run(id, "edition.started", {}, admin, key),
-        ).rejects.toThrow();
-      } finally {
-        await pool.query(
-          "DROP TRIGGER m03_reject_start ON idempotency_records; DROP FUNCTION m03_reject_start()",
-        );
-        service.listeners.delete(listener);
-      }
-      expect(await version(id)).toBe(before);
-      expect(events).toEqual([]);
-      for (const table of ["wallets", "wallet_transactions", "broadcast_state"])
+    test.each([2, 13, 25])(
+      "start after pre-start TV commands credits %i participants exactly once",
+      async (count) => {
+        const id = (await create()).receipt.result.editionId;
+        for (let i = 0; i < count; i++) {
+          const who = (
+            await pool.query(
+              "INSERT INTO participants(default_display_name,default_character) VALUES($1,$2) RETURNING id",
+              [`Ficción ${i}`, LEGACY_DRAWING],
+            )
+          ).rows[0].id as number;
+          await run(id, "roster.added", {
+            participantId: who,
+            canRace: true,
+            canBet: true,
+            initialRating: "1500.000000000000",
+            ratingSource: "new_default",
+            ratingSourceEditionId: null,
+          });
+        }
+        await run(id, "bracket.generated");
+        await run(id, "bracket.confirmed");
+        for (const scene of ["welcome", "intermission", "bracket"] as const) {
+          const previous = await service.broadcast(admin, id);
+          await service.command(admin, id, randomUUID(), {
+            type: "broadcast.changed",
+            body: BroadcastInput.parse({
+              command: "set_scene",
+              scene,
+              expectedSceneVersion: previous.sceneVersion,
+              matchId: null,
+              attemptId: null,
+              revisionId: null,
+              participantId: null,
+            }),
+          });
+        }
+        const previous = await service.broadcast(admin, id);
+        expect(previous.sceneVersion).toBe("3");
+        const key = randomUUID();
+        const command = {
+          type: "edition.started" as const,
+          body: { expectedStateVersion: await version(id) },
+        };
+        const events: unknown[] = [];
+        const listener = (event: unknown) => events.push(event);
+        service.listeners.add(listener);
+        try {
+          const outcomes = await Promise.allSettled([
+            service.command(admin, id, key, command),
+            service.command(admin, id, key, command),
+          ]);
+          const replies = outcomes.map((outcome) => {
+            if (outcome.status === "rejected") throw outcome.reason;
+            return outcome.value;
+          });
+          expect(replies[0]?.receipt).toEqual(replies[1]?.receipt);
+          expect(replies.filter((r) => r.replay)).toHaveLength(1);
+          expect(events).toHaveLength(1);
+        } finally {
+          service.listeners.delete(listener);
+        }
+        expect((await state(id)).edition.status).toBe("in_progress");
+        expect((await state(id)).ranking).toHaveLength(count);
+        expect((await service.reconciliation(admin, id)).issues).toEqual([]);
         expect(
-          (await pool.query(`SELECT 1 FROM ${table} WHERE edition_id=$1`, [id]))
-            .rowCount,
-        ).toBe(0);
-      expect(
-        (
+          (
+            await pool.query(
+              "SELECT count(*)::int n,sum(available_balance)::text available,sum(committed_balance)::text committed FROM wallets WHERE edition_id=$1",
+              [id],
+            )
+          ).rows[0],
+        ).toEqual({
+          n: count,
+          available: String(count * 1000),
+          committed: "0",
+        });
+        expect(
+          (
+            await pool.query(
+              "SELECT count(*)::int n,sum(available_delta)::text available FROM wallet_transactions WHERE edition_id=$1 AND kind='initial_credit'",
+              [id],
+            )
+          ).rows[0],
+        ).toEqual({ n: count, available: String(count * 1000) });
+        const broadcast = await service.broadcast(admin, id);
+        expect(broadcast).toMatchObject({
+          scene: "welcome",
+          sceneVersion: "4",
+          mode: "automatic",
+        });
+        await reject(run(id, "edition.started"), "INVALID_EDITION_STATE");
+      },
+    );
+    test.each([false, true])(
+      "start still rejects pre-existing economic state (ledger: %s)",
+      async (withLedger) => {
+        const id = await prepared();
+        await pool.query(
+          "INSERT INTO wallets(edition_id,participant_id,available_balance,committed_balance,initialized_at) VALUES($1,$2,'1000','0',clock_timestamp())",
+          [id, pid],
+        );
+        if (withLedger) {
+          const operation = (
+            await pool.query(
+              "SELECT operation_id FROM idempotency_records WHERE edition_id=$1 LIMIT 1",
+              [id],
+            )
+          ).rows[0].operation_id;
           await pool.query(
-            "SELECT 1 FROM idempotency_records WHERE operation_id=$1 UNION ALL SELECT 1 FROM audit_logs WHERE operation_id=$1",
-            [key],
+            "INSERT INTO wallet_transactions(edition_id,participant_id,kind,available_delta,committed_delta,operation_id) VALUES($1,$2,'initial_credit','1000','0',$3)",
+            [id, pid, operation],
+          );
+        }
+        const before = await version(id);
+        await reject(run(id, "edition.started"), "RECONCILIATION_FAILED");
+        expect(await version(id)).toBe(before);
+        expect((await state(id)).edition.status).toBe("prepared");
+        expect(
+          (await pool.query("SELECT 1 FROM wallets WHERE edition_id=$1", [id]))
+            .rowCount,
+        ).toBe(1);
+        expect(
+          (
+            await pool.query(
+              "SELECT 1 FROM wallet_transactions WHERE edition_id=$1",
+              [id],
+            )
+          ).rowCount,
+        ).toBe(withLedger ? 1 : 0);
+      },
+    );
+    test.each([false, true])(
+      "deferred COMMIT failure rolls back every start effect (pre-start TV: %s)",
+      async (preStartTV) => {
+        const id = await prepared();
+        if (preStartTV)
+          await service.command(admin, id, randomUUID(), {
+            type: "broadcast.changed",
+            body: BroadcastInput.parse({
+              command: "neutral",
+              expectedSceneVersion: "0",
+            }),
+          });
+        const broadcastBefore = (
+          await pool.query(
+            "SELECT * FROM broadcast_state WHERE edition_id=$1",
+            [id],
           )
-        ).rowCount,
-      ).toBe(0);
-      await reject(service.operation(admin, key), "OPERATION_NOT_FOUND");
-      await run(id, "edition.started", {}, admin, key);
-    });
+        ).rows;
+        const before = await version(id),
+          key = randomUUID(),
+          events: unknown[] = [];
+        const listener = (e: unknown) => events.push(e);
+        service.listeners.add(listener);
+        await pool.query(
+          "CREATE FUNCTION m03_reject_start() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.operation_type='edition.started' THEN RAISE EXCEPTION 'fixture'; END IF; RETURN NEW; END $$; CREATE CONSTRAINT TRIGGER m03_reject_start AFTER UPDATE ON idempotency_records DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION m03_reject_start()",
+        );
+        try {
+          await expect(
+            run(id, "edition.started", {}, admin, key),
+          ).rejects.toThrow();
+        } finally {
+          await pool.query(
+            "DROP TRIGGER m03_reject_start ON idempotency_records; DROP FUNCTION m03_reject_start()",
+          );
+          service.listeners.delete(listener);
+        }
+        expect(await version(id)).toBe(before);
+        expect(events).toEqual([]);
+        for (const table of ["wallets", "wallet_transactions"])
+          expect(
+            (
+              await pool.query(`SELECT 1 FROM ${table} WHERE edition_id=$1`, [
+                id,
+              ])
+            ).rowCount,
+          ).toBe(0);
+        expect(
+          (
+            await pool.query(
+              "SELECT * FROM broadcast_state WHERE edition_id=$1",
+              [id],
+            )
+          ).rows,
+        ).toEqual(broadcastBefore);
+        expect(
+          (
+            await pool.query(
+              "SELECT 1 FROM idempotency_records WHERE operation_id=$1 UNION ALL SELECT 1 FROM audit_logs WHERE operation_id=$1",
+              [key],
+            )
+          ).rowCount,
+        ).toBe(0);
+        await reject(service.operation(admin, key), "OPERATION_NOT_FOUND");
+        await run(id, "edition.started", {}, admin, key);
+      },
+    );
     test("Edition lock precedes revalidation: reset wins vs blocked command, no stale-session commit", async () => {
       const id = await setup(),
         blocker = await pool.connect();

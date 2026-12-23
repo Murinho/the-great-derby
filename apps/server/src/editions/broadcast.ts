@@ -228,6 +228,15 @@ async function save(
     ],
   );
 }
+/** Start owns the initial welcome, including editions presented on TV beforehand.
+ * Reuse the upsert so an existing scene version advances rather than resets. */
+export async function initializeBroadcast(
+  c: pg.PoolClient,
+  id: number,
+  now: Date,
+) {
+  await save(c, id, "welcome", { ...emptyRefs }, "automatic", now);
+}
 export async function applyBroadcast(
   c: pg.PoolClient,
   state: EditionSnapshot,
