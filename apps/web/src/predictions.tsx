@@ -1077,6 +1077,13 @@ function PlayerWorkspace({
               ))}
             </select>
           </label>
+          {state.data && person.data && (
+            <p className="connection-state" role="status">
+              {state.fresh
+                ? "Actualizado"
+                : "Reconectando… · Mostrando el último estado"}
+            </p>
+          )}
           {!id ? (
             <p role={selection.editions.isError ? "alert" : "status"}>
               {selection.editions.isPending

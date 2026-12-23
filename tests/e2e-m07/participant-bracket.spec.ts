@@ -116,14 +116,20 @@ for (const n of [16, 25]) {
       ).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".route-possible").first()).toBeAttached();
       await page.getByRole("button", { name: "Ver final" }).click();
-      const bounds = await final.boundingBox();
-      const vb = await viewport.boundingBox();
-      if (!bounds || !vb) throw new Error("Missing bracket bounds");
-      expect(bounds.y).toBeGreaterThanOrEqual(79);
-      expect(bounds.y + bounds.height).toBeLessThan(850);
-      expect(
-        Math.abs(bounds.x + bounds.width / 2 - (vb.x + vb.width / 2)),
-      ).toBeLessThan(2);
+      // Scrolling is smooth unless reduced motion is requested. Re-read both
+      // rectangles until the card reaches its destination before testing wheel
+      // scrolling, which would otherwise interrupt the animation.
+      await expect(async () => {
+        const bounds = await final.boundingBox();
+        const vb = await viewport.boundingBox();
+        if (!bounds || !vb) throw new Error("Missing bracket bounds");
+        expect(bounds.y).toBeGreaterThanOrEqual(79);
+        expect(bounds.y + bounds.height).toBeLessThan(850);
+        expect(
+          Math.abs(bounds.x + bounds.width / 2 - (vb.x + vb.width / 2)),
+        ).toBeLessThan(2);
+        expect(bounds.y + bounds.height / 2).toBeCloseTo((850 - 100) / 2, 0);
+      }).toPass({ timeout: 5000 });
       const pageY = await page.evaluate(() => scrollY);
       await viewport.hover();
       await page.mouse.wheel(0, 130);
