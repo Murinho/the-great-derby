@@ -48,8 +48,25 @@ test("admin uploads and independent TV plays, pauses, resumes, changes and delet
     await page
       .getByRole("button", { name: "Subir canción", exact: true })
       .click();
+    await expect(
+      page.getByText("Canción disponible en TV.", { exact: true }),
+    ).toBeVisible({
+      timeout: 20000,
+    });
     await expect(page.getByText(name, { exact: true })).toBeVisible();
   }
+  // Delay the first upload without replaying WebKit's multipart body via route.fetch.
+  // The request deadline must allow this delay and still send the native FormData.
+  await page.evaluate(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      if (init?.method === "PUT" && String(input).includes("/audio/")) {
+        window.fetch = originalFetch;
+        await new Promise((resolve) => setTimeout(resolve, 16000));
+      }
+      return originalFetch(input, init);
+    };
+  });
   await upload("Primera.wav");
   const context = await browser.newContext({
     viewport: { width: 1920, height: 1080 },

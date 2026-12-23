@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildApp } from "../../apps/server/src/app.js";
@@ -26,7 +26,13 @@ export function registerAudioCases(url: string | undefined) {
     beforeAll(async () => {
       if (!url || !new URL(url).pathname.endsWith("_test"))
         throw new Error("Dedicated *_test required");
-      pool = new pg.Pool({ connectionString: url });
+      // Exercise the same short deadlines used by the production runtime.
+      pool = new pg.Pool({
+        connectionString: url,
+        max: 5,
+        query_timeout: 1000,
+        statement_timeout: 1000,
+      });
       await pool.query(
         "TRUNCATE accounts,participants,editions RESTART IDENTITY CASCADE",
       );
@@ -79,6 +85,7 @@ export function registerAudioCases(url: string | undefined) {
       await app.ready();
     });
     afterAll(async () => {
+      app?.server.closeAllConnections();
       await app?.close();
       await pool?.end();
     });
@@ -194,6 +201,83 @@ export function registerAudioCases(url: string | undefined) {
         (await upload(randomUUID(), bytes, admin, origin, extra)).statusCode,
       ).toBeGreaterThanOrEqual(400);
       expect(await count()).toBe(before);
+    });
+    test("audio persistence can exceed the small-query deadline and restores pool settings", async () => {
+      const trackId = randomUUID();
+      await pool.query(
+        "CREATE FUNCTION audio_delay() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(1.2); RETURN NEW; END $$",
+      );
+      await pool.query(
+        "CREATE TRIGGER audio_delay BEFORE INSERT ON broadcast_tracks FOR EACH ROW EXECUTE FUNCTION audio_delay()",
+      );
+      try {
+        const result = await upload(trackId);
+        expect(result.statusCode, result.body).toBe(200);
+        expect((await upload(trackId)).json()).toEqual(result.json());
+        expect((await pool.query("SHOW statement_timeout")).rows[0]).toEqual({
+          statement_timeout: "1s",
+        });
+        await expect(pool.query("SELECT pg_sleep(1.2)")).rejects.toThrow();
+        await pool.query(
+          "CREATE OR REPLACE FUNCTION audio_delay() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture'; END $$",
+        );
+        const failedId = randomUUID();
+        expect((await upload(failedId)).statusCode).toBe(500);
+        expect((await pool.query("SHOW statement_timeout")).rows[0]).toEqual({
+          statement_timeout: "1s",
+        });
+        expect(
+          (
+            await pool.query("SELECT id FROM broadcast_tracks WHERE id=$1", [
+              failedId,
+            ])
+          ).rowCount,
+        ).toBe(0);
+      } finally {
+        await pool.query(
+          "DROP TRIGGER audio_delay ON broadcast_tracks; DROP FUNCTION audio_delay()",
+        );
+        await pool.query("DELETE FROM broadcast_tracks WHERE id=$1", [trackId]);
+      }
+    });
+    test("real HTTP uploads a maximum-size song and returns exact protected bytes", async () => {
+      const trackId = randomUUID();
+      const content = randomBytes(MAX_BROADCAST_AUDIO_BYTES);
+      bytes.copy(content, 0);
+      const address = await app.listen({ host: "127.0.0.1", port: 0 });
+      const body = new FormData();
+      body.append(
+        "audio",
+        new Blob([content], { type: "audio/mpeg" }),
+        "large.mp3",
+      );
+      try {
+        const response = await fetch(
+          `${address}/api/admin/editions/${id}/audio/${trackId}`,
+          {
+            method: "PUT",
+            headers: { cookie: cookie(admin), origin },
+            body,
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        const result = await response.json();
+        expect(response.status, JSON.stringify(result)).toBe(200);
+        expect(result.bytes).toBe(content.length);
+        const audio = await fetch(
+          `${address}/api/editions/${id}/audio/${trackId}`,
+          {
+            headers: { cookie: cookie(family) },
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        expect(audio.status).toBe(200);
+        expect(Buffer.from(await audio.arrayBuffer()).equals(content)).toBe(
+          true,
+        );
+      } finally {
+        await pool.query("DELETE FROM broadcast_tracks WHERE id=$1", [trackId]);
+      }
     });
     test("concurrent uploads serialize the edition library limit", async () => {
       for (let n = 1; n < 19; n++)

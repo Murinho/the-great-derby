@@ -16,6 +16,7 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
   headers: Record<string, string> = {},
+  timeoutMs = 15_000,
 ): Promise<T> {
   const target = new URL(path, window.location.origin);
   if (!path.startsWith("/") || target.origin !== window.location.origin)
@@ -31,8 +32,8 @@ export async function request<T>(
     redirect: "error",
     cache: "no-store",
     signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
-      : AbortSignal.timeout(15_000),
+      ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+      : AbortSignal.timeout(timeoutMs),
     headers: {
       ...(body === undefined || body instanceof FormData
         ? {}

@@ -46,7 +46,7 @@ a la imagen. `DATABASE_URL`: rol runtime restringido. `MIGRATION_DATABASE_URL`:
 propietario que aplica DDL, separado del runtime. `TEST_DATABASE_URL`: base
 exclusiva terminada en `_test`, descartable. `NODE_ENV`: development/test/production;
 `HOST`: 0.0.0.0; `PORT`: 3000 (configurable). Pool: cinco conexiones; timeouts de
-conexión/statement/query de 1 s y presupuesto readiness de 1.5 s.
+conexión/statement/query de 1 s por defecto y presupuesto readiness de 1.5 s.
 
 Compose persiste desarrollo en volumen `postgres` y mantiene tests en tmpfs en
 puerto 5433. `docker compose down` conserva desarrollo; no usar `down -v` con datos
@@ -217,8 +217,9 @@ nuevas y solo las entrega tras respuesta confirmada; también se puede finalizar
 sin repetir, descartando los secretos anteriores. No se recupera texto plano.
 Si se pierde la pantalla, revisar el directorio antes de crear otra identidad.
 
-El cliente limita cada request a 15 s, rechaza destinos externos y redirects y
-no reintenta mutaciones. La vista privada se limpia al perder/cambiar sesión.
+El cliente limita las peticiones normales a 15 s y las subidas de música a 5 min,
+rechaza destinos externos y redirects y no reintenta mutaciones. La vista privada
+se limpia al perder/cambiar sesión.
 El perfil utiliza una foto opcional por participante o sus iniciales. Véase
 [operación de fotos](docs/runbooks/participant-photos.md) para migración y volumen persistente.
 
