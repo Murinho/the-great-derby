@@ -16,6 +16,8 @@ import {
 import { ParticipantBracket } from "./participant-bracket.js";
 import { ParticipantRoster } from "./participant-roster.js";
 import { LatestRaceWinner } from "./latest-race-winner.js";
+import { ParticipantIcon } from "./participant-art.js";
+import "./participant-profile.css";
 export function Tournament({
   personalSummary,
 }: {
@@ -322,8 +324,10 @@ export function OwnProfile({
         participantId={own.id}
         name={own.displayName}
         photo={own.photo}
+        presentation="participant"
       />
       <form
+        className="participant-profile-form"
         key={own.id}
         onSubmit={(e) => {
           e.preventDefault();
@@ -348,7 +352,10 @@ export function OwnProfile({
           }
         >
           <label>
-            Mi nombre
+            <span className="participant-profile-label">
+              <ParticipantIcon name="profile" />
+              Mi nombre
+            </span>
             <input
               name="ownName"
               defaultValue={own.displayName}
@@ -357,7 +364,10 @@ export function OwnProfile({
             />
           </label>
           <label>
-            Mi apodo
+            <span className="participant-profile-label">
+              <ParticipantIcon name="tag" />
+              Mi apodo
+            </span>
             <input
               name="ownNickname"
               defaultValue={own.nickname ?? ""}
@@ -365,7 +375,10 @@ export function OwnProfile({
             />
           </label>
 
-          <button type="submit">Guardar mi perfil</button>
+          <button type="submit">
+            <ParticipantIcon name="save" />
+            Guardar mi perfil
+          </button>
         </fieldset>
       </form>
       <CommandStatus command={command} />

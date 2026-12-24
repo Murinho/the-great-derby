@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: "tests",
   testMatch: [
     "e2e/participant-navigation.spec.ts",
+    "e2e/participant-profile.spec.ts",
     "e2e/participant-classification.spec.ts",
     "e2e/betting-summary.spec.ts",
     "e2e/participant-design.spec.ts",

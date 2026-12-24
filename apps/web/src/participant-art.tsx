@@ -4,6 +4,10 @@ export type ParticipantIconName =
   | "balance"
   | "leaderboard"
   | "profile"
+  | "image"
+  | "trash"
+  | "tag"
+  | "save"
   | "route"
   | "trophy";
 
@@ -40,6 +44,21 @@ export function ParticipantIcon({ name }: { name: ParticipantIconName }) {
           <circle cx="16" cy="9" r="5" />
           <path d="M5 28v-3a11 11 0 0 1 22 0v3z" />
         </>
+      ) : name === "image" ? (
+        <>
+          <rect x="4" y="4" width="24" height="24" rx="2" />
+          <circle cx="11" cy="11" r="2" />
+          <path d="m6 24 7-8 5 5 4-6 4 6" />
+        </>
+      ) : name === "trash" ? (
+        <path d="M5 8h22M12 8V4h8v4M8 8l1 20h14l1-20" />
+      ) : name === "tag" ? (
+        <>
+          <path d="m4 16 13-13h11v11L15 27Z" />
+          <circle cx="23" cy="8" r="1.5" />
+        </>
+      ) : name === "save" ? (
+        <path d="M5 3h18l5 5v21H4V3ZM10 3v9h12V3M10 29V18h13v11" />
       ) : name === "route" ? (
         <>
           <circle cx="5" cy="25" r="3" />
