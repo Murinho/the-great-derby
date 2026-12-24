@@ -48,7 +48,7 @@ export function ParticipantRoster({
                 {roles && <p className="participant-roster-roles">{roles}</p>}
               </div>
               <div className="participant-roster-rating">
-                <span>Elo</span>
+                <span>Habilidad</span>
                 <strong>{rosterRating(p.rating)}</strong>
               </div>
             </li>

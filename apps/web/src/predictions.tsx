@@ -109,7 +109,7 @@ function Competitors({
           <>
             <ParticipantPhoto photo={p.photo} name={p.displayName} />
             <strong>{p.displayName}</strong>
-            <span>Elo: {compactRating(p.rating)}</span>
+            <span>Habilidad: {compactRating(p.rating)}</span>
             <span>
               {probability
                 ? `${((BigInt(probability.replace(".", "")) * 10000n) / 10n ** 30n).toString().padStart(3, "0").replace(/(..)$/, ".$1")}% de ganar`

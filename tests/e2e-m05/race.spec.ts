@@ -295,7 +295,7 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await page.unroute("**/matches/*/settle");
     await expect(page.locator(".race-result")).toContainText("Último ganador");
     await expect(page.locator(".latest-winner-elo-rating")).toHaveText(
-      "1516 ELO",
+      "1516 Habilidad",
     );
     await shot("admin-settled");
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();

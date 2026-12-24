@@ -219,7 +219,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       people.find((p) => p.id === winner).defaultDisplayName,
     );
     await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
-      "1516 ELO",
+      "1516 Habilidad",
     );
     await page.goto(`/admin?edition=${id}&view=recovery`);
     await page
@@ -280,7 +280,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       people.find((p) => p.id === opponent).defaultDisplayName,
     );
     await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
-      "1516 ELO",
+      "1516 Habilidad",
     );
     // A failed fresh diagnostic stays visibly failed; close rechecks under lock.
     const pool = new pg.Pool({
