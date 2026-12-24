@@ -138,7 +138,7 @@ export function BettingSummary({
           <div className="betting-net">
             <strong>
               {net !== null &&
-                `${net > 0n ? "+" : net < 0n ? "−" : ""}${coins(net < 0n ? -net : net)} DC`}
+                `${net > 0n ? "+" : net < 0n ? "−" : ""}${coins(net < 0n ? -net : net)}`}
             </strong>
             <span>{outcome === "won" ? "Ganancia neta" : "Pérdida neta"}</span>
           </div>
@@ -165,14 +165,14 @@ export function BettingSummary({
         {bet && (
           <>
             <dl className="betting-details betting-finances">
-              <Detail label="Apostaste">{coins(bet.amount)} DC</Detail>
+              <Detail label="Apostaste">{coins(bet.amount)}</Detail>
               <Detail label={refund ? "Devuelto" : "Recibiste"}>
-                {coins(bet.payout ?? "0")} DC
+                {coins(bet.payout ?? "0")}
               </Detail>
             </dl>
             {outcome === "won" && (
               <p className="betting-includes">
-                Incluye tus {coins(bet.amount)} DC apostados.
+                Incluye tus {coins(bet.amount)} apostados.
               </p>
             )}
           </>

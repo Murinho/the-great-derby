@@ -101,11 +101,11 @@ for (const factor of [1, 2, 3] as const) {
       player.displayName,
     );
     await expect(card.locator(".confirmed-prediction-stake dd")).toHaveText(
-      "301 DC",
+      "$301",
     );
     // Floor once after applying the power to net gain; the stake is included.
     await expect(card.locator(".confirmed-prediction-return dd")).toHaveText(
-      `${["653", "1,005", "1,357"][factor - 1]} DC`,
+      `$${["653", "1,005", "1,357"][factor - 1]}`,
     );
     if (factor === 1) await expect(card.locator(".power-badge")).toHaveCount(0);
     else

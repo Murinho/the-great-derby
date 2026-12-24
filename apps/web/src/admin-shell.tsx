@@ -164,7 +164,7 @@ function AdminShell({
         <nav aria-label="Administración">{navigation}</nav>
         <div className="sidebar-bottom">
           <a href="/">Vista de participantes ↗</a>
-          <small>Derby Coins son puntos ficticios.</small>
+          <small>Los saldos en $ son puntos ficticios.</small>
         </div>
       </div>
       <div className="admin-body">

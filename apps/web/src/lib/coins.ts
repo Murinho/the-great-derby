@@ -1,3 +1,4 @@
 export function coins(value: string | bigint) {
-  return BigInt(value).toLocaleString("es-MX");
+  const amount = BigInt(value);
+  return `${amount < 0n ? "-" : ""}$${(amount < 0n ? -amount : amount).toLocaleString("es-MX")}`;
 }

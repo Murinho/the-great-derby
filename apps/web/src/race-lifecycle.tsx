@@ -14,6 +14,7 @@ import { latestFinalizedRace } from "./lib/race-result.js";
 import type { EditionCommandController } from "./lib/tournament.js";
 import "./race-lifecycle.css";
 import { useServerNow } from "./lib/clock.js";
+import { coins } from "./lib/coins.js";
 
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
 const reasons: Record<string, string> = {
@@ -577,7 +578,7 @@ export function Standings({ state }: { state: EditionSnapshot }) {
             <li key={p.participantId}>
               <b>{p.rank}</b>
               <span>{p.displayName}</span>
-              <strong>{BigInt(p.wealth).toLocaleString("es-MX")} DC</strong>
+              <strong>{coins(p.wealth)}</strong>
             </li>
           ))}
         </ol>

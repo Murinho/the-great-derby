@@ -205,7 +205,7 @@ test("M07 independent admin, two participants and restricted TV: attempts, recov
     if (!p) throw new Error("fixture");
     const form = p.locator(".prediction-form");
     await expect(form).toBeVisible();
-    const input = form.getByLabel("Cantidad (DC)", { exact: true });
+    const input = form.getByLabel("Cantidad ($)", { exact: true });
     await input.fill("73");
     await playerContexts[0]?.setOffline(true);
     await p.evaluate(() => window.dispatchEvent(new Event("offline")));

@@ -116,7 +116,7 @@ test("waiting card uses a static normal state and opens the existing betting for
   f.match.status = "betting_open";
   await f.refresh();
   await expect(waiting).toHaveCount(0);
-  await expect(page.getByLabel("Cantidad (DC)", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Cantidad ($)", { exact: true })).toBeVisible();
 });
 
 test("shared summary renders authoritative finances, power, refund and no-bet variants without overflow", async ({
@@ -129,11 +129,11 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
     name: "Resumen de la carrera anterior",
   });
   const net = card.locator(".betting-net strong");
-  await expect(net).toHaveText("+200 DC");
+  await expect(net).toHaveText("+$200");
   await expect(card.locator(".betting-finances")).toHaveText(
-    "Apostaste200 DCRecibiste400 DC",
+    "Apostaste$200Recibiste$400",
   );
-  await expect(card).toContainText("Incluye tus 200 DC apostados.");
+  await expect(card).toContainText("Incluye tus $200 apostados.");
   await expect(card).toContainText("Carrera 1 · Resultado confirmado");
   await expect(card).not.toContainText("407");
   await expect(card.locator(".power-badge")).toHaveCount(0);
@@ -144,16 +144,16 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
   f.bet.powerFactor = 3;
   f.bet.payout = "800";
   await f.refresh();
-  await expect(net).toHaveText("+600 DC");
+  await expect(net).toHaveText("+$600");
   await expect(card.locator(".power-badge")).toHaveText("×3");
   await expect(card.locator(".betting-finances")).toContainText(
-    "Recibiste800 DC",
+    "Recibiste$800",
   );
   f.bet.status = "lost";
   f.bet.selectedParticipantId = f.result.profileB.id;
   f.bet.payout = "0";
   await f.refresh();
-  await expect(net).toHaveText("−200 DC");
+  await expect(net).toHaveText("−$200");
   await expect(card.locator(".betting-outcome")).toHaveText("Sin acierto");
   await page.screenshot({
     path: info.outputPath("lost-390.png"),
@@ -164,7 +164,7 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
   await f.refresh();
   await expect(card.locator(".betting-outcome")).toHaveText("Reembolsada");
   await expect(net).toHaveCount(0);
-  await expect(card).toContainText("Devuelto200 DC");
+  await expect(card).toContainText("Devuelto$200");
   f.person.betHistory = [];
   await f.refresh();
   await expect(card.locator(".betting-outcome")).toHaveText("Sin apuesta");
@@ -172,7 +172,7 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
   await expect(
     card.locator(".betting-finances, .power-badge, .betting-net"),
   ).toHaveCount(0);
-  await expect(card).not.toContainText("DC");
+  await expect(card).not.toContainText(/\bDC\b|\$/);
   await page.screenshot({
     path: info.outputPath("no-bet-390.png"),
     fullPage: true,
@@ -183,7 +183,7 @@ test("shared summary renders authoritative finances, power, refund and no-bet va
   f.bet.amount = "200";
   f.bet.payout = "200";
   await f.refresh();
-  await expect(net).toHaveText("0 DC");
+  await expect(net).toHaveText("$0");
   f.bet.amount = `1${"0".repeat(100)}`;
   f.bet.payout = `2${"0".repeat(100)}`;
   f.result.profileA.displayName = "NombreDeEnsayoSinEspacios".repeat(3);
@@ -253,7 +253,7 @@ for (const outcome of ["won", "lost", "voided", "no-bet"] as const) {
     f.state.currentMatch = f.next;
     await f.refresh();
 
-    const amount = page.getByLabel("Cantidad (DC)", { exact: true });
+    const amount = page.getByLabel("Cantidad ($)", { exact: true });
     const previous = page.locator(
       ".betting-summary, .betting-wait-strip, .betting-waiting",
     );
@@ -295,7 +295,7 @@ test("SSE preparation, opening, closing, replacement, reload, rollback and tourn
     await expect(page.locator(".betting-wait-strip")).toHaveCount(0);
     if (status === "betting_open")
       await expect(
-        page.getByLabel("Cantidad (DC)", { exact: true }),
+        page.getByLabel("Cantidad ($)", { exact: true }),
       ).toBeVisible();
     else
       await expect(
@@ -385,7 +385,7 @@ test("split snapshot refresh preserves the existing betting draft", async ({
   f.state.currentMatch = f.match;
   f.person.betHistory = [];
   await f.open();
-  const amount = page.getByLabel("Cantidad (DC)", { exact: true });
+  const amount = page.getByLabel("Cantidad ($)", { exact: true });
   await amount.fill("123");
   await f.refresh(false);
   await expect(
@@ -436,7 +436,7 @@ test("official void, rescheduling and later forfeit retain a neutral refund", as
   await f.refresh();
   await expect(card).toContainText("Carrera 2");
   await expect(card.locator(".betting-outcome")).toHaveText("Reembolsada");
-  await expect(card).toContainText("Devuelto200 DC");
+  await expect(card).toContainText("Devuelto$200");
   await expect(card).not.toContainText(/Sin acierto|Pérdida neta|Sin apuesta/);
   f.state.edition.status = "completed";
   await f.refresh();

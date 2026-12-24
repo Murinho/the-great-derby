@@ -35,7 +35,7 @@ test.each(["won", "lost", "voided"] as const)(
     // The badge follows the stored outcome, including the zero-profit boundary.
     bet.payout = bet.amount;
     expect(bettingView(state, person)).toMatchObject({ outcome: status });
-    expect(coins(predictionNet(bet) ?? 0n)).toBe("0");
+    expect(coins(predictionNet(bet) ?? 0n)).toBe("$0");
   },
 );
 

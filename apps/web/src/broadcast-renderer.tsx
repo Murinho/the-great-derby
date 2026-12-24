@@ -6,6 +6,7 @@ import type {
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { BroadcastPortrait, DerbyCrest, Trophy } from "./broadcast-art.js";
 import { TVBracket } from "./tv-bracket.js";
+import { coins } from "./lib/coins.js";
 import {
   presentationPhase,
   tvWealth,
@@ -30,17 +31,16 @@ export const sceneLabels: Record<BroadcastScene, string> = {
   repeat: "La carrera se repite",
   victory: "Victoria confirmada",
   upset: "Victoria sorpresa",
-  leaderboard: "Clasificación DC",
+  leaderboard: "Clasificación por saldo",
   grand_final: "Gran final",
   race_champion: "Campeón del Derby",
-  coin_champion: "Campeón Derby Coins",
+  coin_champion: "Campeón por saldo",
   awards: "Dos campeonatos · Una gran noche",
   closing: "¡Gracias por correr juntos!",
   intermission: "En breve",
   correction: "Resultado en revisión",
 };
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
-const amount = (v: string) => BigInt(v).toLocaleString("es-MX");
 function odds(v: string) {
   return `${v.slice(0, -2) || "0"}.${v.slice(-2)}×`;
 }
@@ -150,13 +150,12 @@ function TVLeaderboard({
                 )}
                 <b>{row.displayName}</b>
               </span>
-              <b className="tv-coins" title={`${amount(row.wealth)} DC`}>
+              <b className="tv-coins" title={coins(row.wealth)}>
                 {tvWealth(
                   animate && elapsed < 500
                     ? (before?.wealth ?? row.wealth)
                     : row.wealth,
-                )}{" "}
-                <small>DC</small>
+                )}
               </b>
               <span
                 className="tv-rank-change"
@@ -230,7 +229,7 @@ function TVAwards({
             </p>
           </>
         )}
-        <p>Campeonato del Derby · Derby Coins</p>
+        <p>Campeonato del Derby · Campeonato por saldo</p>
       </div>
     );
   }
@@ -240,9 +239,7 @@ function TVAwards({
         <div className="tv-award" key={title}>
           <Trophy coins={title === "coins"} />
           <h2>
-            {title === "race"
-              ? "Campeonato del Derby"
-              : "Campeonato Derby Coins"}
+            {title === "race" ? "Campeonato del Derby" : "Campeonato por saldo"}
           </h2>
           <div className="tv-champions">
             {(title === "race" ? [c.raceChampionId] : coinIds)
@@ -262,11 +259,10 @@ function TVAwards({
                   </p>
                   {title === "coins" && (
                     <b>
-                      {amount(
+                      {coins(
                         state.ranking.find((r) => r.participantId === p.id)
                           ?.wealth ?? "0",
-                      )}{" "}
-                      DC
+                      )}
                     </b>
                   )}
                 </div>
@@ -540,7 +536,7 @@ export function BroadcastRenderer({
             </>
           ) : scene === "leaderboard" ? (
             <>
-              <h2 className="tv-title">Clasificación DC</h2>
+              <h2 className="tv-title">Clasificación por saldo</h2>
               <TVLeaderboard
                 key={presentationKey}
                 state={state}

@@ -32,7 +32,9 @@ createRoot(root).render(
           </Routes>
         </Suspense>
       </main>
-      <footer>Derby Coins: puntos ficticios sin valor monetario.</footer>
+      <footer>
+        Los importes en $ son puntos ficticios sin valor monetario.
+      </footer>
     </BrowserRouter>
   </QueryClientProvider>,
 );

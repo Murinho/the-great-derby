@@ -212,10 +212,16 @@ test("M03 setup → roster → preview/confirm → explicit start, refresh and p
   await expect(page.getByText(/Inscripciones congeladas:/)).toBeVisible();
   await adminView(page, "Datos");
   await expect(page.getByLabel("Título del torneo")).toBeDisabled();
-  await adminView(page, "Resumen");
   await expect(
-    page.locator("ol li").filter({ hasText: /1000 DC/ }),
-  ).toHaveCount(6);
+    page.getByText("$1,000 · una sola vez al iniciar", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".admin-content")).not.toContainText(
+    /\bDC\b|Derby [Cc]oins/,
+  );
+  await adminView(page, "Resumen");
+  await expect(page.locator("ol li").filter({ hasText: /\$1000/ })).toHaveCount(
+    6,
+  );
   const blockedCreation = await page.request.post("/api/admin/editions", {
     headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() },
     data: { year: 2052, title: "Segunda edición de ensayo" },
