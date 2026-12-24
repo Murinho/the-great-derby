@@ -58,3 +58,26 @@ con backend ni Docker: este cambio solo presenta los contratos existentes, sin
 escrituras ni modificaciones de servidor/dominio. Las pruebas de navegador usan
 fixtures aisladas; queda pendiente la comprobación manual de gestos diagonales en
 un teléfono físico y de otros motores de navegador. No se desplegó ni modificó Notion.
+
+## Refinamiento de carreras finalizadas y recorrido
+
+Las carreras `settled` y `locked` usan una superficie gris suave, texto atenuado y
+ganador menos saturado. Conservan nombres nítidos, estado «Finalizada», check de
+ganador, interacción y geometría. Los demás estados y los pases directos mantienen
+su presentación. El estilo se deriva del estado de cada snapshot, por lo que una
+corrección restaura inmediatamente la apariencia correspondiente.
+
+«Mi recorrido» marca las tarjetas con borde borgoña de 3 px y halo discreto, incluso
+si ya finalizaron. Las conexiones y la leyenda usan el mismo borgoña, con trazo de
+3.5 px y distinción continua/discontinua vigente. El botón activo también refleja
+ese color. Borde y padding se compensan para conservar el espacio del contenido.
+
+Verificación del refinamiento: `pnpm build`, `pnpm lint`, `pnpm format:check`,
+`pnpm typecheck` y `pnpm test` correctos (216 pruebas). Los 10 escenarios de
+`playwright.participant-bracket.config.ts` pasan a 320/375/390/430/1200 px, incluyendo
+resultados en vivo, corrección, detalle, teclado y geometría estable. Capturas
+inspeccionadas de [recorrido pendiente a 390 px](../evidence/participant-bracket/16-390-burgundy-route.png),
+[finalizadas a 390 px](../evidence/participant-bracket/16-390-completed-muted.png) y
+[finalizadas a 1200 px](../evidence/participant-bracket/16-1200-completed-muted.png).
+Contraste calculado: nombres 5.19:1, estado 4.70:1 y nombres del ganador 4.69:1.
+Se mantienen las limitaciones de verificación indicadas arriba.

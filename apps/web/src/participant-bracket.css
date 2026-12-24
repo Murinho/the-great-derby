@@ -78,6 +78,8 @@
   border-color: var(--participant-forest);
 }
 .participant-bracket-controls button[aria-pressed="true"] {
+  background: var(--participant-burgundy);
+  border-color: var(--participant-burgundy);
   box-shadow: inset 0 0 0 2px var(--participant-card);
 }
 .participant-bracket-hint {
@@ -128,8 +130,9 @@
 }
 .participant-bracket-connectors .route-confirmed,
 .participant-bracket-connectors .route-possible {
-  stroke: var(--participant-gold-ink);
-  stroke-width: 2.5;
+  stroke: var(--participant-burgundy);
+  stroke-width: 3.5;
+  stroke-linecap: round;
 }
 .participant-bracket-connectors .route-possible {
   stroke-dasharray: 6 5;
@@ -164,10 +167,6 @@
   overflow: hidden;
   box-shadow: var(--participant-shadow);
   font-family: var(--participant-sans);
-}
-.participant-tree-card.route-card {
-  border: 2px solid var(--participant-gold-ink);
-  padding: 3px;
 }
 .participant-tree-ribbon {
   display: flex;
@@ -223,6 +222,26 @@
   box-shadow:
     0 0 0 3px #ae8d4a22,
     0 6px 20px #ae8d4a25;
+}
+.participant-tree-card:is(
+  [data-race-status="settled"],
+  [data-race-status="locked"]
+) {
+  --tree-border: #bfc1b8;
+  --participant-text: #5f645e;
+  --participant-muted: #656b63;
+  --participant-border: #d2d4cb;
+  --participant-sage: #e0e4d9;
+  --participant-positive: #59685d;
+  background: #eeeee8;
+  border-color: var(--tree-border);
+  box-shadow: none;
+}
+.participant-tree-card.route-card {
+  border: 3px solid var(--participant-burgundy);
+  padding: 2px;
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--participant-burgundy) 18%, transparent);
 }
 .participant-final-honor {
   display: flex;
@@ -298,8 +317,8 @@
   border-left: 1px solid var(--participant-border);
 }
 .participant-legend-line {
-  height: 2px;
-  background: var(--tree-ink);
+  height: 3px;
+  background: var(--participant-burgundy);
 }
 .participant-bracket-legend p {
   position: relative;
