@@ -884,7 +884,11 @@ body:has(.tv-output) > #root > main {
   outline-offset: 0.15cqw;
 }
 .tv-tree-card.completed {
-  border-color: #728c59;
+  --tv-tree-muted-accent: #59685d;
+  border-color: #bfc1b8;
+  background: #eeeee8;
+  color: #5f645e;
+  box-shadow: none;
 }
 .tv-tree-ribbon {
   box-sizing: border-box;
@@ -895,7 +899,7 @@ body:has(.tv-output) > #root > main {
   margin: 0;
   padding: 0.2cqw 0.3cqw;
   color: var(--color-derby-warm-cream);
-  background: var(--color-derby-burgundy);
+  background: var(--tv-tree-muted-accent, var(--color-derby-burgundy));
   font:
     700 1.1cqw "Broadcast Cinzel",
     Georgia,
@@ -936,7 +940,7 @@ body:has(.tv-output) > #root > main {
   overflow-wrap: anywhere;
 }
 .tv-tree-entrant span {
-  color: #345d32;
+  color: var(--tv-tree-muted-accent, #345d32);
   font-weight: 700;
 }
 .tv-tree-entrant small {

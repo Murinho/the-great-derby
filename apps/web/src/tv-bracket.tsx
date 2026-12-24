@@ -74,7 +74,7 @@ export const TVBracket = memo(function TVBracket({
                 key={node.key}
                 data-race-id={m?.id}
                 data-bye={m ? undefined : node.participantId}
-                className={`tv-tree-card ${final ? "tv-tree-final" : ""} ${!m ? "tv-tree-bye" : ""} ${m?.result?.revisionId ? "completed" : ""} ${m && state.currentMatch?.id === m.id ? "active" : ""}`}
+                className={`tv-tree-card ${final ? "tv-tree-final" : ""} ${!m ? "tv-tree-bye" : ""} ${m?.status === "settled" || m?.status === "locked" ? "completed" : ""} ${m && state.currentMatch?.id === m.id ? "active" : ""}`}
                 style={{
                   left: `${node.x}%`,
                   top: `${(node.y / layout.height) * 100}%`,
