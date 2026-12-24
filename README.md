@@ -437,3 +437,7 @@ aplicarla con el migrador antes de usar el runtime actualizado.
 La selección, reproducción, pausa y volumen de música de TV se controlan desde
 **Transmisión**. En TV permanece solo **Pantalla completa**. Aplicar las
 migraciones 0005–0007 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).
+
+**Iniciar cuenta regresiva** en Control de carrera reproduce el sonido de salida
+proporcionado por el organizador en el dispositivo del admin, desde el mismo clic.
+[Funcionamiento, tiempos y verificación](docs/runbooks/race-countdown-audio.md).
