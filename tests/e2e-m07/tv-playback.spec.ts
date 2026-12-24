@@ -3,8 +3,8 @@ import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { BroadcastSnapshot } from "../../packages/contracts/src/tournament.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
-function victoryBroadcast(count = 25) {
-  const snapshot = bracketBroadcast(count, true);
+function victoryBroadcast() {
+  const snapshot = bracketBroadcast(25, true);
   const state = snapshot.currentCompetitionState;
   const match = state.tournament.rounds[0]?.matches[0];
   if (!match?.result) throw new Error("Missing fixture result");
@@ -328,7 +328,9 @@ for (const count of [13, 25]) {
           },
         }),
       );
-      await mockTVAudio(page);
+      await page.route("**/api/editions/*/audio", (r) =>
+        r.fulfill({ json: [] }),
+      );
       await page.route("**/api/editions/1/broadcast", (r) =>
         r.fulfill({ json: snapshot }),
       );
