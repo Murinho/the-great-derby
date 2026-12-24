@@ -359,5 +359,229 @@ export function registerAudioCases(url: string | undefined) {
       ).toBe(404);
       expect((await upload()).statusCode).toBe(200);
     });
+
+    const playback = (token = admin, target = id) =>
+      app.inject({
+        url: `/api/editions/${target}/audio/playback`,
+        headers: { cookie: cookie(token) },
+      });
+    const control = (
+      payload: Record<string, unknown>,
+      token = admin,
+      requestOrigin = origin,
+    ) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/admin/editions/${id}/audio/playback`,
+        headers: { cookie: cookie(token), origin: requestOrigin },
+        payload,
+      });
+    const activeTrack = async () =>
+      (
+        await pool.query(
+          "SELECT id FROM broadcast_tracks WHERE edition_id=$1 AND deleted_at IS NULL ORDER BY id LIMIT 1",
+          [id],
+        )
+      ).rows[0].id as string;
+
+    test("remote selection, play, pause, resume and volume persist without changing competition", async () => {
+      const competition = (
+        await pool.query("SELECT state_version FROM editions WHERE id=$1", [id])
+      ).rows[0];
+      let state = (await playback()).json();
+      expect(state).toMatchObject({
+        version: "0",
+        trackId: null,
+        playing: false,
+        volume: 35,
+        transportVersion: expect.any(String),
+      });
+      expect(
+        (await control({ command: "play", expectedVersion: state.version }))
+          .statusCode,
+      ).toBe(409);
+      const trackId = await activeTrack();
+      const selected = await control({
+        command: "select",
+        trackId,
+        expectedVersion: state.version,
+      });
+      expect(selected.statusCode, selected.body).toBe(200);
+      state = selected.json();
+      const playing = await control({
+        command: "play",
+        expectedVersion: state.version,
+      });
+      expect(playing.statusCode, playing.body).toBe(200);
+      state = playing.json();
+      expect(state).toMatchObject({
+        trackId,
+        playing: true,
+        transportVersion: expect.any(String),
+      });
+      const transportVersion = state.transportVersion;
+      const volume = await control({
+        command: "volume",
+        volume: 0,
+        expectedVersion: state.version,
+      });
+      expect(volume.statusCode, volume.body).toBe(200);
+      state = volume.json();
+      expect(state).toMatchObject({
+        playing: true,
+        volume: 0,
+        transportVersion,
+      });
+      const paused = await control({
+        command: "pause",
+        expectedVersion: state.version,
+      });
+      expect(paused.statusCode, paused.body).toBe(200);
+      state = paused.json();
+      expect(state.playing).toBe(false);
+      expect(BigInt(state.transportVersion)).toBeGreaterThan(
+        BigInt(transportVersion),
+      );
+      state = (
+        await control({
+          command: "volume",
+          volume: 100,
+          expectedVersion: state.version,
+        })
+      ).json();
+      state = (
+        await control({ command: "play", expectedVersion: state.version })
+      ).json();
+      expect(state).toMatchObject({
+        playing: true,
+        volume: 100,
+      });
+      expect((await playback(family)).json()).toMatchObject({
+        ...state,
+        serverTime: expect.any(String),
+      });
+      expect(
+        (
+          await pool.query("SELECT state_version FROM editions WHERE id=$1", [
+            id,
+          ])
+        ).rows[0],
+      ).toEqual(competition);
+      // Repeat play is a new transport order; natural completion needs no TV write.
+      state = (
+        await control({ command: "play", expectedVersion: state.version })
+      ).json();
+      expect(BigInt(state.transportVersion)).toBeGreaterThan(
+        BigInt(transportVersion),
+      );
+    });
+    test("concurrent consoles and delayed retries cannot overwrite newer audio commands; versions remain exact", async () => {
+      await pool.query(
+        "UPDATE broadcast_audio_playback SET version=9007199254740993 WHERE edition_id=$1",
+        [id],
+      );
+      const previous = (await playback()).json();
+      expect(previous.version).toBe("9007199254740993");
+      const commands = [0, 100].map((volume) => ({
+        command: "volume",
+        volume,
+        expectedVersion: previous.version,
+      }));
+      const results = await Promise.all(
+        commands.map((input) => control(input)),
+      );
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      const current = (await playback()).json();
+      expect(current.version).toBe("9007199254740994");
+      for (const input of commands)
+        expect((await control(input)).statusCode).toBe(409);
+      expect((await playback()).json()).toMatchObject({
+        ...current,
+        serverTime: expect.any(String),
+      });
+    });
+    test("audio control enforces authorization, edition scope, origin and validated values", async () => {
+      const previous = (await playback()).json();
+      const input = { command: "pause", expectedVersion: previous.version };
+      expect(
+        (await app.inject(`/api/editions/${id}/audio/playback`)).statusCode,
+      ).toBe(401);
+      expect((await playback(other)).statusCode).toBe(404);
+      expect((await control(input, family)).statusCode).toBe(403);
+      expect(
+        (await control(input, admin, "https://foreign.test")).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await control({
+            command: "select",
+            trackId: randomUUID(),
+            expectedVersion: previous.version,
+          })
+        ).statusCode,
+      ).toBe(404);
+      const foreignId = randomUUID();
+      await pool.query(
+        "INSERT INTO broadcast_tracks(edition_id,id,uploaded_by,title,mime_type,content,fingerprint) SELECT e.id,$1,a.id,'Foreign fixture','audio/mpeg',$2,$3 FROM editions e CROSS JOIN accounts a WHERE e.id<>$4 AND a.role='admin' LIMIT 1",
+        [foreignId, bytes, Buffer.alloc(32), id],
+      );
+      expect(
+        (
+          await control({
+            command: "select",
+            trackId: foreignId,
+            expectedVersion: previous.version,
+          })
+        ).statusCode,
+      ).toBe(404);
+      for (const volume of [-1, 101, 0.5, "50"]) {
+        expect(
+          (
+            await control({
+              command: "volume",
+              volume,
+              expectedVersion: previous.version,
+            })
+          ).statusCode,
+        ).toBe(400);
+      }
+      expect(
+        (await control({ command: "pause", expectedVersion: 1 })).statusCode,
+      ).toBe(400);
+      expect((await playback()).json()).toMatchObject({
+        ...previous,
+        serverTime: expect.any(String),
+      });
+    });
+    test("deleting the selected song clears playback atomically and invalidates in-flight controls", async () => {
+      const previous = (await playback()).json();
+      const result = await app.inject({
+        method: "DELETE",
+        url: `/api/admin/editions/${id}/audio/${previous.trackId}`,
+        headers: { cookie: cookie(admin), origin },
+      });
+      expect(result.statusCode).toBe(204);
+      const current = (await playback(family)).json();
+      expect(current).toMatchObject({
+        trackId: null,
+        playing: false,
+        transportVersion: expect.any(String),
+        volume: previous.volume,
+      });
+      expect(BigInt(current.version)).toBe(BigInt(previous.version) + 1n);
+      expect(
+        (await control({ command: "play", expectedVersion: previous.version }))
+          .statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await control({
+            command: "select",
+            trackId: previous.trackId,
+            expectedVersion: current.version,
+          })
+        ).statusCode,
+      ).toBe(404);
+    });
   });
 }

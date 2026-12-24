@@ -1,4 +1,4 @@
-import { ProfileInput } from "@derby/contracts/auth";
+import { AccessCode, ProfileInput } from "@derby/contracts/auth";
 import type pg from "pg";
 import {
   accessCodeDigest,
@@ -6,8 +6,13 @@ import {
   generateAccessCode,
   generateStrongCredential,
 } from "./credentials.js";
-import { audit, transaction } from "./persistence.js";
-import type { AuthSettings } from "./security.js";
+import {
+  type AccountRow,
+  audit,
+  authorizeLocked,
+  transaction,
+} from "./persistence.js";
+import { AuthError, type AuthSettings } from "./security.js";
 
 export async function bootstrapAdmin(
   pool: pg.Pool,
@@ -55,4 +60,55 @@ export async function revokeFamilySessions(pool: pg.Pool) {
   await pool.query(
     "UPDATE sessions SET revoked_at=now() WHERE kind='family_viewer' AND revoked_at IS NULL",
   );
+}
+
+/** Trusted maintenance only; no public role-management endpoint. */
+export async function promoteAdmin(
+  pool: pg.Pool,
+  settings: AuthSettings,
+  actorToken: string,
+  targetAccountId: number,
+  targetAccessCode: string,
+) {
+  const digest = accessCodeDigest(
+    AccessCode.parse(targetAccessCode),
+    settings.hmacKey,
+  );
+  const pin = generateStrongCredential();
+  const hash = await new CredentialHasher(settings.pepper).hash(pin);
+  await transaction(pool, async (c) => {
+    const { account: actor } = await authorizeLocked(
+      c,
+      actorToken,
+      [targetAccountId],
+      true,
+    );
+    const target = (
+      await c.query<AccountRow>("SELECT * FROM accounts WHERE id=$1", [
+        targetAccountId,
+      ])
+    ).rows[0];
+    if (!target?.access_code_digest.equals(digest))
+      throw new AuthError(404, "RESOURCE_NOT_FOUND");
+    // A retry must never rotate a credential for an already-promoted account.
+    if (target.role !== "player" || target.disabled_at)
+      throw new AuthError(409, "ACCOUNT_NOT_PROMOTABLE");
+    await c.query(
+      "UPDATE accounts SET role='admin',pin_hash=$2,credential_version=credential_version+1,failed_login_attempts=0,locked_until=NULL,updated_at=now() WHERE id=$1",
+      [targetAccountId, hash],
+    );
+    await c.query(
+      "UPDATE sessions SET revoked_at=now() WHERE account_id=$1 AND revoked_at IS NULL",
+      [targetAccountId],
+    );
+    await audit(
+      c,
+      actor?.id ?? null,
+      "account.promoted_to_admin",
+      targetAccountId,
+    );
+  });
+  // The participant, enrollments and all competitive data remain untouched.
+  // Do not deliver the credential before the transaction's COMMIT succeeds.
+  return { accessCode: targetAccessCode, pin };
 }

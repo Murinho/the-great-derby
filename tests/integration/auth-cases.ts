@@ -17,6 +17,7 @@ import {
 } from "../../apps/server/src/auth/credentials.js";
 import {
   bootstrapAdmin,
+  promoteAdmin,
   revokeFamilySessions,
 } from "../../apps/server/src/auth/maintenance.js";
 import {
@@ -261,6 +262,267 @@ export function registerAuthCases(url: string | undefined) {
       if (failed?.status !== "rejected") throw new Error("Missing rejection");
       expect(failed.reason).toMatchObject({ code: "SESSION_REVOKED" });
     });
+    test("admin promotion preserves the participant and enrollment, rotates credentials and grants global access", async () => {
+      const a = await admin("Admin A");
+      const p = await player(a.token);
+      const edition = (
+        await pool.query(
+          "INSERT INTO editions(year,title,rules_version) VALUES(2099,'Ficción promoción','1') RETURNING id",
+        )
+      ).rows[0].id;
+      await pool.query(
+        "INSERT INTO edition_participants(edition_id,participant_id,display_name,character,can_bet) VALUES($1,$2,'Ficción histórica',$3,true)",
+        [edition, p.id, LEGACY_DRAWING],
+      );
+      await pool.query(
+        "INSERT INTO wallets(edition_id,participant_id,available_balance,committed_balance,initialized_at) VALUES($1,$2,0,0,now())",
+        [edition, p.id],
+      );
+      const before = (
+        await pool.query(
+          "SELECT * FROM edition_participants WHERE participant_id=$1",
+          [p.id],
+        )
+      ).rows;
+      const walletBefore = (
+        await pool.query("SELECT * FROM wallets WHERE participant_id=$1", [
+          p.id,
+        ])
+      ).rows;
+      const promoted = await promoteAdmin(
+        pool,
+        settings,
+        a.token,
+        p.accountId,
+        p.accessCode,
+      );
+      expect(promoted.accessCode).toBe(p.accessCode);
+      expect(promoted.pin.length).toBeGreaterThanOrEqual(20);
+      await expect(service.session(p.token)).rejects.toMatchObject({
+        code: "SESSION_REVOKED",
+      });
+      await expect(
+        service.login(p.accessCode, p.pin, "old-pin"),
+      ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
+      const login = await service.login(
+        promoted.accessCode,
+        promoted.pin,
+        "promoted-admin",
+      );
+      expect(login.dto).toMatchObject({
+        kind: "account",
+        role: "admin",
+        participantId: p.id,
+      });
+      await transaction(pool, async (c) => {
+        await authorizeInEditionLocked(c, login.token, edition, "participant");
+        const otherEdition = (
+          await c.query(
+            "INSERT INTO editions(year,title,rules_version) VALUES(2098,'Otra edición','1') RETURNING id",
+          )
+        ).rows[0].id;
+        await authorizeInEditionLocked(c, login.token, otherEdition, "admin");
+      });
+      expect(
+        (
+          await pool.query(
+            "SELECT * FROM edition_participants WHERE participant_id=$1",
+            [p.id],
+          )
+        ).rows,
+      ).toEqual(before);
+      expect(
+        (
+          await pool.query("SELECT * FROM wallets WHERE participant_id=$1", [
+            p.id,
+          ])
+        ).rows,
+      ).toEqual(walletBefore);
+      expect(
+        (await pool.query("SELECT count(*)::int n FROM participants")).rows[0]
+          .n,
+      ).toBe(2);
+      const audit = (
+        await pool.query(
+          "SELECT actor_account_id,target_id,metadata FROM audit_logs WHERE action='account.promoted_to_admin'",
+        )
+      ).rows;
+      expect(audit).toEqual([
+        {
+          actor_account_id: a.dto.kind === "account" ? a.dto.accountId : 0,
+          target_id: p.accountId,
+          metadata: {},
+        },
+      ]);
+      expect(JSON.stringify(audit)).not.toContain(promoted.pin);
+      await expect(service.session(a.token)).resolves.toMatchObject({
+        role: "admin",
+      });
+    });
+    test("admin promotion rejects non-admin, disabled targets, mismatched code and repeated promotion", async () => {
+      const a = await admin();
+      const p = await player(a.token);
+      await expect(
+        promoteAdmin(pool, settings, p.token, p.accountId, p.accessCode),
+      ).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+      await expect(
+        promoteAdmin(
+          pool,
+          settings,
+          a.token,
+          p.accountId,
+          generateAccessCode(),
+        ),
+      ).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+      await service.accountCommand(a.token, p.accountId, "availability", {
+        enabled: false,
+      });
+      await expect(
+        promoteAdmin(pool, settings, a.token, p.accountId, p.accessCode),
+      ).rejects.toMatchObject({ code: "ACCOUNT_NOT_PROMOTABLE" });
+      await service.accountCommand(a.token, p.accountId, "availability", {
+        enabled: true,
+      });
+      const promoted = await promoteAdmin(
+        pool,
+        settings,
+        a.token,
+        p.accountId,
+        p.accessCode,
+      );
+      await expect(
+        promoteAdmin(pool, settings, a.token, p.accountId, p.accessCode),
+      ).rejects.toMatchObject({ code: "ACCOUNT_NOT_PROMOTABLE" });
+      await expect(
+        service.login(promoted.accessCode, promoted.pin, "still-valid"),
+      ).resolves.toMatchObject({ dto: { role: "admin" } });
+      expect(
+        (
+          await pool.query(
+            "SELECT count(*)::int n FROM audit_logs WHERE action='account.promoted_to_admin'",
+          )
+        ).rows[0].n,
+      ).toBe(1);
+    });
+    test("admin promotion requires a currently authorized actor", async () => {
+      const a = await admin();
+      const p = await player(a.token);
+      await service.logout(a.token);
+      await expect(
+        promoteAdmin(pool, settings, a.token, p.accountId, p.accessCode),
+      ).rejects.toMatchObject({ code: "SESSION_REVOKED" });
+      await expect(service.session(p.token)).resolves.toMatchObject({
+        role: "player",
+      });
+    });
+    test("admin promotion concurrency commits once and preserves the winning credential", async () => {
+      const a = await admin();
+      const p = await player(a.token);
+      const outcomes = await Promise.allSettled([
+        promoteAdmin(pool, settings, a.token, p.accountId, p.accessCode),
+        promoteAdmin(pool, settings, a.token, p.accountId, p.accessCode),
+      ]);
+      expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+      const success = outcomes.find((o) => o.status === "fulfilled");
+      if (success?.status !== "fulfilled") throw new Error("Missing promotion");
+      await expect(
+        service.login(success.value.accessCode, success.value.pin, "winner"),
+      ).resolves.toMatchObject({ dto: { role: "admin" } });
+      expect(
+        (
+          await pool.query(
+            "SELECT count(*)::int n FROM audit_logs WHERE action='account.promoted_to_admin'",
+          )
+        ).rows[0].n,
+      ).toBe(1);
+    });
+    test("admin promotion commit failure rolls back role, credential, revocation and audit", async () => {
+      const a = await admin();
+      const p = await player(a.token);
+      const before = (
+        await pool.query("SELECT * FROM accounts WHERE id=$1", [p.accountId])
+      ).rows;
+      await pool.query(
+        "CREATE FUNCTION reject_promotion_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='account.promoted_to_admin' THEN RAISE EXCEPTION 'fixture commit rejection'; END IF; RETURN NEW; END $$",
+      );
+      await pool.query(
+        "CREATE CONSTRAINT TRIGGER reject_promotion_commit AFTER INSERT ON audit_logs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_promotion_commit()",
+      );
+      try {
+        await expect(
+          promoteAdmin(pool, settings, a.token, p.accountId, p.accessCode),
+        ).rejects.toThrow();
+        expect(
+          (
+            await pool.query("SELECT * FROM accounts WHERE id=$1", [
+              p.accountId,
+            ])
+          ).rows,
+        ).toEqual(before);
+        expect(
+          (
+            await pool.query(
+              "SELECT count(*)::int n FROM audit_logs WHERE action='account.promoted_to_admin'",
+            )
+          ).rows[0].n,
+        ).toBe(0);
+        await expect(service.session(p.token)).resolves.toMatchObject({
+          role: "player",
+        });
+        await expect(
+          service.login(p.accessCode, p.pin, "unchanged-pin"),
+        ).resolves.toMatchObject({ dto: { role: "player" } });
+      } finally {
+        await pool.query(
+          "DROP TRIGGER reject_promotion_commit ON audit_logs; DROP FUNCTION reject_promotion_commit()",
+        );
+      }
+    });
+    test("admin promotion private terminal hides input, confirms target and cleans up its own session", async () => {
+      const a = await admin();
+      const p = await player(a.token);
+      const env = {
+        ...process.env,
+        DATABASE_URL: url,
+        APP_ORIGIN: settings.origin,
+        AUTH_HMAC_KEY: settings.hmacKey,
+        AUTH_PEPPER: settings.pepper,
+        FAMILY_ACCESS_KEY: settings.familyKey,
+        MAINTENANCE_TEST_MODE: "promote",
+        FIXTURE_ADMIN_CODE: a.accessCode,
+        FIXTURE_ADMIN_PIN: a.pin,
+        FIXTURE_TARGET_CODE: p.accessCode,
+        FIXTURE_TARGET_ID: String(p.accountId),
+      };
+      await promisify(execFile)(
+        "python3",
+        ["tests/fixtures/maintenance-pty.py"],
+        { env, timeout: 30000 },
+      );
+      expect(
+        (
+          await pool.query("SELECT role FROM accounts WHERE id=$1", [
+            p.accountId,
+          ])
+        ).rows[0].role,
+      ).toBe("admin");
+      expect(
+        (
+          await pool.query(
+            "SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND revoked_at IS NULL",
+            [a.dto.kind === "account" ? a.dto.accountId : 0],
+          )
+        ).rows[0].n,
+      ).toBe(1);
+      const rejected = await promisify(execFile)(
+        "pnpm",
+        ["auth:promote-admin"],
+        { env },
+      ).catch((error) => error);
+      expect(rejected.code).toBe(1);
+      expect(rejected.stderr).not.toContain(" at ");
+      expect(rejected.stdout).not.toContain("Nueva credencial:");
+    }, 60000);
     test("family rotation revokes persisted sessions across restart, rejects old key and keeps accounts", async () => {
       const a = await admin();
       const edition = (

@@ -84,8 +84,11 @@ exact permitted refs. These same rules run under the write lock. Extra refs reje
 | participant_intro, draw, upset       | Explicitly unavailable conditional P1 entries; no invented upset threshold                                             |
 
 Countdown automatically becomes racing from timestamps without a new persisted
-scene/version. Victory presentation: 4 s victory directly followed by 15 s ranking,
-then bracket or awards after the final. No bracket is inserted before ranking.
+scene/version. Victory presentation: 4 s victory directly followed by one full
+ranking pass, with six participants per page and 8 s per page (including a partial
+last page), then bracket or awards after the final. An empty ranking keeps one
+8 s page. No bracket is inserted before ranking. Awards pagination starts at the
+end of that full pass.
 All viewers join the phase derived from sceneStartedAt; local presentation time
 advances monotonically across refetches. Only a new scene/revision/replay resets it.
 Neutral skips it; replay deliberately restarts only presentation. Manual leaderboard

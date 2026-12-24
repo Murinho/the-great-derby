@@ -155,7 +155,7 @@ export function AdminBroadcast({
           </p>
         </section>
       </div>
-      <AdminBroadcastAudio key={id} actor={actor} id={id} />
+      <AdminBroadcastAudio key={id} actor={actor} id={id} fresh={fresh} />
       <section className="panel scene-picker">
         <h2>Modo manual</h2>
         <p>Elige una escena compatible con el estado actual.</p>

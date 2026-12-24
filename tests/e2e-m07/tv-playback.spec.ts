@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { BroadcastSnapshot } from "../../packages/contracts/src/tournament.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
-function victoryBroadcast() {
-  const snapshot = bracketBroadcast(25, true);
+function victoryBroadcast(count = 25) {
+  const snapshot = bracketBroadcast(count, true);
   const state = snapshot.currentCompetitionState;
   const match = state.tournament.rounds[0]?.matches[0];
   if (!match?.result) throw new Error("Missing fixture result");
@@ -103,9 +104,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
           },
         }),
       );
-      await page.route("**/api/editions/*/audio", (r) =>
-        r.fulfill({ json: [] }),
-      );
+      await mockTVAudio(page);
       await page.route("**/api/editions/1/broadcast", async (r) => {
         reads++;
         if (response) await response();
@@ -194,7 +193,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       const reconciledReads = reads;
       for (let i = 0; i < 25; i++) await event(page, "state.changed", snapshot);
       expect(reads).toBe(reconciledReads);
-      await page.clock.runFor(13400);
+      await page.clock.runFor(19200);
+      await event(page, "heartbeat", snapshot);
+      await page.clock.runFor(19200);
       await expect(frame).toHaveAttribute("data-scene", "bracket");
       expect(
         await page.evaluate(() =>
@@ -206,7 +207,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       snapshot.sceneVersion = (BigInt(snapshot.sceneVersion) + 1n).toString();
       snapshot.currentCompetitionState.sceneVersion = snapshot.sceneVersion;
       snapshot.serverTime = new Date(
-        Date.parse(snapshot.sceneStartedAt) + 19300,
+        Date.parse(snapshot.sceneStartedAt) + 44300,
       ).toISOString();
       snapshot.sceneStartedAt = snapshot.serverTime;
       await event(page, "state.changed", snapshot);
@@ -259,7 +260,7 @@ test("joining or reloading a result uses its current phase without restarting th
       },
     }),
   );
-  await page.route("**/api/editions/*/audio", (r) => r.fulfill({ json: [] }));
+  await mockTVAudio(page);
   await page.route("**/api/editions/1/broadcast", (r) =>
     r.fulfill({ json: snapshot }),
   );
@@ -268,7 +269,9 @@ test("joining or reloading a result uses its current phase without restarting th
   );
   for (const [elapsed, scene] of [
     [6500, "leaderboard"],
-    [20000, "bracket"],
+    [20500, "leaderboard"],
+    [36500, "leaderboard"],
+    [44000, "bracket"],
   ] as const) {
     snapshot.serverTime = new Date(
       Date.parse(snapshot.sceneStartedAt) + elapsed,
@@ -278,14 +281,149 @@ test("joining or reloading a result uses its current phase without restarting th
       "data-scene",
       scene,
     );
-    if (scene === "leaderboard")
+    if (scene === "leaderboard") {
+      const pageIndex = Math.floor((elapsed - 4000) / 8000);
       await expect(page.locator(".tv-ranking-person b").first()).toHaveText(
-        snapshot.currentCompetitionState.ranking[0]?.displayName ?? "",
+        snapshot.currentCompetitionState.ranking[pageIndex * 6]?.displayName ??
+          "",
       );
+    }
     await page.reload();
     await expect(page.locator(".broadcast-frame")).toHaveAttribute(
       "data-scene",
       scene,
     );
+    if (scene === "leaderboard") {
+      const pageIndex = Math.floor((elapsed - 4000) / 8000);
+      await expect(page.locator(".tv-ranking-person b").first()).toHaveText(
+        snapshot.currentCompetitionState.ranking[pageIndex * 6]?.displayName ??
+          "",
+      );
+    }
   }
 });
+
+for (const count of [13, 25]) {
+  for (const championship of [false, true]) {
+    const nextScene = championship ? "awards" : "bracket";
+    test(`victory shows all ${count} participants for eight seconds per page before ${nextScene}`, async ({
+      page,
+    }) => {
+      // Assert page contents and duration without the initial rank-swap animation.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const snapshot = victoryBroadcast(count);
+      const state = snapshot.currentCompetitionState;
+      if (championship) {
+        state.championships.raceChampionId = state.participants[0]?.id ?? null;
+        state.championships.coinChampionIds = state.participants
+          .slice(1, 7)
+          .map((p) => p.id);
+      }
+      await page.clock.install({ time: new Date(snapshot.serverTime) });
+      await page.route("**/api/auth/session", (r) =>
+        r.fulfill({
+          json: {
+            kind: "family_viewer",
+            editionId: 1,
+            expiresAt: "2099-12-18T00:00:00.000Z",
+            permissions: ["edition.read"],
+          },
+        }),
+      );
+      await mockTVAudio(page);
+      await page.route("**/api/editions/1/broadcast", (r) =>
+        r.fulfill({ json: snapshot }),
+      );
+      await page.route("**/api/editions/1/events", (r) =>
+        r.fulfill({
+          contentType: "text/event-stream",
+          body: "retry: 60000\n\n",
+        }),
+      );
+      await page.goto("/tv");
+      const frame = page.locator(".broadcast-frame");
+      const names = page.locator(".tv-ranking-person b");
+      await expect(frame).toHaveAttribute("data-scene", "victory");
+      await page.clock.pauseAt(
+        new Date(await page.evaluate(() => Date.now() + 100)),
+      );
+      await page.evaluate(() => {
+        const frame = document.querySelector(".broadcast-frame");
+        if (!frame) throw new Error("Missing TV frame");
+        const history: {
+          scene: string | null;
+          names: string[];
+          time: number;
+        }[] = [];
+        const record = () => {
+          const scene = frame.getAttribute("data-scene");
+          const names = Array.from(
+            frame.querySelectorAll(".tv-ranking-person b"),
+            (e) => e.textContent ?? "",
+          );
+          const previous = history.at(-1);
+          if (
+            previous?.scene === scene &&
+            JSON.stringify(previous.names) === JSON.stringify(names)
+          )
+            return;
+          history.push({ scene, names, time: performance.now() });
+          document.documentElement.dataset.pageHistory =
+            JSON.stringify(history);
+        };
+        record();
+        new MutationObserver(record).observe(frame, {
+          attributes: true,
+          attributeFilter: ["data-scene"],
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      });
+      await page.clock.runFor(4000);
+      const seen: string[] = [];
+      for (let offset = 0; offset < count; offset += 6) {
+        const expected = state.ranking
+          .slice(offset, offset + 6)
+          .map((r) => r.displayName);
+        await expect(frame).toHaveAttribute("data-scene", "leaderboard");
+        await expect(names).toHaveText(expected);
+        seen.push(...(await names.allTextContents()));
+        await page.clock.runFor(8000);
+      }
+      expect(seen).toEqual(state.ranking.map((r) => r.displayName));
+      await expect(frame).toHaveAttribute("data-scene", nextScene);
+      const history: { scene: string; names: string[]; time: number }[] =
+        await page.evaluate(() =>
+          JSON.parse(document.documentElement.dataset.pageHistory ?? "[]"),
+        );
+      const pages = history.filter((entry) => entry.scene === "leaderboard");
+      expect(pages.map((entry) => entry.names)).toEqual(
+        Array.from({ length: Math.ceil(count / 6) }, (_, index) =>
+          state.ranking
+            .slice(index * 6, index * 6 + 6)
+            .map((r) => r.displayName),
+        ),
+      );
+      const end = history.find((entry) => entry.scene === nextScene);
+      expect(end).toBeDefined();
+      for (const [index, entry] of pages.entries()) {
+        const next = pages[index + 1] ?? end;
+        expect((next?.time ?? 0) - entry.time).toBe(8000);
+      }
+      if (championship) {
+        const coinNames = page
+          .locator(".tv-award")
+          .nth(1)
+          .locator(".tv-ribbon");
+        await expect(coinNames).toHaveText(
+          state.participants.slice(1, 3).map((p) => p.displayName),
+        );
+        await page.clock.runFor(8000);
+        await expect(coinNames).toHaveText(
+          state.participants.slice(3, 5).map((p) => p.displayName),
+        );
+      }
+    });
+  }
+}

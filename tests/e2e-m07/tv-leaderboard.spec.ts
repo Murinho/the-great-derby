@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { visualBroadcast } from "../fixtures/broadcast.js";
 import { raceResultFixture } from "../fixtures/race-result.js";
 
@@ -15,7 +16,7 @@ async function serveTable(page: Page, snapshot: () => Snapshot) {
       },
     }),
   );
-  await page.route("**/api/editions/*/audio", (r) => r.fulfill({ json: [] }));
+  await mockTVAudio(page);
   await page.route("**/api/editions/1/broadcast", (r) =>
     r.fulfill({ json: snapshot() }),
   );
@@ -102,7 +103,7 @@ for (const width of [1280, 1920]) {
       expect(bounds.y + bounds.height).toBeLessThan(
         frame.y + frame.height - width * 0.05,
       );
-      await page.clock.runFor(10000);
+      await page.clock.runFor(8000);
     }
     expect(seen).toEqual(state.ranking.map((r) => r.displayName));
     await expect(table.locator(".tv-ranking-row strong").first()).toHaveText(

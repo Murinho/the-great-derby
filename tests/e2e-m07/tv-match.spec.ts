@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 import { visualBroadcast } from "../fixtures/broadcast.js";
 
@@ -126,9 +127,7 @@ for (const size of [
 
 // Standalone visual fixtures have no API backend.
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/editions/*/audio", (route) =>
-    route.fulfill({ json: [] }),
-  );
+  await mockTVAudio(page);
 });
 
 for (const width of [1920, 3840]) {

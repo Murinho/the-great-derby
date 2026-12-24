@@ -15,6 +15,7 @@ import type { EditionCommandController } from "./lib/tournament.js";
 import "./race-lifecycle.css";
 import { useServerNow } from "./lib/clock.js";
 import { coins } from "./lib/coins.js";
+import { useCountdownAudioControls } from "./lib/countdown-audio.js";
 
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
 const reasons: Record<string, string> = {
@@ -133,6 +134,7 @@ export function RaceLifecycle({
   const m = state.currentMatch;
   const now = useServerNow(state.serverTime);
   const settled = latestFinalizedRace(state);
+  const countdownAudio = useCountdownAudioControls();
   const [panel, setPanel] = useState<"result" | "retry" | null>(null),
     [kind, setKind] = useState<"physical" | "forfeit">("physical"),
     [winner, setWinner] = useState<number | null>(null),
@@ -168,12 +170,14 @@ export function RaceLifecycle({
     setReviewVersion(state.stateVersion);
     setPanel("result");
   }
-  function submit(path: string, body: unknown) {
+  function submit(path: string, body: unknown, onDispatch?: () => void) {
     if (!m) return;
     void command.submit(
       `/api/admin/editions/${state.editionId}/matches/${m.id}/${path}`,
       "POST",
       body,
+      undefined,
+      onDispatch,
     );
   }
   const v = { expectedStateVersion: state.stateVersion },
@@ -211,7 +215,11 @@ export function RaceLifecycle({
                 className="primary"
                 disabled={blocked || !can("start-attempt")}
                 onClick={() =>
-                  submit("start-attempt", { ...v, expectedState: m.status })
+                  submit(
+                    "start-attempt",
+                    { ...v, expectedState: m.status },
+                    countdownAudio.play,
+                  )
                 }
               >
                 Iniciar cuenta regresiva
@@ -239,10 +247,14 @@ export function RaceLifecycle({
                     type="button"
                     disabled={blocked}
                     onClick={() =>
-                      submit("cancel-countdown", {
-                        ...v,
-                        expectedAttemptId: a?.id,
-                      })
+                      submit(
+                        "cancel-countdown",
+                        {
+                          ...v,
+                          expectedAttemptId: a?.id,
+                        },
+                        countdownAudio.stop,
+                      )
                     }
                   >
                     Cancelar cuenta regresiva

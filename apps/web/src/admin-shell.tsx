@@ -5,6 +5,11 @@ import { Directory } from "./admin-directory.js";
 import { AdminEditionPage } from "./admin-edition.js";
 import { editionStatus, FocusPanel } from "./admin-ui.js";
 import { Leaderboard } from "./championships.js";
+import countdownAudioUrl from "./assets/mariokart-countdown.wav";
+import {
+  CountdownAudioContext,
+  useCountdownAudio,
+} from "./lib/countdown-audio.js";
 import {
   type EditionCommandController,
   useCommand,
@@ -82,11 +87,15 @@ function AdminShell({
           ? "summary"
           : "editions";
   const blocked = command.blocked || creation.blocked || directoryBlocked;
+  // The edition-scoped command controller survives tab changes. A pending race
+  // write must not lock navigation or the independently versioned TV audio.
+  const navigationBlocked = creation.blocked || directoryBlocked;
   const selected = editions.data?.find((e) => e.id === id);
   const state = query.data?.state;
+  const countdownAudio = useCountdownAudio(state, command.status);
   const status = state?.edition.status ?? selected?.status;
   function navigate(next: AdminView, edition = id) {
-    if (blocked) return;
+    if (navigationBlocked || (edition !== id && command.blocked)) return;
     setMobile(false);
     setParams({ ...(edition ? { edition: String(edition) } : {}), view: next });
   }
@@ -108,7 +117,7 @@ function AdminShell({
               ? "page"
               : undefined
           }
-          disabled={blocked}
+          disabled={navigationBlocked}
           onClick={() => navigate(v)}
         >
           {views[v]}
@@ -138,7 +147,7 @@ function AdminShell({
           key={v}
           className="admin-nav-button"
           aria-current={view === v ? "page" : undefined}
-          disabled={blocked || !id}
+          disabled={navigationBlocked || !id}
           onClick={() => navigate(v)}
         >
           {views[v]}
@@ -214,6 +223,16 @@ function AdminShell({
           <h1 data-page-title ref={titleRef} tabIndex={-1}>
             {views[view]}
           </h1>
+          {/* biome-ignore lint/a11y/useMediaCaption: the equivalent visual countdown is shown in Control de carrera and TV; this cue contains no speech. */}
+          <audio
+            className="admin-countdown-audio"
+            ref={countdownAudio.ref}
+            src={countdownAudioUrl}
+            preload="auto"
+            onError={countdownAudio.failed}
+            onWaiting={countdownAudio.interrupted}
+          />
+          {countdownAudio.error && <p role="status">{countdownAudio.error}</p>}
           {(creation.blocked ||
             view === "new" ||
             (view === "summary" && command.status === "idle")) && (
@@ -314,7 +333,7 @@ function AdminShell({
                 </button>
               </div>
             ) : (
-              <>
+              <CountdownAudioContext value={countdownAudio}>
                 {query.isError && (
                   <div className="notice">
                     <p role="alert">
@@ -371,7 +390,7 @@ function AdminShell({
                     navigate={navigate}
                   />
                 )}
-              </>
+              </CountdownAudioContext>
             ))}
         </div>
       </div>

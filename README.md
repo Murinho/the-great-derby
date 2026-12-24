@@ -38,7 +38,7 @@ Rutas `/`, `/admin`, `/tv`. Vite proxifica `/api` y `/health` al backend.
 Swagger UI solo en desarrollo: http://localhost:3000/docs.
 GET `/health/live` devuelve 200 sin BD; GET `/health/ready` devuelve 200 con BD y
 503 al fallar o vencer timeout. Auth/cuentas y las 15 rutas de M03 requieren las
-variables descritas abajo. OpenAPI 0.7.0 incluye 53 métodos sobre 49 paths. M05 añade intentos, resultados y
+variables descritas abajo. OpenAPI 0.7.0 incluye 59 métodos sobre 54 paths. M05 añade intentos, resultados y
 liquidación atómica con cambios efectivos de Elo.
 
 ## Variables
@@ -156,7 +156,7 @@ torneo, fotos de perfil, cliente HTTP/queries/SSE. `packages/contracts`: Zod com
 - Ready 503: comprobar URL, rol runtime, grants y `docker compose ps`.
 - Servidor pide migraciones pendientes: ejecutar `pnpm db:migrate` con el rol
   migrador configurado y reiniciar; no resetear la base. M07 requiere
-  `broadcast_state.presentation_mode`.
+  `broadcast_state.presentation_mode` y el control de audio requiere la migración 0007.
 - Controles bloqueados tras una respuesta incierta: usar «Consultar comprobante»
   o «Reintentar misma intención», también disponibles dentro del diálogo activo.
   No borrar la intención guardada ni generar otra para la misma operación.
@@ -199,6 +199,15 @@ Nombre vacío crea admin sin participante; nombre presente crea ambas identidade
 atómicamente. Un advisory lock evita bootstrap concurrente duplicado. Las
 credenciales se muestran solo después de commit; no guardar la salida en logs.
 No hay bootstrap automático ni endpoint público.
+
+Segundo administrador: `pnpm auth:promote-admin` promueve una cuenta participante
+existente, previa autenticación del admin actual y confirmación del objetivo en
+terminal privada. Conserva identidad, inscripción y datos del juego; reemplaza el
+PIN por una credencial fuerte y revoca las sesiones del objetivo en la misma
+transacción que el rol y la auditoría. No crea otra identidad. El rol admin es
+global para todas las ediciones. Instrucciones de entorno, recuperación y límites
+en [segundo administrador](docs/runbooks/second-admin.md). No usar bootstrap para
+esta operación. Este comando no se ejecuta automáticamente ni durante deployment.
 
 Rotación familiar: detener el único proceso servidor y confirmar que no quedan
 instancias atendiendo; generar una nueva FAMILY_ACCESS_KEY en configuración segura;
@@ -425,5 +434,10 @@ Documentación técnica y evidencia:
 La migración 0002 añade únicamente el modo de presentación a `broadcast_state`;
 aplicarla con el migrador antes de usar el runtime actualizado.
 
-La biblioteca opcional de música de TV se administra desde **Transmisión**.
-Aplicar las migraciones 0005–0006 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).
+La selección, reproducción, pausa y volumen de música de TV se controlan desde
+**Transmisión**. En TV permanece solo **Pantalla completa**. Aplicar las
+migraciones 0005–0007 y actualizar grants; [operación y contratos de audio](docs/runbooks/tv-audio.md).
+
+**Iniciar cuenta regresiva** en Control de carrera reproduce el sonido de salida
+proporcionado por el organizador en el dispositivo del admin, desde el mismo clic.
+[Funcionamiento, tiempos y verificación](docs/runbooks/race-countdown-audio.md).

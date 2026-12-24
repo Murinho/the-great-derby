@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import {
+  BroadcastAudioInput,
+  BroadcastAudioPlayback,
   BroadcastTrack,
   BroadcastTracks,
   EditionParams,
@@ -17,6 +19,7 @@ import { AuthError } from "../auth/security.js";
 import type { AuthService } from "../auth/service.js";
 import { authorizeRead, edition, readTransaction } from "./persistence.js";
 import { audioMime, audioRange } from "./audio.js";
+import { applyAudioPlayback, readAudioPlayback } from "./audio-playback.js";
 
 // Only blob transfers need a larger budget than ordinary runtime queries.
 // Call inside a transaction: SET LOCAL is undone on both commit and rollback.
@@ -71,6 +74,45 @@ export async function registerBroadcastAudio(
   const E = "/api/editions/:editionId/audio";
   const columns =
     'id,title,mime_type AS "mimeType",octet_length(content) AS bytes';
+  app.get(
+    `${E}/playback`,
+    {
+      schema: {
+        params: EditionParams,
+        response: { 200: BroadcastAudioPlayback, ...errors },
+      },
+    },
+    async (req) => {
+      const { editionId } = EditionParams.parse(req.params);
+      return readTransaction(auth.pool, async (c) => {
+        await authorizeRead(c, requestToken(req), editionId);
+        await edition(c, editionId);
+        return readAudioPlayback(c, editionId);
+      });
+    },
+  );
+  app.put(
+    "/api/admin/editions/:editionId/audio/playback",
+    {
+      schema: {
+        params: EditionParams,
+        body: BroadcastAudioInput,
+        response: { 200: BroadcastAudioPlayback, ...errors },
+      },
+      onRequest: async (req) => {
+        await auth.requireAdmin(requestToken(req));
+      },
+    },
+    async (req) => {
+      const { editionId } = EditionParams.parse(req.params);
+      const input = BroadcastAudioInput.parse(req.body);
+      return transaction(auth.pool, async (c) => {
+        await edition(c, editionId, true);
+        await authorizeLocked(c, requestToken(req), [], true);
+        return applyAudioPlayback(c, editionId, input);
+      });
+    },
+  );
   app.get(
     E,
     {
@@ -190,6 +232,12 @@ export async function registerBroadcastAudio(
       await transaction(auth.pool, async (c) => {
         await edition(c, editionId, true);
         await authorizeLocked(c, requestToken(req), [], true);
+        // Stop and clear the selection atomically with removal. Stale remote
+        // commands cannot restore a deleted track or resume its cached bytes.
+        await c.query(
+          "UPDATE broadcast_audio_playback SET track_id=NULL,playing=false,transport_version=version+1,version=version+1,updated_at=now() WHERE edition_id=$1 AND track_id=$2",
+          [editionId, trackId],
+        );
         // Retain the upload identity, discard the audio, and make retries harmless.
         await c.query(
           "UPDATE broadcast_tracks SET deleted_at=now(),content=''::bytea WHERE edition_id=$1 AND id=$2 AND deleted_at IS NULL",

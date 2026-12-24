@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-function wav(seconds = 12) {
+function wav(seconds = 120) {
   const rate = 8000;
   const data = Buffer.alloc(44 + rate * seconds * 2);
   data.write("RIFF");
@@ -18,11 +18,11 @@ function wav(seconds = 12) {
   return data;
 }
 
-test("admin uploads and independent TV plays, pauses, resumes, changes and deletes songs", async ({
+test("admin remotely controls TV audio, preserves playback across scenes and clears deleted songs", async ({
   page,
   browser,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const origin = process.env.E2E_ORIGIN ?? "http://localhost:3100";
   await page.goto("/admin");
   await page.getByLabel("Código de acceso", { exact: true }).fill("ABCDEFGHJK");
@@ -53,7 +53,11 @@ test("admin uploads and independent TV plays, pauses, resumes, changes and delet
     ).toBeVisible({
       timeout: 20000,
     });
-    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await expect(
+      page
+        .locator(".broadcast-audio-library li")
+        .getByText(name, { exact: true }),
+    ).toBeVisible();
   }
   // Delay the first upload without replaying WebKit's multipart body via route.fetch.
   // The request deadline must allow this delay and still send the native FormData.
@@ -88,9 +92,17 @@ test("admin uploads and independent TV plays, pauses, resumes, changes and delet
     await expect(
       toolbar.getByRole("button", { name: "Pantalla completa" }),
     ).toBeVisible();
+    await expect(toolbar.getByRole("button")).toHaveCount(1);
     await expect(
-      toolbar.getByRole("button", { name: /Sonido|Consultar estado/i }),
+      tv.locator("select, input[type=range], audio[controls]"),
     ).toHaveCount(0);
+    await expect(page.locator("audio:not(.admin-countdown-audio)")).toHaveCount(
+      0,
+    );
+    await expect(page.locator(".admin-countdown-audio")).toHaveJSProperty(
+      "paused",
+      true,
+    );
     const audio = tv.locator("audio");
     const state = () =>
       audio.evaluate((a: HTMLAudioElement) => ({
@@ -100,19 +112,17 @@ test("admin uploads and independent TV plays, pauses, resumes, changes and delet
         src: a.currentSrc,
       }));
     await upload("Segunda.wav");
-    await expect(tv.getByRole("option", { name: "Segunda.wav" })).toHaveCount(
-      1,
-      { timeout: 15000 },
-    );
-    await page.screenshot({
-      path: `docs/evidence/tv-audio/${browser.browserType().name()}/admin.png`,
-      fullPage: true,
+    const select = page.getByLabel("Canción de TV");
+    const play = page.getByRole("button", {
+      name: "Reproducir / Continuar",
+      exact: true,
     });
+    const pause = page.getByRole("button", { name: "Pausar", exact: true });
+    await select.selectOption({ label: "Primera.wav" });
+    await play.click();
+    await expect(audio).toHaveAttribute("src", /audio\/[a-f0-9-]+$/);
     await tv.mouse.move(102, 102);
-    await tv.getByLabel("Canción de TV").selectOption({ label: "Primera.wav" });
-    await tv
-      .getByRole("button", { name: "Reproducir / Continuar", exact: true })
-      .click();
+    await toolbar.getByRole("button", { name: "Pantalla completa" }).click();
     await expect.poll(async () => (await state()).time).toBeGreaterThan(0.3);
     const beforeScene = (await state()).time;
     const broadcast = await (
@@ -141,83 +151,121 @@ test("admin uploads and independent TV plays, pauses, resumes, changes and delet
     expect((await state()).paused).toBe(false);
     await tv.mouse.move(101, 101);
     await tv.screenshot({
-      path: `docs/evidence/tv-audio/${browser.browserType().name()}/tv.png`,
+      path: `docs/evidence/tv-audio-remote/${browser.browserType().name()}/tv.png`,
     });
-    await tv.getByRole("button", { name: "Pausar", exact: true }).click();
-    await expect(
-      tv.getByRole("button", { name: "Reproducir / Continuar", exact: true }),
-    ).toBeVisible();
+    await pause.click();
+    await expect.poll(async () => (await state()).paused).toBe(true);
     const paused = await state();
-    expect(paused.paused).toBe(true);
-    const volume = tv.getByLabel("Volumen local de TV");
-    const labels = await toolbar
-      .locator("label > span")
-      .evaluateAll((elements) =>
-        elements.map((e) => {
-          const box = e.getBoundingClientRect();
-          return box.y + box.height / 2;
-        }),
-      );
-    expect(labels).toHaveLength(2);
-    expect(Math.abs((labels[0] ?? 0) - (labels[1] ?? 0))).toBeLessThan(1);
-    async function dragVolume(end: 0 | 1) {
-      const box = await volume.boundingBox();
-      if (!box) throw new Error("Missing volume slider");
-      await tv.mouse.move(
-        box.x + 8 + (box.width - 16) * Number(await volume.inputValue()),
-        box.y + box.height / 2,
-      );
-      await tv.mouse.down();
-      await tv.mouse.move(
-        box.x + (end ? box.width - 1 : 1),
-        box.y + box.height / 2,
-        { steps: 12 },
-      );
-      await tv.mouse.up();
-    }
-    await dragVolume(1);
-    await expect(volume).toHaveValue("1");
+    const volume = page.getByLabel("Volumen de TV", { exact: true });
+    // Lose the HTTP reply after commit. The UI must reconcile without issuing
+    // a second write, and the TV must still apply the committed volume.
+    let uncertainWrites = 0;
+    await page.route(
+      `**/api/admin/editions/${id}/audio/playback`,
+      async (route) => {
+        uncertainWrites++;
+        await route.fetch();
+        await route.abort("failed");
+        await page.unroute(`**/api/admin/editions/${id}/audio/playback`);
+      },
+    );
+    await volume.focus();
+    await page.keyboard.press("End");
+    await expect(volume).toHaveValue("100");
     await expect.poll(async () => (await state()).volume).toBe(1);
-    await dragVolume(0);
+    await expect(page.getByText(/No se confirmó la orden\./)).toBeVisible();
+    expect(uncertainWrites).toBe(1);
+    await expect(volume).toBeEnabled();
+    await volume.focus();
+    await page.keyboard.press("Home");
     await expect(volume).toHaveValue("0");
     await expect.poll(async () => (await state()).volume).toBe(0);
-    await volume.focus();
-    await tv.keyboard.press("End");
-    await expect(volume).toHaveValue("1");
-    await tv.keyboard.press("Home");
-    await expect(volume).toHaveValue("0");
-    await tv
-      .getByRole("button", { name: "Reproducir / Continuar", exact: true })
-      .click();
+    // Reading/polling a paused state does not advance the media position.
+    expect(Math.abs((await state()).time - paused.time)).toBeLessThan(0.2);
+    await page.screenshot({
+      path: `docs/evidence/tv-audio-remote/${browser.browserType().name()}/admin.png`,
+      fullPage: true,
+    });
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.locator(".broadcast-audio-controls").scrollIntoViewIfNeeded();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.locator(".broadcast-audio-library").screenshot({
+        path: `docs/evidence/tv-audio-remote/${browser.browserType().name()}/admin-${width}.png`,
+      });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await play.click();
+    await expect.poll(async () => (await state()).paused).toBe(false);
     await expect
       .poll(async () => (await state()).time)
       .toBeGreaterThan(paused.time + 0.2);
+    // Reloading the console preserves TV playback; reloading the TV starts the
+    // selected song again. Each TV owns its media position.
+    await page.reload();
+    await expect(select).toHaveValue(/.+/);
+    await expect(volume).toHaveValue("0");
+    const beforeReload = (await state()).time;
+    await page.reload();
+    await expect(select).toHaveValue(/.+/);
+    await expect
+      .poll(async () => (await state()).time)
+      .toBeGreaterThan(beforeReload);
+    await tv.reload();
+    await expect(audio).toHaveAttribute("src", /audio\/[a-f0-9-]+$/);
+    await tv.mouse.move(100, 100);
+    await tv.getByRole("button", { name: "Pantalla completa" }).click();
+    await expect.poll(async () => (await state()).time).toBeGreaterThan(0);
+    await expect.poll(async () => (await state()).volume).toBe(0);
+    // Exercise the blocked-play UI independently of the engine's autoplay
+    // preference, then restore native play on the TV's only button gesture.
+    await tv.evaluate(() => {
+      const original = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = () =>
+        Promise.reject(new DOMException("Blocked for test", "NotAllowedError"));
+      window.addEventListener(
+        "pointerdown",
+        () => {
+          HTMLMediaElement.prototype.play = original;
+        },
+        { once: true },
+      );
+    });
+    await select.selectOption({ label: "Segunda.wav" });
+    await expect.poll(async () => (await state()).paused).toBe(true);
+    await play.click();
+    await tv.mouse.move(105, 105);
     await expect(
-      toolbar.getByRole("button", { name: "Detener", exact: true }),
-    ).toHaveCount(0);
-    await tv.getByLabel("Canción de TV").selectOption({ label: "Segunda.wav" });
-    await tv
-      .getByRole("button", { name: "Reproducir / Continuar", exact: true })
-      .click();
-    await expect.poll(async () => (await state()).time).toBeGreaterThan(0.2);
+      tv.getByText(
+        "Audio bloqueado por el navegador. Pulsa Pantalla completa para habilitarlo.",
+      ),
+    ).toBeVisible();
+    await tv.getByRole("button", { name: "Pantalla completa" }).click();
+    await expect.poll(async () => (await state()).paused).toBe(false);
     expect((await state()).src).not.toBe(paused.src);
+    await audio.evaluate((a: HTMLAudioElement) => {
+      a.currentTime = a.duration - 0.1;
+    });
+    await expect.poll(async () => (await state()).paused).toBe(true);
+    await volume.focus();
+    await page.keyboard.press("End");
+    await expect.poll(async () => (await state()).volume).toBe(1);
+    expect((await state()).paused).toBe(true);
+    await play.click();
+    await expect.poll(async () => (await state()).paused).toBe(false);
+    expect((await state()).time).toBeLessThan(5);
     await page
       .getByRole("button", { name: "Eliminar Segunda.wav", exact: true })
       .click();
-    await expect(page.getByText("Segunda.wav", { exact: true })).toHaveCount(0);
-    await expect(tv.getByLabel("Canción de TV")).toHaveValue("", {
-      timeout: 15000,
-    });
+    await expect(select).toHaveValue("");
     await expect.poll(async () => (await state()).paused).toBe(true);
-    await expect(tv.getByRole("option", { name: "Segunda.wav" })).toHaveCount(
-      0,
-    );
-    await expect(
-      tv.getByText("Se eliminó la canción seleccionada."),
-    ).toBeVisible();
+    await expect(audio).not.toHaveAttribute("src", /.+/);
+    await expect(play).toBeDisabled();
     await tv.reload();
-    await expect(tv.getByLabel("Canción de TV")).toHaveValue("");
-    expect((await state()).paused).toBe(true);
+    await expect(audio).not.toHaveAttribute("src", /.+/);
+    await expect(tv.getByRole("button")).toHaveCount(1);
   } finally {
     await context.close();
   }

@@ -39,6 +39,7 @@ test("migration creates exactly the approved tables, types and scoped foreign ke
     "accounts",
     "audit_logs",
     "bets",
+    "broadcast_audio_playback",
     "broadcast_state",
     "broadcast_tracks",
     "edition_participants",
@@ -56,7 +57,7 @@ test("migration creates exactly the approved tables, types and scoped foreign ke
   const constraints = await pool.query(
     "select conname from pg_constraint where contype='f' and connamespace='public'::regnamespace",
   );
-  expect(constraints.rowCount).toBe(43);
+  expect(constraints.rowCount).toBe(45);
   const columns = await pool.query(
     "select column_name,data_type,numeric_precision,numeric_scale from information_schema.columns where table_name='matches'",
   );
@@ -610,7 +611,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
       /00004|BCDEFGHJKL|fictional-admin-secret/,
     );
     await app.ready();
-    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(52);
+    expect(Object.keys(app.swagger().paths ?? {})).toHaveLength(54);
     expect(
       Object.values(app.swagger().paths ?? {}).reduce(
         (total, path) =>
@@ -620,7 +621,7 @@ test("M02 real auth, atomic creation, lifecycle, family scope and privacy", asyn
           ).length,
         0,
       ),
-    ).toBe(57);
+    ).toBe(59);
   } finally {
     await app.close();
     await authPool.end();

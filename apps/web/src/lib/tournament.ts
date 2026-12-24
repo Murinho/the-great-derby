@@ -353,6 +353,7 @@ export function useCommand(
     method: Intent["method"],
     body?: unknown,
     version?: string,
+    onDispatch?: () => void,
   ) {
     if (busy.current || intent) return;
     const synchronization = client.getQueryData<SyncStatus>([
@@ -387,6 +388,9 @@ export function useCommand(
     }
     ambiguous.current = false;
     setIntent(value);
+    // Keep gesture-bound feedback synchronous, after all local submission guards.
+    // Recovery and retries deliberately do not invoke it again.
+    onDispatch?.();
     await send(value);
   }
   async function recover() {
