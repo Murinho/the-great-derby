@@ -8,9 +8,12 @@ import { BroadcastPortrait, DerbyCrest, Trophy } from "./broadcast-art.js";
 import { TVBracket } from "./tv-bracket.js";
 import { coins } from "./lib/coins.js";
 import {
+  LEADERBOARD_PAGE_MS,
+  LEADERBOARD_PAGE_SIZE,
+  leaderboardPageCount,
   presentationPhase,
   tvWealth,
-  VICTORY_LEADERBOARD_END_MS,
+  victoryLeaderboardEndMs,
   VICTORY_LEADERBOARD_START_MS,
 } from "./lib/presentation.js";
 import { useServerNow } from "./lib/clock.js";
@@ -101,9 +104,12 @@ function TVLeaderboard({
           r.rank === a.rank,
       ),
     );
-  const pages = Math.max(1, Math.ceil(state.ranking.length / 6));
-  const page = Math.floor(elapsed / 10000) % pages;
-  const current = state.ranking.slice(page * 6, page * 6 + 6);
+  const pages = leaderboardPageCount(state.ranking.length);
+  const page = Math.floor(elapsed / LEADERBOARD_PAGE_MS) % pages;
+  const current = state.ranking.slice(
+    page * LEADERBOARD_PAGE_SIZE,
+    (page + 1) * LEADERBOARD_PAGE_SIZE,
+  );
   const animate =
     !reduced &&
     valid &&
@@ -286,8 +292,9 @@ function TVLeaderboard({
           {renderedRows}
           {!rows.length && <p>Aún no hay clasificación.</p>}
           <p className="tv-page">
-            {page * 6 + 1}–{Math.min(page * 6 + 6, state.ranking.length)} de{" "}
-            {state.ranking.length} · Página {page + 1} de {pages} ·{" "}
+            {page * LEADERBOARD_PAGE_SIZE + 1}–
+            {Math.min((page + 1) * LEADERBOARD_PAGE_SIZE, state.ranking.length)}{" "}
+            de {state.ranking.length} · Página {page + 1} de {pages} ·{" "}
             {state.championships.final ? "Final" : "Provisional"}
           </p>
         </>
@@ -425,6 +432,7 @@ export function BroadcastRenderer({
     snapshot.scene,
     presentationElapsed,
     !!state.championships.raceChampionId,
+    state.ranking.length,
   );
   // Keep the static draw mounted during reconciliation, including the bracket
   // phase after victory. The live indicator still identifies stale snapshots.
@@ -674,7 +682,7 @@ export function BroadcastRenderer({
                 startedAt={
                   startedAt +
                   (snapshot.scene === "victory"
-                    ? VICTORY_LEADERBOARD_END_MS
+                    ? victoryLeaderboardEndMs(state.ranking.length)
                     : 0)
                 }
               />
