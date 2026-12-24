@@ -482,10 +482,9 @@ export function BroadcastRenderer({
                         ? "Apuestas cerradas"
                         : sceneLabels[scene]}
                 </p>
-                <p>
-                  {scene === "racing"
-                    ? "Resultado pendiente de confirmación"
-                    : scene === "repeat"
+                {scene !== "racing" && (
+                  <p>
+                    {scene === "repeat"
                       ? "Esperando nuevo intento"
                       : scene === "betting_open"
                         ? "Cuotas fijadas al abrir"
@@ -494,7 +493,8 @@ export function BroadcastRenderer({
                           : scene === "versus"
                             ? "La carrera se decide en la mesa"
                             : ""}
-                </p>
+                  </p>
+                )}
               </div>
             </>
           ) : scene === "victory" && winner ? (
@@ -586,13 +586,13 @@ export function BroadcastRenderer({
                   ? "Gran Derby Navideño"
                   : sceneLabels[scene]}
               </h2>
-              <p>
-                {scene === "welcome"
-                  ? state.edition.title
-                  : scene === "correction"
-                    ? "La presentación anterior se ha detenido."
+              {scene !== "correction" && (
+                <p>
+                  {scene === "welcome"
+                    ? state.edition.title
                     : "Esperando al organizador"}
-              </p>
+                </p>
+              )}
               <p className="tv-ribbon">
                 {scene === "welcome"
                   ? "La gloria está a un rollo de distancia"
