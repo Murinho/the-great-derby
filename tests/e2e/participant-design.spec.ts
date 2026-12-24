@@ -113,6 +113,16 @@ for (const width of [320, 375, 390, 430, 1200]) {
     await expect(page.locator(".participant-tree-card:focus")).toContainText(
       own.displayName,
     );
+    // Focus changes before smooth scrolling finishes. Let "Mi recorrido" settle
+    // before Playwright scrolls the next shortcut into view for its click.
+    await expect
+      .poll(() =>
+        page.locator(".participant-tree-card:focus").evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return Math.abs(r.top + r.height / 2 - (innerHeight - 100) / 2);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
     await page.getByRole("button", { name: "Ver final", exact: true }).click();
     await expect(page.locator(".participant-tree-final")).toBeFocused();
     await expect
