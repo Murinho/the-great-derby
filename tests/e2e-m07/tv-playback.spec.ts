@@ -3,8 +3,8 @@ import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { BroadcastSnapshot } from "../../packages/contracts/src/tournament.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
-function victoryBroadcast() {
-  const snapshot = bracketBroadcast(25, true);
+function victoryBroadcast(count = 25) {
+  const snapshot = bracketBroadcast(count, true);
   const state = snapshot.currentCompetitionState;
   const match = state.tournament.rounds[0]?.matches[0];
   if (!match?.result) throw new Error("Missing fixture result");
@@ -309,6 +309,8 @@ for (const count of [13, 25]) {
     test(`victory shows all ${count} participants for eight seconds per page before ${nextScene}`, async ({
       page,
     }) => {
+      // Assert page contents and duration without the initial rank-swap animation.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       const snapshot = victoryBroadcast(count);
       const state = snapshot.currentCompetitionState;
       if (championship) {
@@ -328,9 +330,7 @@ for (const count of [13, 25]) {
           },
         }),
       );
-      await page.route("**/api/editions/*/audio", (r) =>
-        r.fulfill({ json: [] }),
-      );
+      await mockTVAudio(page);
       await page.route("**/api/editions/1/broadcast", (r) =>
         r.fulfill({ json: snapshot }),
       );
