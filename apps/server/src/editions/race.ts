@@ -141,16 +141,21 @@ export async function raceProjections(
       [id],
     )
   ).rows;
+  // Include ineffective revisions too: after a reversal the next confirmation
+  // must still use the latest revision number. One bounded read per projection.
+  const latestRevisions = new Map<number, number>(
+    (
+      await c.query<{ match_id: number; n: number }>(
+        "SELECT match_id,max(revision_number)::int n FROM settlement_revisions WHERE match_id=ANY($1::int[]) GROUP BY match_id",
+        [rows.map((m) => m.id)],
+      )
+    ).rows.map((r) => [r.match_id, r.n]),
+  );
   for (const m of rows) {
     m.attempts = attempts
       .filter((a) => a.match_id === m.id)
       .map((a) => attemptDTO(a, now));
-    m.latest_revision_number = (
-      await c.query(
-        "SELECT max(revision_number)::int n FROM settlement_revisions WHERE match_id=$1",
-        [m.id],
-      )
-    ).rows[0].n;
+    m.latest_revision_number = latestRevisions.get(m.id) ?? null;
     m.result = resultDTO(
       m,
       revisions.find((r) => r.match_id === m.id),

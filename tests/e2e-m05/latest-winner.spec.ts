@@ -34,9 +34,9 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
   });
   await expect(card).toContainText("Ganador de ensayo");
   await expect(card.locator(".latest-winner-elo-rating")).toHaveText(
-    "1515 ELO",
+    "1515 Habilidad",
   );
-  await expect(card.locator(".latest-winner-elo")).toHaveText("1515 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1515 Habilidad");
   await expect(card).not.toContainText("Cambio:");
   // Portraits are decorative beside the winner's visible name. This fixture has
   // no uploaded photo, so verify the visible initials without querying ARIA roles.
@@ -76,7 +76,7 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
   };
   state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
   await page.reload();
-  await expect(card.locator(".latest-winner-elo")).toHaveText("1800 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1800 Habilidad");
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -152,10 +152,10 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
       state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
       await page.reload();
       await expect(card.locator(".latest-winner-elo-rating")).toHaveText(
-        `${rating} ELO`,
+        `${rating} Habilidad`,
       );
       await expect(card.locator(".latest-winner-elo")).toHaveText(
-        `${rating} ELO`,
+        `${rating} Habilidad`,
       );
       await expect(card).not.toContainText("Cambio:");
     }
@@ -190,11 +190,11 @@ test("latest winner presentation, responsive edge cases and snapshot recovery", 
   await expect(card.locator(".latest-winner-name")).toHaveText(
     result.profileB.displayName,
   );
-  await expect(card.locator(".latest-winner-elo")).toHaveText("1485 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1485 Habilidad");
   match.result.ratingBAfter = "1499.999999999999";
   state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
   await page.reload();
-  await expect(card.locator(".latest-winner-elo")).toHaveText("1500 ELO");
+  await expect(card.locator(".latest-winner-elo")).toHaveText("1500 Habilidad");
   match.result.ratingBAfter = null;
   state.stateVersion = (BigInt(state.stateVersion) + 1n).toString();
   await page.reload();

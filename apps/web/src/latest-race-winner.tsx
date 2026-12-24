@@ -29,7 +29,9 @@ export function WinnerCard({
           <h3 className="latest-winner-name">{winner.displayName}</h3>
         </div>
         <p className="latest-winner-elo">
-          <span className="latest-winner-elo-rating">{eloRating} ELO</span>
+          <span className="latest-winner-elo-rating">
+            {eloRating} Habilidad
+          </span>
         </p>
       </div>
     </article>

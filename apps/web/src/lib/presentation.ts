@@ -1,11 +1,11 @@
 import type { BroadcastScene } from "@derby/contracts/tournament";
+import { coins } from "./coins.js";
 export const VICTORY_LEADERBOARD_START_MS = 4000;
 export const VICTORY_LEADERBOARD_END_MS = VICTORY_LEADERBOARD_START_MS + 15000;
-const amount = (v: string) => BigInt(v).toLocaleString("es-MX");
 export function tvWealth(value: string) {
   return value.length > 24
-    ? `≈ ${value[0]}.${value.slice(1, 6)} × 10^${value.length - 1}`
-    : amount(value);
+    ? `≈ $${value[0]}.${value.slice(1, 6)} × 10^${value.length - 1}`
+    : coins(value);
 }
 export function presentationPhase(
   scene: BroadcastScene,
@@ -13,8 +13,7 @@ export function presentationPhase(
   championship: boolean,
 ): BroadcastScene {
   if (scene !== "victory") return scene;
-  if (elapsed < 2500) return "victory";
-  if (elapsed < VICTORY_LEADERBOARD_START_MS) return "bracket";
+  if (elapsed < VICTORY_LEADERBOARD_START_MS) return "victory";
   if (elapsed < VICTORY_LEADERBOARD_END_MS) return "leaderboard";
   return championship ? "awards" : "bracket";
 }

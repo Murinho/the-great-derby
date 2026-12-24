@@ -160,19 +160,19 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
     await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
       "Anulado · Reembolsado",
     );
-    await expect(mobile.locator(".prediction-result dd")).toHaveText("0 DC");
+    await expect(mobile.locator(".prediction-result dd")).toHaveText("$0");
     await expect(mobile.locator(".prediction-power")).toContainText("Liberado");
     await expect(
       mobile.locator(".ledger-entry").first().locator(".outcome-badge"),
     ).toHaveCount(0);
     await expect(mobile.locator(".ledger-entry").first()).toContainText(
-      "Cambio+100 DC",
+      "Cambio+$100",
     );
     await expect(mobile.locator(".ledger-entry").first()).toContainText(
-      "Disponible1,000 DC",
+      "Disponible$1,000",
     );
     await expect(mobile.locator(".ledger-entry").nth(1)).toContainText(
-      "Disponible900 DC",
+      "Disponible$900",
     );
     await mobile
       .locator(".balance-history")
@@ -219,7 +219,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       people.find((p) => p.id === winner).defaultDisplayName,
     );
     await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
-      "1516 ELO",
+      "1516 Habilidad",
     );
     await page.goto(`/admin?edition=${id}&view=recovery`);
     await page
@@ -280,7 +280,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       people.find((p) => p.id === opponent).defaultDisplayName,
     );
     await expect(mobile.locator(".latest-winner-elo-rating")).toHaveText(
-      "1516 ELO",
+      "1516 Habilidad",
     );
     // A failed fresh diagnostic stays visibly failed; close rechecks under lock.
     const pool = new pg.Pool({
@@ -385,7 +385,7 @@ test("M06 admin recovery, lost rollback response, corrected final, integrity and
       .getByRole("button", { name: "Clasificación", exact: true })
       .click();
     await expect(mobile.locator(".exact-coins").first()).toHaveText(
-      BigInt(enormous).toLocaleString("es-MX"),
+      `$${BigInt(enormous).toLocaleString("es-MX")}`,
     );
     expect(
       await mobile.evaluate(

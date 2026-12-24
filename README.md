@@ -4,7 +4,9 @@ Aplicación del torneo familiar de carreras físicas. Derby Coins son puntos fic
 sin valor monetario. M01–M07 implementados localmente: acceso, cuentas, preparación de torneo,
 bracket, inicio atómico, SSE, cuotas, intentos y liquidación de pronósticos. Evidencia local en
 [reporte M02](docs/runbooks/m02-report.md) y [reporte M03](docs/runbooks/m03-report.md).
-Validación cloud separada, aún no autorizada.
+El propietario informa un despliegue existente en Render. Los reportes de milestones
+conservan su evidencia histórica local; el [ensayo de rendimiento](docs/runbooks/performance-reliability.md)
+no verifica la configuración ni la capacidad del entorno cloud.
 
 ## Requisitos y stack
 
@@ -54,20 +56,21 @@ que deban preservarse. Las contraseñas de ejemplo son exclusivamente locales.
 
 ## Comandos
 
-| Comando                             | Responsabilidad                                      |
-| ----------------------------------- | ---------------------------------------------------- |
-| `pnpm dev`                          | Vite y backend en watch                              |
-| `pnpm build`                        | Contratos, dominio, servidor y SPA                   |
-| `NODE_ENV=production pnpm start`    | Fastify sirve SPA y API del mismo origen             |
-| `pnpm lint`                         | Biome lint                                           |
-| `pnpm format` / `pnpm format:check` | Formatear / comprobar formato                        |
-| `pnpm typecheck`                    | TypeScript strict por workspace                      |
-| `pnpm test`                         | Unit y propiedades de contratos/configuración        |
-| `pnpm test:integration`             | PostgreSQL real y Fastify inject; requiere build web |
-| `pnpm test:e2e`                     | Chromium, deep links, recargas y navegación          |
-| `pnpm test:e2e:m04`                 | Control, pronósticos, recuperación y saldo privado   |
-| `pnpm db:generate`                  | Drizzle Kit; revisar SQL antes de aceptar            |
-| `pnpm db:migrate`                   | Migraciones versionadas con rol migrador             |
+| Comando                             | Responsabilidad                                          |
+| ----------------------------------- | -------------------------------------------------------- |
+| `pnpm dev`                          | Vite y backend en watch                                  |
+| `pnpm build`                        | Contratos, dominio, servidor y SPA                       |
+| `NODE_ENV=production pnpm start`    | Fastify sirve SPA y API del mismo origen                 |
+| `pnpm lint`                         | Biome lint                                               |
+| `pnpm format` / `pnpm format:check` | Formatear / comprobar formato                            |
+| `pnpm typecheck`                    | TypeScript strict por workspace                          |
+| `pnpm test`                         | Unit y propiedades de contratos/configuración            |
+| `pnpm test:integration`             | PostgreSQL real y Fastify inject; requiere build web     |
+| `pnpm test:e2e`                     | Chromium, deep links, recargas y navegación              |
+| `pnpm test:e2e:m04`                 | Control, pronósticos, recuperación y saldo privado       |
+| `pnpm db:generate`                  | Drizzle Kit; revisar SQL antes de aceptar                |
+| `pnpm db:migrate`                   | Migraciones versionadas con rol migrador                 |
+| `pnpm perf:local`                   | Ensayo HTTP/SSE/navegador sobre una BD local descartable |
 
 ```sh
 pnpm build
@@ -79,6 +82,10 @@ pnpm test:e2e
 
 **Integración elimina los schemas public/drizzle de la base `_test`.** Utilizar
 exclusivamente la base descartable proporcionada; nunca datos reales.
+
+El arnés de rendimiento también rehace schemas y exige `PERF_DATABASE_URL` local
+terminada en `_test`. Usar una base separada de integración/E2E; comandos, métricas
+y límites del ensayo en [rendimiento y fiabilidad](docs/runbooks/performance-reliability.md).
 
 Ejecutar las suites con `pnpm` y TEST_DATABASE_URL explícita, como arriba. El atajo
 `node --env-file=.env --run=...` no propaga las variables del archivo al script en
@@ -114,13 +121,14 @@ limita a las rutas web actuales; `/api`, `/health` y assets inexistentes dan 404
 
 ## Deployment y CI
 
-`render.yaml` es orientativo, **no aplicado**. Un Web Service Docker y PostgreSQL
-privado, misma región (Oregon candidata), sin autodeploy. Antes de contratar,
-verificar planes/capacidades/precios: web objetivo 512 MB/0.5 CPU, PG 1 GB/0.5 CPU.
-No hay autorización de gasto ni deployment. Configurar DATABASE_URL con rol runtime
+`render.yaml` es orientativo y no acredita la configuración del despliegue existente.
+Describe un Web Service Docker y PostgreSQL privado, misma región (Oregon candidata),
+sin autodeploy. Verificar planes, capacidades y límites reales antes de modificar
+recursos; los precios reportados no determinan CPU/RAM. Esta entrega no autoriza
+cambios de gasto ni deployment. Configurar DATABASE_URL con rol runtime
 sobre conexión privada, jamás con el propietario entregado por el proveedor.
 
-Tras autorización: crear recursos y roles con secrets del proveedor, aplicar
+Para un nuevo entorno, tras autorización: crear recursos y roles con secrets del proveedor, aplicar
 migraciones una vez con migrador, provisionar grants, desplegar imagen y verificar
 HTTPS, `/health/live`, `/health/ready`, `/admin`, `/tv`, recargas y assets; confirmar
 404 JSON para `/api/missing` y `/health/missing`, ausencia de Swagger en producción,

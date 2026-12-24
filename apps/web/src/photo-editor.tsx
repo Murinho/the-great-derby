@@ -5,15 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { request, HttpError } from "./lib/http.js";
 import { ParticipantPhoto } from "./participant-photo.js";
+import { ParticipantIcon } from "./participant-art.js";
 type Selection = { file: File; url: string; width: number; height: number };
 export function PhotoEditor({
   participantId,
   name,
   photo,
+  presentation = "default",
 }: {
   participantId: number;
   name: string;
   photo: z.infer<typeof Photo> | null;
+  presentation?: "default" | "participant";
 }) {
   const client = useQueryClient();
   const [saved, setSaved] = useState(photo);
@@ -162,7 +165,10 @@ export function PhotoEditor({
     : 1;
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
   return (
-    <section className="photo-editor" aria-label={`Foto de ${name}`}>
+    <section
+      className={`photo-editor${presentation === "participant" ? " participant-profile-photo" : ""}`}
+      aria-label={`Foto de ${name}`}
+    >
       <div className="photo-editor-portrait">
         <ParticipantPhoto photo={saved} name={name} />
         <button
@@ -201,19 +207,25 @@ export function PhotoEditor({
         }}
       />
       <button
+        className="photo-change"
         type="button"
         disabled={pending}
         onClick={() => picker.current?.click()}
       >
-        {saved ? "Cambiar foto" : "Subir foto"}
+        {presentation === "participant" && <ParticipantIcon name="image" />}
+        {saved || presentation === "participant"
+          ? "Cambiar foto"
+          : "Subir foto"}
       </button>
       <small>JPG, PNG o WebP · Máx. 5 MB</small>
       {saved && (
         <button
+          className="photo-remove"
           type="button"
           disabled={pending}
           onClick={() => setRemoving(true)}
         >
+          {presentation === "participant" && <ParticipantIcon name="trash" />}
           Quitar foto
         </button>
       )}

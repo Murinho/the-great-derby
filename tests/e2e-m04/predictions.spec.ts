@@ -97,7 +97,7 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
     })
     .click();
   await page.getByRole("dialog").locator("button.rider-card").last().click();
-  await page.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+  await page.getByLabel("Cantidad ($)", { exact: true }).fill("100");
   await page.getByRole("button", { name: "×2", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Revisar pronóstico", exact: true }),
@@ -121,21 +121,31 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 900 });
+  const delegatedRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" && request.url().endsWith("/delegated-bets"),
+  );
   await page
     .getByRole("button", { name: "Confirmar pronóstico", exact: true })
     .click();
+  expect((await delegatedRequest).postDataJSON()).toMatchObject({
+    amount: "100",
+    powerFactor: 2,
+    ownerId: people[3]?.id,
+    delegatedConsent: true,
+  });
   await expect(
     page.getByRole("heading", { name: "Pronóstico confirmado", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".confirmed-prediction")).toHaveCount(1);
   await expect(page.locator(".confirmed-prediction-stake dd")).toHaveText(
-    "100 DC",
+    "$100",
   );
   await expect(
     page.locator(".confirmed-prediction .power-badge"),
   ).toContainText("Poder ×2");
   await expect(page.locator(".confirmed-prediction-return dd")).toHaveText(
-    "300 DC",
+    "$300",
   );
   await page
     .locator(".confirmed-prediction")
@@ -163,15 +173,18 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       .click();
     await expect(mobile.locator(".rider-card").first()).toBeEnabled();
     await mobile.locator(".rider-card").first().click();
-    await mobile.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await mobile.getByLabel("Cantidad ($)", { exact: true }).fill("100");
+    await expect(
+      mobile.getByLabel("Cantidad ($)", { exact: true }),
+    ).toHaveValue("100");
     await mobile.getByRole("button", { name: "×3", exact: true }).click();
     await expect(mobile.locator(".rider-card").first()).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await mobile.getByLabel("Cantidad (DC)", { exact: true }).focus();
+    await mobile.getByLabel("Cantidad ($)", { exact: true }).focus();
     await expect(
-      mobile.getByLabel("Cantidad (DC)", { exact: true }),
+      mobile.getByLabel("Cantidad ($)", { exact: true }),
     ).toBeFocused();
     await expect(mobile.locator(".participant-masthead")).toContainText(
       "EDICIÓN 2054",
@@ -194,9 +207,17 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       await route.fetch();
       await route.abort("failed");
     });
+    const betRequest = mobile.waitForRequest(
+      (request) =>
+        request.method() === "POST" && request.url().endsWith("/bets"),
+    );
     await mobile
       .getByRole("button", { name: "Confirmar pronóstico", exact: true })
       .click();
+    expect((await betRequest).postDataJSON()).toMatchObject({
+      amount: "100",
+      powerFactor: 3,
+    });
     await expect(mobile.getByText(/Resultado desconocido/)).toBeVisible();
     await expect(
       mobile.getByRole("heading", {
@@ -218,7 +239,7 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       mobile.locator(".confirmed-prediction .power-badge"),
     ).toContainText("Poder ×3");
     await expect(mobile.locator(".confirmed-prediction-return dd")).toHaveText(
-      "400 DC",
+      "$400",
     );
     await mobile
       .locator(".confirmed-prediction")
@@ -253,8 +274,8 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       "Ya tienes un pronóstico",
     );
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
-    await expect(mobile.locator(".wallet-card")).toContainText("900 DC");
-    await expect(mobile.locator(".wallet-card")).toContainText("100 DC");
+    await expect(mobile.locator(".wallet-card")).toContainText("$900");
+    await expect(mobile.locator(".wallet-card")).toContainText("$100");
     await mobile.screenshot({
       path: info.outputPath("m04-mobile-wallet.png"),
       fullPage: true,
@@ -295,7 +316,7 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       .getByRole("dialog")
       .locator("button.rider-card:not([disabled])")
       .click();
-    await page.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await page.getByLabel("Cantidad ($)", { exact: true }).fill("100");
     await page.getByRole("checkbox").check();
     await page
       .getByRole("button", { name: "Revisar pronóstico", exact: true })
@@ -313,7 +334,7 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       "Jinete de prueba B",
     );
     await expect(page.locator(".confirmed-prediction-return dd")).toHaveText(
-      "200 DC",
+      "$200",
     );
     await page
       .getByRole("button", { name: "Cerrar panel", exact: true })
@@ -335,7 +356,7 @@ test("desktop control, delegated consent and mobile exact review, receipt and pr
       .locator("button.rider-card:not([disabled])")
       .first()
       .click();
-    await page.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await page.getByLabel("Cantidad ($)", { exact: true }).fill("100");
     await page.getByRole("checkbox").check();
     await page
       .getByRole("button", { name: "Revisar pronóstico", exact: true })

@@ -203,21 +203,17 @@ for (const width of [320, 375, 390, 430]) {
       "4",
     ]);
     await expect(page.locator(".own-row")).toHaveCount(1);
-    await expect(page.locator(".own-row .exact-coins")).toHaveText("1,100");
+    await expect(page.locator(".own-row .exact-coins")).toHaveText("$1,100");
     await expect(page.locator(".participant-statistic dt")).toHaveText([
       "Aciertos",
       "Beneficio neto",
       "Racha actual / máxima",
-      "Retorno de Inversión",
-      "Importe válido liquidado",
       "Mayor ascenso / remontada",
     ]);
     await expect(page.locator(".participant-statistic dd")).toHaveText([
       "1/2 · 50.00%",
-      "+250 DC",
+      "+$250",
       "1 / 1",
-      "25.00%",
-      "1,000 DC",
       "2 / 3 puestos",
     ]);
     for (const tile of await page.locator(".participant-statistic").all())
@@ -273,10 +269,10 @@ for (const width of [320, 375, 390, 430]) {
       `Tu posición: 7 · ${row.displayName}`,
     );
     await expect(page.locator(".own-row .exact-coins")).toHaveText(
-      BigInt(row.wealth).toLocaleString("es-MX"),
+      `$${BigInt(row.wealth).toLocaleString("es-MX")}`,
     );
     await expect(page.locator(".statistic-negative")).toHaveText(
-      `${BigInt(row.statistics.netProfit).toLocaleString("es-MX")} DC`,
+      `-$${(-BigInt(row.statistics.netProfit)).toLocaleString("es-MX")}`,
     );
     await checkLayout(page);
     await page.screenshot({
@@ -298,10 +294,8 @@ for (const width of [320, 375, 390, 430]) {
     await update();
     await expect(page.locator(".participant-statistic dd")).toHaveText([
       "0/0 · Sin datos",
-      "0 DC",
+      "$0",
       "0 / 0",
-      "Sin datos",
-      "0 DC",
       "0 / 0 puestos",
     ]);
     state.leaderboard = state.leaderboard.filter(

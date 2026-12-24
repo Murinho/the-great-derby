@@ -1,0 +1,128 @@
+/* Only the participant profile opts into these controls; Admin keeps its editor. */
+.participant-experience .participant-profile-photo,
+.participant-experience .participant-profile-form {
+  margin-block: 16px;
+  padding: 20px;
+  border: 1px solid var(--participant-border);
+  border-radius: 12px;
+  background: var(--color-derby-cream);
+  color: var(--participant-text);
+}
+.participant-experience .participant-profile-photo {
+  justify-items: center;
+  gap: 12px;
+  border-top: 6px solid var(--participant-burgundy);
+  text-align: center;
+}
+.participant-profile-photo .photo-editor-portrait {
+  width: 120px;
+  height: 120px;
+  margin-bottom: 4px;
+}
+.participant-profile-photo .participant-photo {
+  border-color: var(--participant-gold);
+}
+.participant-profile-photo .photo-camera {
+  right: -4px;
+  margin: 0;
+  background: var(--participant-forest);
+  border-color: var(--participant-gold);
+  color: var(--participant-card);
+}
+.participant-profile-photo > :is(.photo-change, .photo-remove),
+.participant-profile-form button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 20px;
+  border: 1.5px solid var(--participant-forest);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--participant-forest);
+  font: 600 16px / 1.5 var(--participant-sans);
+}
+.participant-profile-photo > :is(.photo-change, .photo-remove) {
+  width: min(100%, 200px);
+}
+.participant-profile-photo > .photo-remove {
+  width: min(100%, 180px);
+  margin-top: 4px;
+  border-color: var(--participant-negative);
+  color: var(--participant-negative);
+}
+.participant-profile-photo > small {
+  color: var(--participant-muted);
+  font-size: 13px;
+}
+.participant-profile-photo > [role="status"] {
+  margin: 0;
+}
+.participant-profile-form fieldset {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.participant-profile-form label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.participant-profile-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--participant-forest);
+  font-weight: 600;
+}
+.participant-profile-label svg,
+.participant-profile-form button svg,
+.participant-profile-photo > button svg {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+}
+.participant-profile-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 2px solid var(--participant-forest);
+  border-radius: 10px;
+  background: var(--participant-card);
+  color: var(--participant-text);
+  font: 400 16px / 1.5 var(--participant-sans);
+}
+.participant-profile-form input:user-invalid {
+  border-color: var(--participant-negative);
+}
+.participant-profile-form input:disabled {
+  border-color: var(--participant-muted);
+  background: var(--participant-page);
+  color: var(--participant-muted);
+  opacity: 1;
+}
+.participant-profile-form button[type="submit"] {
+  justify-self: center;
+  width: min(100%, 260px);
+  margin-top: 4px;
+  background: var(--participant-forest);
+  color: var(--participant-card);
+  box-shadow: var(--participant-shadow);
+}
+.participant-profile-form button:disabled,
+.participant-profile-photo > button:disabled {
+  opacity: 0.65;
+}
+.participant-profile-form :is(input, button):focus-visible,
+.participant-profile-photo > button:focus-visible,
+.participant-profile-photo .photo-camera:focus-visible {
+  outline: 3px solid var(--participant-positive);
+  outline-offset: 3px;
+}

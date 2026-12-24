@@ -66,9 +66,11 @@ export function Trophy({ coins = false }: { coins?: boolean }) {
       className="tv-trophy"
       viewBox="0 0 120 120"
       role="img"
-      aria-label={coins ? "Trofeo Derby Coins" : "Trofeo del Derby"}
+      aria-label={
+        coins ? "Trofeo del campeonato por saldo" : "Trofeo del Derby"
+      }
     >
-      <title>{coins ? "Derby Coins" : "Campeonato de carreras"}</title>
+      <title>{coins ? "Campeonato por saldo" : "Campeonato de carreras"}</title>
       {coins ? (
         <g fill="#d4af67" stroke="#86612e" strokeWidth="2">
           {[0, 1, 2].map((i) => (

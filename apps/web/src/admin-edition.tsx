@@ -108,7 +108,7 @@ export function AdminEditionPage(props: Props) {
             <ol>
               {state.ranking.map((p) => (
                 <li key={p.participantId}>
-                  Puesto {p.rank} · {p.displayName} · {p.wealth} DC
+                  Puesto {p.rank} · {p.displayName} · ${p.wealth}
                 </li>
               ))}
             </ol>
@@ -190,7 +190,7 @@ export function AdminEditionPage(props: Props) {
               <dt>Cuenta regresiva</dt>
               <dd>{state.rules.countdownSeconds} segundos</dd>
               <dt>Crédito inicial por pronosticador</dt>
-              <dd>1,000 DC · una sola vez al iniciar</dd>
+              <dd>$1,000 · una sola vez al iniciar</dd>
               <dt>Elo inicial de corredores nuevos</dt>
               <dd>
                 1500 · asignación permitida de 1200 a 1800 antes del inicio;
@@ -690,7 +690,7 @@ function Draw({
           </ul>
           <p>
             El inicio congela inscripciones, modalidades y Elo. Cada
-            pronosticador recibirá 1,000 DC una sola vez.
+            pronosticador recibirá $1,000 una sola vez.
           </p>
           <button
             type="button"
@@ -729,7 +729,7 @@ function Draw({
         <h3>Iniciar «{state.edition.title}»</h3>
         <p>
           Se congelarán roster, modalidades y Elo inicial. Cada pronosticador
-          recibirá exactamente 1000 DC una sola vez. No se abrirán pronósticos.
+          recibirá exactamente $1000 una sola vez. No se abrirán pronósticos.
         </p>
         <button
           type="button"

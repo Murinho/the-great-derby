@@ -141,7 +141,7 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
       .getByRole("button", { name: "Pronosticar", exact: true })
       .click();
     await mobile.locator(".rider-card").first().click();
-    await mobile.getByLabel("Cantidad (DC)", { exact: true }).fill("100");
+    await mobile.getByLabel("Cantidad ($)", { exact: true }).fill("100");
     await mobile
       .getByRole("button", { name: "Revisar pronóstico", exact: true })
       .click();
@@ -168,10 +168,10 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
       "Reservado",
     );
     await expect(losing.locator(".ledger-entry").first()).toContainText(
-      "Reservado100 DC",
+      "Reservado$100",
     );
     await expect(losing.locator(".ledger-entry").first()).toContainText(
-      "Disponible900 DC",
+      "Disponible$900",
     );
     await losing.locator(".balance-history").screenshot({
       path: info.outputPath("balance-pending-360.png"),
@@ -295,7 +295,7 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await page.unroute("**/matches/*/settle");
     await expect(page.locator(".race-result")).toContainText("Último ganador");
     await expect(page.locator(".latest-winner-elo-rating")).toHaveText(
-      "1516 ELO",
+      "1516 Habilidad",
     );
     await shot("admin-settled");
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
@@ -303,18 +303,18 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await expect(mobile.locator(".prediction-card .outcome-badge")).toHaveText(
       "Ganado",
     );
-    await expect(mobile.locator(".prediction-result dd")).toHaveText("+100 DC");
+    await expect(mobile.locator(".prediction-result dd")).toHaveText("+$100");
     await expect(mobile.locator(".prediction-details")).toContainText(
-      "Retorno total200 DC",
+      "Retorno total$200",
     );
     await expect(mobile.locator(".ledger-entry").first()).toContainText(
-      "Cambio+100 DC",
+      "Cambio+$100",
     );
     await expect(mobile.locator(".ledger-entry").first()).toContainText(
-      "Disponible1,100 DC",
+      "Disponible$1,100",
     );
     await expect(mobile.locator(".ledger-entry").nth(1)).toContainText(
-      "Disponible900 DC",
+      "Disponible$900",
     );
     await mobile.screenshot({
       path: `${dir}/participant-won.png`,
@@ -324,15 +324,15 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await expect(losing.locator(".prediction-card .outcome-badge")).toHaveText(
       "Perdido",
     );
-    await expect(losing.locator(".prediction-result dd")).toHaveText("−100 DC");
+    await expect(losing.locator(".prediction-result dd")).toHaveText("−$100");
     await expect(losing.locator(".prediction-power")).toContainText(
       "Poder ×2Consumido",
     );
     await expect(losing.locator(".ledger-entry").first()).toContainText(
-      "Cambio−100 DC",
+      "Cambio−$100",
     );
     await expect(losing.locator(".ledger-entry").first()).toContainText(
-      "Disponible900 DC",
+      "Disponible$900",
     );
     await losing.screenshot({
       path: `${dir}/participant-lost.png`,
@@ -429,15 +429,15 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
         .locator(".prediction-card")
         .first()
         .locator(".prediction-result dd"),
-    ).toHaveText("0 DC");
+    ).toHaveText("$0");
     await expect(mobile.locator(".prediction-power").first()).toContainText(
       "Poder ×3Liberado",
     );
     await expect(mobile.locator(".ledger-entry").first()).toContainText(
-      "Cambio+100 DC",
+      "Cambio+$100",
     );
     await expect(mobile.locator(".ledger-entry").first()).toContainText(
-      "Disponible1,100 DC",
+      "Disponible$1,100",
     );
     await expect(
       mobile.locator(".ledger-entry").first().locator(".outcome-badge"),
@@ -622,7 +622,7 @@ test("M05 physical result, correction, lost response, retry, forfeit and private
     await mobile.reload();
     await mobile.getByRole("button", { name: "Mi saldo", exact: true }).click();
     await expect(mobile.locator(".wallet-card")).toContainText(
-      BigInt(huge).toLocaleString("es-MX"),
+      `$${BigInt(huge).toLocaleString("es-MX")}`,
     );
     await mobile.setViewportSize({ width: 320, height: 844 });
     await expect(

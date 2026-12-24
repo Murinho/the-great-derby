@@ -3,13 +3,13 @@ import type {
   EditionSnapshot,
 } from "@derby/contracts/tournament";
 import type { z } from "zod";
+import { coins } from "./lib/coins.js";
 import { ParticipantPhoto } from "./participant-photo.js";
 import { GoldTrophy } from "./participant-art.js";
 import { StatisticIcon } from "./participant-statistic-icon.js";
 import "./recovery.css";
 import "./participant-classification.css";
 
-const coins = (value: string) => BigInt(value).toLocaleString("es-MX");
 export function StatisticsSummary({
   statistics: s,
 }: {
@@ -25,23 +25,13 @@ export function StatisticsSummary({
     {
       icon: "coins",
       label: "Beneficio neto",
-      value: `${profit > 0n ? "+" : ""}${coins(s.netProfit)} DC`,
+      value: `${profit > 0n ? "+" : ""}${coins(s.netProfit)}`,
       tone: profit > 0n ? "positive" : profit < 0n ? "negative" : "neutral",
     },
     {
       icon: "streak",
       label: "Racha actual / máxima",
       value: `${s.currentStreak} / ${s.maxStreak}`,
-    },
-    {
-      icon: "chart",
-      label: "Retorno de Inversión",
-      value: s.roi === null ? "Sin datos" : `${s.roi}%`,
-    },
-    {
-      icon: "coins",
-      label: "Importe válido liquidado",
-      value: `${coins(s.settledStake)} DC`,
     },
     {
       icon: "rise",
@@ -128,7 +118,7 @@ export function Leaderboard({
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Participante</th>
-                <th scope="col">Total DC</th>
+                <th scope="col">Total ($)</th>
                 <th scope="col" aria-label="Cambio de posición">
                   Δ
                 </th>
@@ -319,7 +309,7 @@ export function Champions({ state }: { state: EditionSnapshot }) {
                   (r) => r.participantId === c.coinChampionIds[0],
                 )?.wealth ?? "0",
               )}{" "}
-              DC · Mayor saldo elegible
+              · Mayor saldo elegible
             </p>
           )}
         </article>

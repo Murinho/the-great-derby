@@ -203,6 +203,7 @@ export function ParticipantBracket({
                     key={node.key}
                     ref={node.final ? final : undefined}
                     data-race-id={node.match?.id}
+                    data-race-status={node.match?.status}
                     data-bye={node.participantId}
                     data-node-key={node.key}
                     className={`participant-tree-card ${node.final ? "participant-tree-final" : ""} ${highlight && route.cards.has(node.key) ? "route-card" : ""}`}

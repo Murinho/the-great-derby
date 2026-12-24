@@ -166,3 +166,24 @@ Passed lint, formatting, typecheck and build; the participant suite passed all
 removing the old balance heading. Browser inspection confirmed matching font,
 size, weight, line height and letter spacing across all five sections at 320,
 390 and 1440 px, with one section title above each selector and no overflow.
+
+## Follow-up — CI shortcut scroll synchronization
+
+The responsive tournament test now waits for the focused card to reach its
+vertical center after “Mi recorrido” before clicking “Ver final”. Focus is
+immediate, while smooth scrolling is asynchronous. Playwright's automatic scroll
+to the next button could interrupt the first animation and leave the final below
+the visible area. The wait checks geometry with the existing polling timeout;
+the final visibility assertion remains in place. Application behavior is unchanged.
+
+Reproduced locally in Chromium at 320 px with temporary CDP CPU throttling
+(`Emulation.setCPUThrottlingRate`, rate 6), two workers and no retries: the original
+test failed all four repetitions at the reported final visibility assertion;
+the synchronized test passed all ten repetitions. The temporary throttling and
+diagnostic instrumentation are not part of the test change.
+
+Validation: `pnpm test:e2e` passed all 51 main scenarios and the isolated photo
+scenario; the six participant design scenarios also passed with reduced motion.
+Build, lint, formatting, typecheck and all 227 unit tests passed. Integration,
+milestone-specific E2E and Docker checks were not rerun for this test-only change.
+Remote CI remains pending publication of the fix.

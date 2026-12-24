@@ -12,11 +12,13 @@ export function AdminBroadcast({
   id,
   command,
   fresh,
+  observedSceneVersion,
 }: {
   actor: number;
   id: number;
   command: EditionCommandController;
   fresh: boolean;
+  observedSceneVersion: string;
 }) {
   const query = useBroadcast(`account:${actor}`, id);
   const [selected, setSelected] = useState("");
@@ -52,7 +54,7 @@ export function AdminBroadcast({
           <BroadcastRenderer
             snapshot={value}
             stale={!fresh}
-            safe={!fresh && query.isFetching}
+            safe={BigInt(observedSceneVersion) > BigInt(value.sceneVersion)}
           />
           <p className="console-caption">
             La vista previa no confirma recepción en TV.

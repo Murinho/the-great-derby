@@ -53,3 +53,24 @@ la composición sigue esa descripción y los recursos de la TV existente.
 Las capturas automatizadas no sustituyen una comprobación de legibilidad a
 la distancia real de la televisión. Los nombres extremos se envuelven hasta tres
 líneas y después se recortan visualmente, conservando el texto en el DOM.
+
+## Refinamiento de carreras finalizadas
+
+Las tarjetas `settled` y `locked` usan el mismo gris cálido y texto atenuado del
+cuadro participante. Sus cintas y checks pasan a un verde grisáceo, sin sombra.
+Los nombres siguen nítidos y los ganadores oficiales conservan su marca. Próximas,
+provisionales y pases directos mantienen su presentación; el duelo actual conserva
+el contorno dorado. La clase visual depende del estado autoritativo de cada
+snapshot, por lo que una corrección también restaura la apariencia correspondiente.
+
+Verificación: build, lint sin avisos, formato, typecheck y 216 pruebas unitarias
+correctos. Los ocho escenarios de `playwright.tv.config.ts` pasan, incluyendo
+geometría, scroll, cambios en vivo, cierre y corrección; los cinco del bracket se
+repitieron tras el ajuste final de CSS. Se inspeccionaron capturas de finalizadas
+a 1920×1080 y 1440×900 y una [edición ficticia en curso](../evidence/tv-bracket/8-1920-mixed-muted.png)
+con carreras `locked`/`settled`, duelo actual y próximas en el mismo cuadro.
+Contraste calculado de nombres: 5.19:1 sobre la superficie finalizada.
+
+No se ejecutaron integración PostgreSQL, suites con backend ni Docker para este
+refinamiento de presentación. Sigue pendiente verificar legibilidad a distancia
+en una TV física. No se desplegó ni modificó Notion.

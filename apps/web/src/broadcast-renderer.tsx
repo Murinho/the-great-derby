@@ -6,6 +6,7 @@ import type {
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { BroadcastPortrait, DerbyCrest, Trophy } from "./broadcast-art.js";
 import { TVBracket } from "./tv-bracket.js";
+import { coins } from "./lib/coins.js";
 import {
   presentationPhase,
   tvWealth,
@@ -13,8 +14,10 @@ import {
   VICTORY_LEADERBOARD_START_MS,
 } from "./lib/presentation.js";
 import { useServerNow } from "./lib/clock.js";
+import { usePresentationElapsed } from "./lib/presentation-clock.js";
 import { matchRoundLabel } from "./lib/tv-bracket.js";
 import "./broadcast.css";
+import "./tv-leaderboard.css";
 
 export const sceneLabels: Record<BroadcastScene, string> = {
   welcome: "Bienvenida",
@@ -29,17 +32,16 @@ export const sceneLabels: Record<BroadcastScene, string> = {
   repeat: "La carrera se repite",
   victory: "Victoria confirmada",
   upset: "Victoria sorpresa",
-  leaderboard: "Clasificación DC",
+  leaderboard: "Clasificación por saldo",
   grand_final: "Gran final",
   race_champion: "Campeón del Derby",
-  coin_champion: "Campeón Derby Coins",
+  coin_champion: "Campeón por saldo",
   awards: "Dos campeonatos · Una gran noche",
   closing: "¡Gracias por correr juntos!",
   intermission: "En breve",
   correction: "Resultado en revisión",
 };
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
-const amount = (v: string) => BigInt(v).toLocaleString("es-MX");
 function odds(v: string) {
   return `${v.slice(0, -2) || "0"}.${v.slice(-2)}×`;
 }
@@ -73,12 +75,15 @@ function TVLeaderboard({
   match,
   now,
   startedAt,
+  variant,
 }: {
   state: EditionSnapshot;
   match?: Match;
   now: number;
   startedAt: number;
+  variant: "standard" | "tv";
 }) {
+  const isTV = variant === "tv";
   const reduced = useReducedMotion();
   const elapsed = Math.max(0, now - startedAt);
   const result = match?.result;
@@ -117,69 +122,176 @@ function TVLeaderboard({
               0),
         )
       : current;
-  return (
-    <div className="tv-leaderboard">
-      <div className="tv-ranking-head">
-        <span>Puesto</span>
-        <span>Participante</span>
-        <span>Patrimonio</span>
-        <span>Cambio</span>
-      </div>
-      <LayoutGroup>
-        {rows.map((row) => {
-          const before = valid
-            ? baseline?.find((b) => b.participantId === row.participantId)
-            : null;
-          const delta = before ? before.rank - row.rank : null;
-          const p = person(state, row.participantId);
-          return (
-            <motion.div
-              layout={reduced ? false : "position"}
-              transition={{ layout: { duration: 1.5, ease: "easeInOut" } }}
-              className="tv-ranking-row"
-              key={row.participantId}
-            >
-              <strong>
-                {animate && elapsed < 1000 ? before?.rank : row.rank}
-              </strong>
-              <span className="tv-ranking-person">
-                {p && (
-                  <BroadcastPortrait photo={p.photo} name={p.displayName} />
-                )}
-                <b>{row.displayName}</b>
-              </span>
-              <b className="tv-coins" title={`${amount(row.wealth)} DC`}>
-                {tvWealth(
-                  animate && elapsed < 500
-                    ? (before?.wealth ?? row.wealth)
-                    : row.wealth,
-                )}{" "}
-                <small>DC</small>
-              </b>
-              <span
-                className="tv-rank-change"
-                style={{ opacity: !animate || elapsed >= 2800 ? 1 : 0 }}
+  const rowMotion = {
+    layout: reduced ? false : ("position" as const),
+    layoutDependency: `${page}:${animate && elapsed < 1000 ? "before" : "after"}`,
+    transition: { layout: { duration: 1.5, ease: "easeInOut" as const } },
+  };
+  const renderedRows = (
+    <LayoutGroup>
+      {rows.map((row) => {
+        const before = valid
+          ? baseline?.find((b) => b.participantId === row.participantId)
+          : null;
+        const delta = before ? before.rank - row.rank : null;
+        const p = person(state, row.participantId);
+        const displayedRank =
+          animate && elapsed < 1000 ? (before?.rank ?? row.rank) : row.rank;
+        const wealth = tvWealth(
+          animate && elapsed < 500
+            ? (before?.wealth ?? row.wealth)
+            : row.wealth,
+        );
+        const showChange = !animate || elapsed >= 2800;
+        const direction =
+          delta === null
+            ? "unavailable"
+            : delta > 0
+              ? "up"
+              : delta < 0
+                ? "down"
+                : "unchanged";
+        const changeLabel =
+          delta === null
+            ? "Cambio de puesto no disponible"
+            : delta === 0
+              ? "Sin cambio de puesto"
+              : `${delta > 0 ? "Sube" : "Baja"} ${Math.abs(delta)} ${Math.abs(delta) === 1 ? "puesto" : "puestos"}`;
+        const rank = (
+          <strong
+            key="rank"
+            className={isTV ? "tv-rank-medallion" : undefined}
+            data-rank={displayedRank}
+          >
+            {isTV && displayedRank === 1 && (
+              <svg
+                className="tv-rank-crown"
+                viewBox="0 0 32 20"
+                aria-hidden="true"
               >
-                {!animate || elapsed >= 2800
-                  ? delta === null
-                    ? "—"
-                    : delta > 0
-                      ? `↑ ${delta}`
-                      : delta < 0
-                        ? `↓ ${-delta}`
-                        : "—"
-                  : ""}
-              </span>
-            </motion.div>
-          );
-        })}
-      </LayoutGroup>
-      {!rows.length && <p>Aún no hay clasificación.</p>}
-      <p className="tv-page">
-        {page * 6 + 1}–{Math.min(page * 6 + 6, state.ranking.length)} de{" "}
-        {state.ranking.length} · Página {page + 1} de {pages} ·{" "}
-        {state.championships.final ? "Final" : "Provisional"}
-      </p>
+                <path d="m3 5 7 5 6-8 6 8 7-5-4 12H7Z" />
+                <path d="M8 19h16" />
+              </svg>
+            )}
+            {displayedRank}
+          </strong>
+        );
+        const identity = (
+          <span key="identity" className="tv-ranking-person">
+            {p && <BroadcastPortrait photo={p.photo} name={p.displayName} />}
+            <b title={row.displayName}>{row.displayName}</b>
+          </span>
+        );
+        const amount = (
+          <b
+            key="wealth"
+            className="tv-coins"
+            data-long={wealth.length > 20 || undefined}
+            title={coins(row.wealth)}
+          >
+            {wealth}
+          </b>
+        );
+        const change = (
+          <span
+            key="change"
+            className="tv-rank-change"
+            style={{ opacity: showChange ? 1 : 0 }}
+          >
+            <span
+              className="tv-change-badge"
+              data-direction={direction}
+              role="img"
+              aria-label={
+                showChange ? changeLabel : "Cambio de puesto pendiente"
+              }
+            >
+              {showChange
+                ? delta === null || delta === 0
+                  ? "—"
+                  : `${delta > 0 ? "↑" : "↓"} ${Math.abs(delta)}`
+                : ""}
+            </span>
+          </span>
+        );
+        return isTV ? (
+          <motion.tr
+            {...rowMotion}
+            className="tv-ranking-row"
+            data-rank={displayedRank}
+            key={row.participantId}
+          >
+            <td>{rank}</td>
+            <td>{identity}</td>
+            <td>{amount}</td>
+            <td>{change}</td>
+          </motion.tr>
+        ) : (
+          <motion.div
+            {...rowMotion}
+            className="tv-ranking-row"
+            key={row.participantId}
+          >
+            {rank}
+            {identity}
+            {amount}
+            {change}
+          </motion.div>
+        );
+      })}
+    </LayoutGroup>
+  );
+  return (
+    <div
+      className={`tv-leaderboard${isTV ? " tv-leaderboard--medallions" : ""}`}
+    >
+      {isTV ? (
+        <table
+          className="tv-ranking-table"
+          aria-label="Clasificación por saldo"
+        >
+          <colgroup>
+            <col className="tv-ranking-position-column" />
+            <col />
+            <col className="tv-ranking-wealth-column" />
+            <col className="tv-ranking-change-column" />
+          </colgroup>
+          <thead>
+            <tr className="tv-ranking-head">
+              <th scope="col">Puesto</th>
+              <th scope="col">Participante</th>
+              <th scope="col">Patrimonio</th>
+              <th scope="col">Cambio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {renderedRows}
+            {!rows.length && (
+              <tr>
+                <td colSpan={4} className="tv-ranking-empty">
+                  Aún no hay clasificación.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      ) : (
+        <>
+          <div className="tv-ranking-head">
+            <span>Puesto</span>
+            <span>Participante</span>
+            <span>Patrimonio</span>
+            <span>Cambio</span>
+          </div>
+          {renderedRows}
+          {!rows.length && <p>Aún no hay clasificación.</p>}
+          <p className="tv-page">
+            {page * 6 + 1}–{Math.min(page * 6 + 6, state.ranking.length)} de{" "}
+            {state.ranking.length} · Página {page + 1} de {pages} ·{" "}
+            {state.championships.final ? "Final" : "Provisional"}
+          </p>
+        </>
+      )}
     </div>
   );
 }
@@ -228,7 +340,7 @@ function TVAwards({
             </p>
           </>
         )}
-        <p>Campeonato del Derby · Derby Coins</p>
+        <p>Campeonato del Derby · Campeonato por saldo</p>
       </div>
     );
   }
@@ -238,9 +350,7 @@ function TVAwards({
         <div className="tv-award" key={title}>
           <Trophy coins={title === "coins"} />
           <h2>
-            {title === "race"
-              ? "Campeonato del Derby"
-              : "Campeonato Derby Coins"}
+            {title === "race" ? "Campeonato del Derby" : "Campeonato por saldo"}
           </h2>
           <div className="tv-champions">
             {(title === "race" ? [c.raceChampionId] : coinIds)
@@ -260,11 +370,10 @@ function TVAwards({
                   </p>
                   {title === "coins" && (
                     <b>
-                      {amount(
+                      {coins(
                         state.ranking.find((r) => r.participantId === p.id)
                           ?.wealth ?? "0",
-                      )}{" "}
-                      DC
+                      )}
                     </b>
                   )}
                 </div>
@@ -292,20 +401,29 @@ export function BroadcastRenderer({
   snapshot,
   stale = false,
   safe = false,
+  leaderboardVariant = "standard",
 }: {
   snapshot: BroadcastSnapshot;
   stale?: boolean;
   safe?: boolean;
+  leaderboardVariant?: "standard" | "tv";
 }) {
   const now = useServerNow(snapshot.serverTime);
   const state = snapshot.currentCompetitionState,
     startedAt = Date.parse(snapshot.sceneStartedAt);
+  const presentationKey = `${snapshot.editionId}:${snapshot.sceneVersion}:${snapshot.scene}:${snapshot.sceneStartedAt}:${snapshot.refs.revisionId}`;
+  const presentationElapsed = usePresentationElapsed(
+    snapshot.serverTime,
+    startedAt,
+    presentationKey,
+  );
+  const presentationNow = startedAt + presentationElapsed;
   const match = state.tournament.rounds
     .flatMap((r) => r.matches)
     .find((m) => m.id === snapshot.refs.matchId);
   let scene = presentationPhase(
     snapshot.scene,
-    now - startedAt,
+    presentationElapsed,
     !!state.championships.raceChampionId,
   );
   // Keep the static draw mounted during reconciliation, including the bracket
@@ -482,10 +600,9 @@ export function BroadcastRenderer({
                         ? "Apuestas cerradas"
                         : sceneLabels[scene]}
                 </p>
-                <p>
-                  {scene === "racing"
-                    ? "Resultado pendiente de confirmación"
-                    : scene === "repeat"
+                {scene !== "racing" && (
+                  <p>
+                    {scene === "repeat"
                       ? "Esperando nuevo intento"
                       : scene === "betting_open"
                         ? "Cuotas fijadas al abrir"
@@ -494,7 +611,8 @@ export function BroadcastRenderer({
                           : scene === "versus"
                             ? "La carrera se decide en la mesa"
                             : ""}
-                </p>
+                  </p>
+                )}
               </div>
             </>
           ) : scene === "victory" && winner ? (
@@ -531,11 +649,13 @@ export function BroadcastRenderer({
             </>
           ) : scene === "leaderboard" ? (
             <>
-              <h2 className="tv-title">Clasificación DC</h2>
+              <h2 className="tv-title">Clasificación por saldo</h2>
               <TVLeaderboard
+                variant={leaderboardVariant}
+                key={presentationKey}
                 state={state}
                 match={match}
-                now={now}
+                now={presentationNow}
                 startedAt={
                   startedAt +
                   (snapshot.scene === "victory"
@@ -550,7 +670,7 @@ export function BroadcastRenderer({
               <TVAwards
                 state={state}
                 scene={scene}
-                now={now}
+                now={presentationNow}
                 startedAt={
                   startedAt +
                   (snapshot.scene === "victory"
@@ -574,7 +694,7 @@ export function BroadcastRenderer({
               <TVAwards
                 state={state}
                 scene="awards"
-                now={now}
+                now={presentationNow}
                 startedAt={startedAt}
               />
             </>
@@ -586,13 +706,13 @@ export function BroadcastRenderer({
                   ? "Gran Derby Navideño"
                   : sceneLabels[scene]}
               </h2>
-              <p>
-                {scene === "welcome"
-                  ? state.edition.title
-                  : scene === "correction"
-                    ? "La presentación anterior se ha detenido."
+              {scene !== "correction" && (
+                <p>
+                  {scene === "welcome"
+                    ? state.edition.title
                     : "Esperando al organizador"}
-              </p>
+                </p>
+              )}
               <p className="tv-ribbon">
                 {scene === "welcome"
                   ? "La gloria está a un rollo de distancia"

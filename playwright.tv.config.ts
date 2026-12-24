@@ -1,7 +1,12 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e-m07",
-  testMatch: ["tv-bracket.spec.ts", "tv-match.spec.ts"],
+  testMatch: [
+    "tv-bracket.spec.ts",
+    "tv-match.spec.ts",
+    "tv-playback.spec.ts",
+    "tv-leaderboard.spec.ts",
+  ],
   workers: 1,
   use: { baseURL: "http://localhost:5178", reducedMotion: "reduce" },
   webServer: {

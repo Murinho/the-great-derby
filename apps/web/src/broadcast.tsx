@@ -87,12 +87,13 @@ function TV({ id }: { id: number }) {
   return (
     <div className="tv-output">
       <BroadcastRenderer
+        leaderboardVariant="tv"
         snapshot={snapshot}
         stale={!query.fresh}
+        // Ordinary state reconciliation keeps the rows mounted. A newer scene
+        // invalidates the celebration immediately, even if its read fails.
         safe={
-          !!query.data &&
-          !query.fresh &&
-          (query.isFetching || query.isError) &&
+          BigInt(query.observedSceneVersion) > BigInt(snapshot.sceneVersion) &&
           [
             "victory",
             "bracket",

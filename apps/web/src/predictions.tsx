@@ -109,7 +109,7 @@ function Competitors({
           <>
             <ParticipantPhoto photo={p.photo} name={p.displayName} />
             <strong>{p.displayName}</strong>
-            <span>Elo: {compactRating(p.rating)}</span>
+            <span>Habilidad: {compactRating(p.rating)}</span>
             <span>
               {probability
                 ? `${((BigInt(probability.replace(".", "")) * 10000n) / 10n ** 30n).toString().padStart(3, "0").replace(/(..)$/, ".$1")}% de ganar`
@@ -432,7 +432,7 @@ function ConfirmedPrediction({
       <div className="confirmed-prediction-stake">
         <dl>
           <dt>Apostado</dt>
-          <dd>{coins(bet.amount)} DC</dd>
+          <dd>{coins(bet.amount)}</dd>
         </dl>
         {bet.powerFactor !== 1 && (
           <span className="power-badge">
@@ -442,7 +442,7 @@ function ConfirmedPrediction({
       </div>
       <dl className="confirmed-prediction-return">
         <dt>Retorno posible</dt>
-        <dd>{coins(totalReturn.toString())} DC</dd>
+        <dd>{coins(totalReturn.toString())}</dd>
       </dl>
     </article>
   );
@@ -601,7 +601,7 @@ function PredictionForm({
                 }
               </dd>
               <dt>Cantidad</dt>
-              <dd>{coins(amount)} DC</dd>
+              <dd>{coins(amount)}</dd>
               <dt>Cuota fija</dt>
               <dd>{multiplier && odds(multiplier)}</dd>
               <dt>Poder</dt>
@@ -626,11 +626,11 @@ function PredictionForm({
             disabled={blocked}
           />
           <p className="balance-strip">
-            Disponible <strong>{coins(wallet.available)} DC</strong>
+            Disponible <strong>{coins(wallet.available)}</strong>
           </p>
           <div className="stake-entry">
             <label>
-              Cantidad (DC)
+              Cantidad ($)
               <input
                 inputMode="numeric"
                 value={amount}
@@ -696,14 +696,14 @@ function PredictionForm({
         <div className="panel exact-preview">
           <dl>
             <dt>Retorno si gana</dt>
-            <dd>{coins(preview.totalReturn.toString())} DC</dd>
+            <dd>{coins(preview.totalReturn.toString())}</dd>
             <dt>Ganancia neta</dt>
             <dd className="prediction-gain">
-              +{coins(preview.netGain.toString())} DC
+              +{coins(preview.netGain.toString())}
             </dd>
             <dt>Pérdida si pierde</dt>
             <dd className="prediction-loss">
-              -{coins(preview.loss.toString())} DC
+              -{coins(preview.loss.toString())}
             </dd>
             {enough && (
               <>
@@ -711,8 +711,7 @@ function PredictionForm({
                 <dd>
                   {coins(
                     (BigInt(wallet.available) - BigInt(amount)).toString(),
-                  )}{" "}
-                  DC
+                  )}
                 </dd>
               </>
             )}
@@ -771,17 +770,17 @@ function Balance({
       {w ? (
         <div className="wallet-card">
           <span>Disponible</span>
-          <strong>{coins(w.available)} DC</strong>
+          <strong>{coins(w.available)}</strong>
           <div>
             <span>
               Reservado
               <br />
-              <b>{coins(w.committed)} DC</b>
+              <b>{coins(w.committed)}</b>
             </span>
             <span>
               Total
               <br />
-              <b>{coins(w.wealth)} DC</b>
+              <b>{coins(w.wealth)}</b>
             </span>
           </div>
         </div>
@@ -819,7 +818,7 @@ function SignedCoins({ amount }: { amount: bigint }) {
   return (
     <>
       {amount > 0n ? "+" : amount < 0n ? "−" : ""}
-      {coins((amount < 0n ? -amount : amount).toString())} DC
+      {coins((amount < 0n ? -amount : amount).toString())}
     </>
   );
 }
@@ -869,7 +868,7 @@ function PredictionCard({
       <dl className="prediction-details">
         <div>
           <dt>Apostado</dt>
-          <dd>{coins(bet.amount)} DC</dd>
+          <dd>{coins(bet.amount)}</dd>
         </div>
         <div>
           <dt>Cuota</dt>
@@ -877,9 +876,7 @@ function PredictionCard({
         </div>
         <div>
           <dt>Retorno total</dt>
-          <dd>
-            {bet.payout === null ? "Pendiente" : `${coins(bet.payout)} DC`}
-          </dd>
+          <dd>{bet.payout === null ? "Pendiente" : coins(bet.payout)}</dd>
         </div>
       </dl>
       {bet.powerFactor !== 1 && (
@@ -924,13 +921,13 @@ function MovementEntry({
             {entry.signed ? (
               <SignedCoins amount={entry.amount} />
             ) : (
-              `${coins(entry.amount.toString())} DC`
+              coins(entry.amount.toString())
             )}
           </dd>
         </div>
         <div>
           <dt>Disponible</dt>
-          <dd>{coins(movement.availableAfter)} DC</dd>
+          <dd>{coins(movement.availableAfter)}</dd>
         </div>
       </dl>
       {movement.kind === "settlement_reversed" && (
@@ -1234,7 +1231,7 @@ function RefundState({
         <div className="notice">
           <h3>✓ Pronóstico reembolsado</h3>
           <p>
-            {coins(bet.payout ?? "0")} DC devueltos
+            {coins(bet.payout ?? "0")} devueltos
             {bet.powerFactor !== 1
               ? ` · Poder ×${bet.powerFactor} liberado`
               : ""}
@@ -1245,11 +1242,11 @@ function RefundState({
       {person.wallet && (
         <dl className="rules">
           <dt>Disponible</dt>
-          <dd>{coins(person.wallet.available)} DC</dd>
+          <dd>{coins(person.wallet.available)}</dd>
           <dt>Reservado</dt>
-          <dd>{coins(person.wallet.committed)} DC</dd>
+          <dd>{coins(person.wallet.committed)}</dd>
           <dt>Total</dt>
-          <dd>{coins(person.wallet.wealth)} DC</dd>
+          <dd>{coins(person.wallet.wealth)}</dd>
         </dl>
       )}
       <p>La carrera se resolverá con apuestas cerradas.</p>

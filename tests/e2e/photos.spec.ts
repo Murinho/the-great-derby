@@ -225,9 +225,45 @@ test("photos: pre-login admin upload, crop cancel/retry, participant replace/rem
       .getByRole("button", { name: "Quitar foto", exact: true })
       .click();
     await expect(
-      player.getByRole("button", { name: "Subir foto", exact: true }),
+      player.getByRole("button", { name: "Cambiar foto", exact: true }),
     ).toBeVisible();
     await expect(tv.locator(".tv-portrait img")).toHaveCount(0);
+    // The visual refinement must keep the existing explicit save and persistence.
+    const ownName = player.getByLabel("Mi nombre", { exact: true });
+    const ownNickname = player.getByLabel("Mi apodo", { exact: true });
+    const saveProfile = player.getByRole("button", {
+      name: "Guardar mi perfil",
+      exact: true,
+    });
+    const saveAndReload = async (
+      displayName: string,
+      nickname: string | null,
+    ) => {
+      const response = player.waitForResponse(
+        (r) =>
+          r.url().endsWith(`${E}/me/profile`) &&
+          r.request().method() === "PATCH",
+      );
+      await saveProfile.click();
+      expect((await response).status()).toBe(200);
+      await expect(saveProfile).toBeEnabled();
+      await player.reload();
+      await player.getByRole("button", { name: "Perfil", exact: true }).click();
+      await expect(ownName).toHaveValue(displayName);
+      await expect(ownNickname).toHaveValue(nickname ?? "");
+      const saved = (await state()).participants.find(
+        (r: { id: number }) => r.id === p.id,
+      );
+      expect(saved.displayName).toBe(displayName);
+      expect(saved.nickname).toBe(nickname);
+    };
+    await ownName.fill("Nombre de ensayo");
+    await saveAndReload("Nombre de ensayo", null);
+    await ownNickname.fill("Apodo de ensayo");
+    await saveAndReload("Nombre de ensayo", "Apodo de ensayo");
+    await ownName.fill("Nombre actualizado");
+    await ownNickname.fill("Apodo actualizado");
+    await saveAndReload("Nombre actualizado", "Apodo actualizado");
   } finally {
     await playerContext.close();
     await tvContext.close();
