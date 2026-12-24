@@ -200,6 +200,15 @@ atómicamente. Un advisory lock evita bootstrap concurrente duplicado. Las
 credenciales se muestran solo después de commit; no guardar la salida en logs.
 No hay bootstrap automático ni endpoint público.
 
+Segundo administrador: `pnpm auth:promote-admin` promueve una cuenta participante
+existente, previa autenticación del admin actual y confirmación del objetivo en
+terminal privada. Conserva identidad, inscripción y datos del juego; reemplaza el
+PIN por una credencial fuerte y revoca las sesiones del objetivo en la misma
+transacción que el rol y la auditoría. No crea otra identidad. El rol admin es
+global para todas las ediciones. Instrucciones de entorno, recuperación y límites
+en [segundo administrador](docs/runbooks/second-admin.md). No usar bootstrap para
+esta operación. Este comando no se ejecuta automáticamente ni durante deployment.
+
 Rotación familiar: detener el único proceso servidor y confirmar que no quedan
 instancias atendiendo; generar una nueva FAMILY_ACCESS_KEY en configuración segura;
 revocar las sesiones familiares con el comando de mantenimiento descrito en el

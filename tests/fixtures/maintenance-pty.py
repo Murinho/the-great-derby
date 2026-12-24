@@ -70,6 +70,41 @@ if mode == "bootstrap":
 elif mode == "rotate":
     code, output = terminal(["pnpm", "exec", "tsx", "scripts/revoke-family.ts", "--server-stopped"])
     assert code == 0 and "Revocación familiar confirmada" in output
+elif mode == "promote":
+    actor_code = os.environ["FIXTURE_ADMIN_CODE"]
+    actor_pin = os.environ["FIXTURE_ADMIN_PIN"]
+    target_code = os.environ["FIXTURE_TARGET_CODE"]
+    target_id = os.environ["FIXTURE_TARGET_ID"]
+    prompts = [
+        (b"Tu c\xc3\xb3digo de administrador (oculto):", (actor_code + "\n").encode()),
+        (b"Tu credencial de administrador (oculta):", (actor_pin + "\n").encode()),
+        (b"recibir\xc3\xa1 acceso admin (oculto):", (target_code + "\n").encode()),
+    ]
+    code, output = terminal(["pnpm", "auth:promote-admin", "--check"], prompts)
+    assert code == 0 and "Rol actual: player" in output, "Player role check failed"
+    assert "Para confirmar escribe" not in output and "Nueva credencial:" not in output
+    assert actor_code not in output and actor_pin not in output and target_code not in output
+    code, output = terminal(["pnpm", "auth:promote-admin"], prompts + [
+        (b"Para confirmar escribe", b"CANCELAR\n"),
+    ])
+    assert code == 0 and "Cancelado" in output, "Promotion cancellation failed"
+    assert actor_code not in output and actor_pin not in output and target_code not in output
+    code, output = terminal(["pnpm", "auth:promote-admin"], prompts + [
+        (b"Para confirmar escribe", ("PROMOVER " + target_id + "\n").encode()),
+    ])
+    assert code == 0 and "Promoción confirmada" in output, "Promotion CLI failed"
+    before_delivery = output.split("Promoción confirmada")[0]
+    assert actor_code not in output and actor_pin not in output
+    assert target_code not in before_delivery
+    assert "Nueva credencial:" in output
+    import re
+    credential = re.search(r"Nueva credencial: ([A-Za-z0-9_-]{32})", output)
+    assert credential is not None, "Missing confirmed credential"
+    assert credential.group(1) not in before_delivery
+    code, output = terminal(["pnpm", "auth:promote-admin", "--check"], prompts)
+    assert code == 0 and "Rol actual: admin" in output, "Admin role check failed"
+    assert "Para confirmar escribe" not in output and "Nueva credencial:" not in output
+    assert actor_code not in output and actor_pin not in output and target_code not in output
 else:
     raise RuntimeError("Unknown terminal fixture mode")
 print("Private terminal fixture passed")

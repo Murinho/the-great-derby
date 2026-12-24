@@ -21,6 +21,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "auth:bootstrap-admin": "tsx --env-file-if-exists=.env scripts/bootstrap-admin.ts",
+    "auth:promote-admin": "tsx --env-file-if-exists=.env scripts/promote-admin.ts",
     "auth:revoke-family": "tsx --env-file-if-exists=.env scripts/revoke-family.ts",
     "test:docker": "tsx scripts/docker-smoke.ts",
     "test:e2e:m04": "playwright test --config playwright.m04.config.ts",
