@@ -84,8 +84,10 @@ exact permitted refs. These same rules run under the write lock. Extra refs reje
 | participant_intro, draw, upset       | Explicitly unavailable conditional P1 entries; no invented upset threshold                                             |
 
 Countdown automatically becomes racing from timestamps without a new persisted
-scene/version. Victory presentation: 2.5 s victory, 1.5 s bracket, 15 s ranking,
-then bracket or awards. All viewers derive the same phase from sceneStartedAt.
+scene/version. Victory presentation: 4 s victory directly followed by 15 s ranking,
+then bracket or awards after the final. No bracket is inserted before ranking.
+All viewers join the phase derived from sceneStartedAt; local presentation time
+advances monotonically across refetches. Only a new scene/revision/replay resets it.
 Neutral skips it; replay deliberately restarts only presentation. Manual leaderboard
 can carry before/after only from its matching effective revision and unchanged
 current wealth/ranks. Without a valid baseline it displays current state.
@@ -107,6 +109,12 @@ the highest versions before unsafe actions are enabled. Transport connected and
 data reconciled are separate states. Reopen, focus, online and foreground refetch
 even without a change event. After 30 s without a valid connection/heartbeat,
 active editions poll every 2 s; healthy streams stop fallback polling.
+
+TV/preview retain the mounted presentation during ordinary state reconciliation
+or transport loss, labeled as the last readable state. A notified higher sceneVersion
+hides an obsolete celebration immediately while its authoritative read is pending,
+including failed reads. Confirmed corrections still interrupt immediately. This
+distinction does not relax command freshness checks or add polling/subscriptions.
 
 A commit whose notification is lost is visible at the next heartbeat/snapshot.
 A restarted process immediately reads persisted versions; no event replay or

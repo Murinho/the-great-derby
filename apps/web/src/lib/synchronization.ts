@@ -26,7 +26,12 @@ export function monotonic<T>(previous: unknown, next: T): T {
     b = versionsOf(next);
   return a && b && older(b, a) ? (previous as T) : next;
 }
-export type SyncStatus = { connected: boolean; fresh: boolean; stale: boolean };
+export type SyncStatus = {
+  connected: boolean;
+  fresh: boolean;
+  stale: boolean;
+  observedSceneVersion: string;
+};
 type Source = Pick<EventTarget, "addEventListener"> & { close: () => void };
 /** One owner per surface. Dirty updates survive an in-flight reconciliation;
  * transport health and reconciled data freshness are independent. */
@@ -160,6 +165,7 @@ export class EditionSynchronization {
       connected: this.connected && !stale,
       fresh: this.connected && !stale && coherent,
       stale,
+      observedSceneVersion: this.highest.sceneVersion,
     });
   }
   request = () => {

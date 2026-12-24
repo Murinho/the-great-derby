@@ -338,6 +338,7 @@ function AdminShell({
                     id={id}
                     command={command}
                     fresh={query.fresh && !query.isFetching}
+                    observedSceneVersion={query.observedSceneVersion}
                   />
                 ) : view === "recovery" ? (
                   <Recovery

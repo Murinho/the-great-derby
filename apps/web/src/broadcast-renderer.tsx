@@ -13,6 +13,7 @@ import {
   VICTORY_LEADERBOARD_START_MS,
 } from "./lib/presentation.js";
 import { useServerNow } from "./lib/clock.js";
+import { usePresentationElapsed } from "./lib/presentation-clock.js";
 import { matchRoundLabel } from "./lib/tv-bracket.js";
 import "./broadcast.css";
 
@@ -135,6 +136,7 @@ function TVLeaderboard({
           return (
             <motion.div
               layout={reduced ? false : "position"}
+              layoutDependency={`${page}:${animate && elapsed < 1000 ? "before" : "after"}`}
               transition={{ layout: { duration: 1.5, ease: "easeInOut" } }}
               className="tv-ranking-row"
               key={row.participantId}
@@ -300,12 +302,19 @@ export function BroadcastRenderer({
   const now = useServerNow(snapshot.serverTime);
   const state = snapshot.currentCompetitionState,
     startedAt = Date.parse(snapshot.sceneStartedAt);
+  const presentationKey = `${snapshot.editionId}:${snapshot.sceneVersion}:${snapshot.scene}:${snapshot.sceneStartedAt}:${snapshot.refs.revisionId}`;
+  const presentationElapsed = usePresentationElapsed(
+    snapshot.serverTime,
+    startedAt,
+    presentationKey,
+  );
+  const presentationNow = startedAt + presentationElapsed;
   const match = state.tournament.rounds
     .flatMap((r) => r.matches)
     .find((m) => m.id === snapshot.refs.matchId);
   let scene = presentationPhase(
     snapshot.scene,
-    now - startedAt,
+    presentationElapsed,
     !!state.championships.raceChampionId,
   );
   // Keep the static draw mounted during reconciliation, including the bracket
@@ -533,9 +542,10 @@ export function BroadcastRenderer({
             <>
               <h2 className="tv-title">Clasificación DC</h2>
               <TVLeaderboard
+                key={presentationKey}
                 state={state}
                 match={match}
-                now={now}
+                now={presentationNow}
                 startedAt={
                   startedAt +
                   (snapshot.scene === "victory"
@@ -550,7 +560,7 @@ export function BroadcastRenderer({
               <TVAwards
                 state={state}
                 scene={scene}
-                now={now}
+                now={presentationNow}
                 startedAt={
                   startedAt +
                   (snapshot.scene === "victory"
@@ -574,7 +584,7 @@ export function BroadcastRenderer({
               <TVAwards
                 state={state}
                 scene="awards"
-                now={now}
+                now={presentationNow}
                 startedAt={startedAt}
               />
             </>

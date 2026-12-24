@@ -176,6 +176,24 @@ test("successful transport cannot mark failed reads fresh; cleanup closes once",
   t.sync.stop();
   expect(t.source.close).toHaveBeenCalledOnce();
 });
+test("presentation distinguishes unrelated state updates from pending scene changes exactly", () => {
+  const t = setup();
+  const version = "9007199254740993";
+  t.set({ stateVersion: version, sceneVersion: version });
+  t.event("heartbeat", version, version);
+  t.event("state.changed", "9007199254740994", version);
+  expect(t.statuses.at(-1)).toMatchObject({
+    fresh: false,
+    observedSceneVersion: version,
+  });
+  t.event("state.changed", "9007199254740995", "9007199254740994");
+  expect(t.statuses.at(-1)).toMatchObject({
+    fresh: false,
+    observedSceneVersion: "9007199254740994",
+  });
+  t.event("state.changed", version, version);
+  expect(t.statuses.at(-1)?.observedSceneVersion).toBe("9007199254740994");
+});
 test("RTT conservative start estimate and monotonic clock ignore wall clock skew and suspension", () => {
   recordServerTime("2026-12-18T00:00:00.000Z", 100, 500);
   const a = clockAnchor("2026-12-18T00:00:00.000Z", 700);

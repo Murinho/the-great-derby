@@ -34,16 +34,6 @@ export function StatisticsSummary({
       value: `${s.currentStreak} / ${s.maxStreak}`,
     },
     {
-      icon: "chart",
-      label: "Retorno de Inversión",
-      value: s.roi === null ? "Sin datos" : `${s.roi}%`,
-    },
-    {
-      icon: "coins",
-      label: "Importe válido liquidado",
-      value: `${coins(s.settledStake)} DC`,
-    },
-    {
       icon: "rise",
       label: "Mayor ascenso / remontada",
       value: `${s.largestRise} / ${s.largestRecovery} puestos`,

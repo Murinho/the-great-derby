@@ -208,16 +208,12 @@ for (const width of [320, 375, 390, 430]) {
       "Aciertos",
       "Beneficio neto",
       "Racha actual / máxima",
-      "Retorno de Inversión",
-      "Importe válido liquidado",
       "Mayor ascenso / remontada",
     ]);
     await expect(page.locator(".participant-statistic dd")).toHaveText([
       "1/2 · 50.00%",
       "+250 DC",
       "1 / 1",
-      "25.00%",
-      "1,000 DC",
       "2 / 3 puestos",
     ]);
     for (const tile of await page.locator(".participant-statistic").all())
@@ -300,8 +296,6 @@ for (const width of [320, 375, 390, 430]) {
       "0/0 · Sin datos",
       "0 DC",
       "0 / 0",
-      "Sin datos",
-      "0 DC",
       "0 / 0 puestos",
     ]);
     state.leaderboard = state.leaderboard.filter(

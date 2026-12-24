@@ -64,8 +64,8 @@ test("presentation phases join current timeline and a corrected scene interrupts
   ).toEqual([
     "victory",
     "victory",
-    "bracket",
-    "bracket",
+    "victory",
+    "victory",
     "leaderboard",
     "leaderboard",
     "leaderboard",

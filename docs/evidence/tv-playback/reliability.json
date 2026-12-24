@@ -1,0 +1,164 @@
+{
+  "label": "TV playback reliability; working tree candidate",
+  "baseCommit": "a37eb1d50ebdaff114539f2dcc6f105cdb24a0d4",
+  "startedAt": "2026-12-24T02:13:04.456Z",
+  "environment": {
+    "location": "local Docker PostgreSQL; Chromium, server and test generator share host",
+    "node": "v26.13.1",
+    "productionBuild": true
+  },
+  "workload": {
+    "participants": 25,
+    "admin": 1,
+    "family": 1,
+    "streamsTarget": 50,
+    "seed": "synthetic HTTP setup, all 25 race and predict; real 3s countdowns; 24 matches, first result reversed and corrected",
+    "thinkMs": 200,
+    "soakSeconds": 80,
+    "actualLiveSeconds": 80.001357667
+  },
+  "unexpectedHttpFailures": 0,
+  "browserErrors": 0,
+  "sse": {
+    "events": 5922,
+    "revoked": 1,
+    "reconnects": 7,
+    "revocationMs": 4902.46550000002,
+    "streamErrors": 0
+  },
+  "correctness": {
+    "wallets": 25,
+    "initial_credits": 25,
+    "nonzero_reservations": 0,
+    "bets": 600,
+    "ledger": 1275
+  },
+  "convergenceMs": {
+    "participant": {
+      "n": 4,
+      "mean": 473.75,
+      "p50": 406,
+      "p95": 723,
+      "p99": 723,
+      "max": 723
+    },
+    "tv": {
+      "n": 4,
+      "mean": 476,
+      "p50": 406,
+      "p95": 724,
+      "p99": 724,
+      "max": 724
+    }
+  },
+  "liveHttp": {
+    "GET /api/admin/editions/:id/snapshot latencyMs": {
+      "n": 33,
+      "mean": 114.72484218181776,
+      "p50": 59.68329200000153,
+      "p95": 401.32166699998197,
+      "p99": 442.612999999983,
+      "max": 442.612999999983
+    },
+    "POST /api/admin/editions/:id/matches/:id/present latencyMs": {
+      "n": 4,
+      "mean": 22.912437250004587,
+      "p50": 21.793499999999767,
+      "p95": 25.97333300000173,
+      "p99": 25.97333300000173,
+      "max": 25.97333300000173
+    },
+    "GET /api/editions/:id/snapshot latencyMs": {
+      "n": 834,
+      "mean": 272.7480216223023,
+      "p50": 257.1979159999901,
+      "p95": 650.1282079999946,
+      "p99": 747.3606670000008,
+      "max": 809.597792000015
+    },
+    "GET /api/editions/:id/me latencyMs": {
+      "n": 834,
+      "mean": 276.9657860707437,
+      "p50": 263.4931670000078,
+      "p95": 656.9463749999995,
+      "p99": 761.5452910000022,
+      "max": 808.1557090000133
+    },
+    "POST /api/admin/editions/:id/matches/:id/open-betting latencyMs": {
+      "n": 4,
+      "mean": 22.06595825000113,
+      "p50": 21.305292000004556,
+      "p95": 23.916457999992417,
+      "p99": 23.916457999992417,
+      "max": 23.916457999992417
+    },
+    "POST /api/editions/:id/matches/:id/bets latencyMs": {
+      "n": 104,
+      "mean": 452.14712784615404,
+      "p50": 436.7365829999908,
+      "p95": 749.1936249999999,
+      "p99": 815.4296250000189,
+      "max": 1036.8917500000098
+    },
+    "POST /api/admin/editions/:id/matches/:id/close-betting latencyMs": {
+      "n": 4,
+      "mean": 416.0129479999996,
+      "p50": 442.1645000000135,
+      "p95": 553.4488750000019,
+      "p99": 553.4488750000019,
+      "max": 553.4488750000019
+    },
+    "POST /api/admin/editions/:id/matches/:id/start-attempt latencyMs": {
+      "n": 4,
+      "mean": 355.1951977499921,
+      "p50": 354.9050409999909,
+      "p95": 368.78125,
+      "p99": 368.78125,
+      "max": 368.78125
+    },
+    "POST /api/admin/editions/:id/matches/:id/provisional-result latencyMs": {
+      "n": 4,
+      "mean": 23.847479250005563,
+      "p50": 22.562292000016896,
+      "p95": 29.675625000003492,
+      "p99": 29.675625000003492,
+      "max": 29.675625000003492
+    },
+    "POST /api/admin/editions/:id/matches/:id/settle latencyMs": {
+      "n": 8,
+      "mean": 27.382750124994345,
+      "p50": 8.330833999993047,
+      "p95": 50.82995799998753,
+      "p99": 50.82995799998753,
+      "max": 50.82995799998753
+    }
+  },
+  "liveResources": {
+    "maxSse": 50,
+    "poolMax": 5,
+    "maxPoolWaiting": 75
+  },
+  "acquireErrorsByPhase": {
+    "setup": 0,
+    "reads-1": 0,
+    "reads-2": 0,
+    "reads-3": 0,
+    "browser-open-and-50-sse": 0,
+    "browser-navigation": 0,
+    "live-cycles": 0,
+    "recovery": 0,
+    "media": 0
+  },
+  "finalResources": {
+    "activeSse": 0,
+    "poolTotal": 5,
+    "poolIdle": 5,
+    "poolWaiting": 0
+  },
+  "limitations": [
+    "80 seconds with 50 SSE during live cycles, not a long soak",
+    "Three real browser surfaces; remaining viewers use authenticated HTTP/SSE readers",
+    "TV convergence has four samples; no cloud or physical-TV validation",
+    "Read p95 remains above the existing 500 ms target during bursts"
+  ]
+}

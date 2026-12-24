@@ -102,9 +102,15 @@ export function useSynchronization(
     connected: false,
     fresh: false,
     stale: false,
+    observedSceneVersion: "0",
   });
   useEffect(() => {
-    setStatus({ connected: false, fresh: false, stale: false });
+    setStatus({
+      connected: false,
+      fresh: false,
+      stale: false,
+      observedSceneVersion: "0",
+    });
     if (id <= 0 || !enabled) return;
     // Edition changes discard identity-scoped cached reads and pending ownership.
     try {
@@ -170,7 +176,8 @@ export function useSynchronization(
         setStatus((old) =>
           old.connected === next.connected &&
           old.fresh === next.fresh &&
-          old.stale === next.stale
+          old.stale === next.stale &&
+          old.observedSceneVersion === next.observedSceneVersion
             ? old
             : next,
         );

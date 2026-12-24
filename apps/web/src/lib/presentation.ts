@@ -13,8 +13,7 @@ export function presentationPhase(
   championship: boolean,
 ): BroadcastScene {
   if (scene !== "victory") return scene;
-  if (elapsed < 2500) return "victory";
-  if (elapsed < VICTORY_LEADERBOARD_START_MS) return "bracket";
+  if (elapsed < VICTORY_LEADERBOARD_START_MS) return "victory";
   if (elapsed < VICTORY_LEADERBOARD_END_MS) return "leaderboard";
   return championship ? "awards" : "bracket";
 }
