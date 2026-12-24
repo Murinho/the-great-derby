@@ -1,13 +1,194 @@
 import {
+  type BroadcastAudioCommand,
+  BroadcastAudioPlayback,
   BroadcastTrack,
   BroadcastTracks,
   MAX_BROADCAST_AUDIO_BYTES,
   MAX_BROADCAST_TRACKS,
 } from "@derby/contracts/tournament";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { HttpError, request } from "./lib/http.js";
+
+function usePlayback(actor: string, id: number) {
+  return useQuery({
+    queryKey: ["broadcast-audio-playback", actor, id],
+    queryFn: ({ signal }) =>
+      request(
+        `/api/editions/${id}/audio/playback`,
+        BroadcastAudioPlayback,
+        "GET",
+        undefined,
+        signal,
+      ),
+    refetchInterval: 2000,
+    refetchIntervalInBackground: true,
+    retry: false,
+    structuralSharing: (old, next) => {
+      const previous = old as BroadcastAudioPlayback | undefined;
+      const current = next as BroadcastAudioPlayback;
+      return previous && BigInt(previous.version) > BigInt(current.version)
+        ? previous
+        : current;
+    },
+  });
+}
+
+function AdminAudioControls({
+  actor,
+  id,
+  fresh,
+  tracks,
+}: {
+  actor: number;
+  id: number;
+  fresh: boolean;
+  tracks: BroadcastTrack[];
+}) {
+  const query = usePlayback(`account:${actor}`, id);
+  const client = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const [message, setMessage] = useState("");
+  const [volume, setVolume] = useState<number | null>(null);
+  const state = query.data;
+  const disabled = pending || !fresh || !state || query.isError;
+  async function send(input: BroadcastAudioCommand) {
+    if (disabled || busy.current || !state || !navigator.onLine) return;
+    busy.current = true;
+    setPending(true);
+    setMessage("");
+    try {
+      const value = await request(
+        `/api/admin/editions/${id}/audio/playback`,
+        BroadcastAudioPlayback,
+        "PUT",
+        { ...input, expectedVersion: state.version },
+      );
+      await client.cancelQueries({
+        queryKey: ["broadcast-audio-playback", `account:${actor}`, id],
+      });
+      client.setQueryData(
+        ["broadcast-audio-playback", `account:${actor}`, id],
+        value,
+      );
+      setMessage("Orden de audio guardada para las TV.");
+    } catch (error) {
+      setMessage(
+        error instanceof HttpError && error.code === "STALE_COMMAND"
+          ? "El audio cambió desde otra consola. Revisa el estado actualizado antes de intentarlo de nuevo."
+          : "No se confirmó la orden. Consulta el estado actualizado antes de intentarlo de nuevo.",
+      );
+      await query.refetch();
+    } finally {
+      busy.current = false;
+      setPending(false);
+      setVolume(null);
+    }
+  }
+  return (
+    <div className="broadcast-audio-controls">
+      <label>
+        Canción
+        <select
+          aria-label="Canción de TV"
+          value={state?.trackId ?? ""}
+          disabled={disabled}
+          onChange={(event) =>
+            void send({
+              command: "select",
+              trackId: event.target.value || null,
+            })
+          }
+        >
+          <option value="">Elegir canción</option>
+          {tracks.map((track) => (
+            <option key={track.id} value={track.id}>
+              {track.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="broadcast-audio-buttons">
+        <button
+          type="button"
+          disabled={disabled || !state?.trackId}
+          onClick={() => void send({ command: "play" })}
+        >
+          Reproducir / Continuar
+        </button>
+        <button
+          type="button"
+          disabled={disabled || !state?.trackId || !state.playing}
+          onClick={() => void send({ command: "pause" })}
+        >
+          Pausar
+        </button>
+      </div>
+      <label>
+        Volumen de TV · {volume ?? state?.volume ?? 35}%
+        <input
+          aria-label="Volumen de TV"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={volume ?? state?.volume ?? 35}
+          disabled={disabled}
+          onChange={(event) => setVolume(Number(event.target.value))}
+          onPointerUp={(event) =>
+            void send({
+              command: "volume",
+              volume: Number(event.currentTarget.value),
+            })
+          }
+          onKeyUp={(event) => {
+            if (
+              [
+                "ArrowLeft",
+                "ArrowRight",
+                "ArrowUp",
+                "ArrowDown",
+                "Home",
+                "End",
+                "PageUp",
+                "PageDown",
+              ].includes(event.key)
+            )
+              void send({
+                command: "volume",
+                volume: Number(event.currentTarget.value),
+              });
+          }}
+          onBlur={(event) => {
+            if (volume !== null)
+              void send({
+                command: "volume",
+                volume: Number(event.currentTarget.value),
+              });
+          }}
+        />
+      </label>
+      <p role="status">
+        {query.isError
+          ? "No se pudo actualizar el control de audio. Reintentando…"
+          : message ||
+            (!state
+              ? "Consultando audio…"
+              : state.playing
+                ? "Reproducción solicitada."
+                : "Audio pausado.")}
+      </p>
+      <small>
+        Las órdenes se aplican a las TV de esta edición; no confirman que sus
+        altavoces estén sonando. Si el navegador bloquea el audio, pulsa
+        Pantalla completa en la TV. Al terminar, pulsa Reproducir para volver al
+        inicio.
+      </small>
+    </div>
+  );
+}
 
 function useTracks(actor: string, id: number) {
   return useQuery({
@@ -28,9 +209,11 @@ function useTracks(actor: string, id: number) {
 export function AdminBroadcastAudio({
   actor,
   id,
+  fresh,
 }: {
   actor: number;
   id: number;
+  fresh: boolean;
 }) {
   const query = useTracks(`account:${actor}`, id);
   const client = useQueryClient();
@@ -44,9 +227,16 @@ export function AdminBroadcastAudio({
     <section className="panel broadcast-audio-library">
       <h2>Música de TV</h2>
       <p>
-        Sube canciones para elegirlas desde los controles de la TV. MP3 o WAV,
-        hasta 20 MB por archivo y {MAX_BROADCAST_TRACKS} canciones por edición.
+        Elige y controla la música de las TV desde aquí. Sube archivos MP3 o
+        WAV, hasta 20 MB por archivo y {MAX_BROADCAST_TRACKS} canciones por
+        edición.
       </p>
+      <AdminAudioControls
+        actor={actor}
+        id={id}
+        fresh={fresh && !query.isError}
+        tracks={query.data ?? []}
+      />
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -153,9 +343,18 @@ export function AdminBroadcastAudio({
                       "No se confirmó la eliminación. Revisa la lista o vuelve a intentarlo.",
                     );
                   } finally {
-                    await client.invalidateQueries({
-                      queryKey: ["broadcast-audio", `account:${actor}`, id],
-                    });
+                    await Promise.all([
+                      client.invalidateQueries({
+                        queryKey: ["broadcast-audio", `account:${actor}`, id],
+                      }),
+                      client.invalidateQueries({
+                        queryKey: [
+                          "broadcast-audio-playback",
+                          `account:${actor}`,
+                          id,
+                        ],
+                      }),
+                    ]);
                     setRemoving(null);
                   }
                 }}
@@ -169,123 +368,92 @@ export function AdminBroadcastAudio({
         <p>Todavía no hay canciones disponibles.</p>
       )}
       <small>
-        La reproducción se controla en cada TV y continúa al cambiar de escena.
+        La música suena en las TV y continúa al cambiar de escena. Seleccionar
+        otra canción la deja pausada hasta pulsar Reproducir.
       </small>
     </section>
   );
 }
 
-export function TVMusic({ id, volume }: { id: number; volume: number }) {
-  const query = useTracks(`family:${id}`, id);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [selected, setSelected] = useState("");
-  const [playing, setPlaying] = useState(false);
-  const [message, setMessage] = useState("");
-  // Ignore an older play() failure after pause, switch, deletion or unmount.
+/** The admin sends intent; this media element remains mounted across TV scenes. */
+export function useTVMusic(id: number) {
+  const query = usePlayback(`family:${id}`, id);
+  const [player, setPlayer] = useState<HTMLAudioElement | null>(null);
+  const desired = useRef<BroadcastAudioPlayback | null>(null);
+  const transport = useRef("");
   const generation = useRef(0);
-  useEffect(() => {
-    if (audio.current) audio.current.volume = volume;
-  }, [volume]);
-  useEffect(
-    () => () => {
-      generation.current++;
-      audio.current?.pause();
-    },
-    [],
-  );
-  useEffect(() => {
-    if (
-      !selected ||
-      !query.isSuccess ||
-      query.isError ||
-      !query.data ||
-      query.data.some((track) => track.id === selected)
-    )
+  const [message, setMessage] = useState("");
+  const sync = useCallback(() => {
+    const target = desired.current;
+    if (!player || !target?.trackId) return;
+    const attempt = ++generation.current;
+    setMessage("");
+    if (!target.playing) {
+      player.pause();
       return;
+    }
+    if (player.error) player.load();
+    if (player.ended) player.currentTime = 0;
+    void player.play().catch((error: unknown) => {
+      if (attempt !== generation.current) return;
+      setMessage(
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Audio bloqueado por el navegador. Pulsa Pantalla completa para habilitarlo."
+          : "No se pudo reproducir el audio. Reintenta desde Transmisión o elige otra canción.",
+      );
+    });
+  }, [player]);
+  useEffect(() => {
+    const state = query.data;
+    if (!state || !player) return;
+    desired.current = state;
+    player.volume = state.volume / 100;
+    const next = state.transportVersion;
+    if (transport.current === next) return;
+    transport.current = next;
     generation.current++;
-    const player = audio.current;
-    if (player) {
+    if (!state.trackId) {
       player.pause();
       player.removeAttribute("src");
       player.load();
+      setMessage("");
+      return;
     }
-    setPlaying(false);
-    setSelected("");
-    setMessage("Se eliminó la canción seleccionada.");
-  }, [query.data, query.isSuccess, query.isError, selected]);
-  return (
-    <>
-      <label>
-        <span>Canción</span>
-        <select
-          aria-label="Canción de TV"
-          value={selected}
-          onChange={(e) => {
-            generation.current++;
-            audio.current?.pause();
-            setPlaying(false);
-            setMessage("");
-            setSelected(e.target.value);
-          }}
-        >
-          <option value="">Elegir canción</option>
-          {query.data?.map((track) => (
-            <option key={track.id} value={track.id}>
-              {track.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {/* Music has no spoken content to caption. */}
-      {/* biome-ignore lint/a11y/useMediaCaption: optional instrumental/music player */}
+    const source = `/api/editions/${id}/audio/${state.trackId}`;
+    if (player.getAttribute("src") !== source) {
+      player.pause();
+      player.src = source;
+      player.load();
+    }
+    sync();
+  }, [id, query.data, player, sync]);
+  useEffect(() => {
+    return () => {
+      generation.current++;
+      transport.current = "";
+      player?.pause();
+      player?.removeAttribute("src");
+      player?.load();
+    };
+  }, [player]);
+  return {
+    activate: sync,
+    volume: (query.data?.volume ?? 35) / 100,
+    message:
+      message ||
+      (query.isError ? "Control de audio sin actualizar; reintentando…" : ""),
+    element: (
+      // Music has no spoken content to caption. Never expose native TV controls.
+      // biome-ignore lint/a11y/useMediaCaption: uploaded TV soundtrack
       <audio
-        ref={audio}
-        preload="none"
-        src={selected ? `/api/editions/${id}/audio/${selected}` : undefined}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onError={() => {
-          setPlaying(false);
+        ref={setPlayer}
+        preload="metadata"
+        onError={() =>
           setMessage(
-            "No se pudo reproducir la canción. Elige otra o vuelve a intentar.",
-          );
-        }}
+            "No se pudo cargar el audio. Elige otra canción desde Transmisión.",
+          )
+        }
       />
-      <button
-        type="button"
-        disabled={!selected}
-        onClick={async () => {
-          const player = audio.current;
-          if (!player) return;
-          const attempt = ++generation.current;
-          setMessage("");
-          if (playing) {
-            player.pause();
-            return;
-          }
-          try {
-            if (player.error) player.load();
-            if (player.ended) player.currentTime = 0;
-            await player.play();
-          } catch {
-            if (attempt === generation.current)
-              setMessage(
-                "No se pudo iniciar el audio. Pulsa Reproducir para intentar de nuevo.",
-              );
-          }
-        }}
-      >
-        {playing ? "Pausar" : "Reproducir / Continuar"}
-      </button>
-      <span role="status">
-        {message ||
-          (query.isError
-            ? "Biblioteca sin actualizar; reintentando…"
-            : query.data?.length === 0
-              ? "Sube canciones desde Transmisión en administración."
-              : "")}
-      </span>
-    </>
-  );
+    ),
+  };
 }

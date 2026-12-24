@@ -1,4 +1,4 @@
-import { TVMusic } from "./broadcast-audio.js";
+import { useTVMusic } from "./broadcast-audio.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BroadcastRenderer } from "./broadcast-renderer.js";
 import { AuthSurface, useSession } from "./lib/auth.js";
@@ -8,8 +8,9 @@ import "./broadcast.css";
 
 function TV({ id }: { id: number }) {
   const query = useBroadcast(`family:${id}`, id, true);
+  const music = useTVMusic(id);
+  const volume = music.volume;
   const [controls, setControls] = useState(true),
-    [volume, setVolume] = useState(0.35),
     [message, setMessage] = useState("");
   const audio = useRef<AudioContext | null>(null),
     lastSignal = useRef<number | null>(null),
@@ -104,22 +105,19 @@ function TV({ id }: { id: number }) {
           ].includes(snapshot.scene)
         }
       />
+      {music.element}
       <div
         role="toolbar"
         aria-label="Controles locales de TV"
         className={`tv-local-controls ${controls ? "visible" : ""}`}
         onFocus={reveal}
-        onClick={() => {
-          reveal();
-          activateAudio();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") activateAudio();
-        }}
       >
         <button
           type="button"
           onClick={async () => {
+            reveal();
+            activateAudio();
+            music.activate();
             try {
               if (document.fullscreenElement) await document.exitFullscreen();
               else await document.documentElement.requestFullscreen();
@@ -133,20 +131,7 @@ function TV({ id }: { id: number }) {
         >
           Pantalla completa
         </button>
-        <label>
-          <span>Volumen</span>
-          <input
-            aria-label="Volumen local de TV"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value={volume}
-            onChange={(e) => setVolume(Number(e.target.value))}
-          />
-        </label>
-        <TVMusic id={id} volume={volume} />
-        <span role="status">{message}</span>
+        <span role="status">{message || music.message}</span>
       </div>
     </div>
   );

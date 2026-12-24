@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { victoryLeaderboardEndMs } from "../../apps/web/src/lib/presentation.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
@@ -245,7 +246,5 @@ test("TV small and sparse draws, official completion gates and result correction
 
 // Standalone visual fixtures have no API backend.
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/editions/*/audio", (route) =>
-    route.fulfill({ json: [] }),
-  );
+  await mockTVAudio(page);
 });

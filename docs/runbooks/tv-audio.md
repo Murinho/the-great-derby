@@ -1,26 +1,68 @@
-# Música local de TV
+# Música de TV desde administración
 
-La mejora solicitada añade una biblioteca por edición en **Admin → Transmisión →
-Música de TV**. Subir un MP3 o WAV por vez, hasta 20 MiB por archivo y 20 canciones
-por edición. La TV vuelve a consultar la biblioteca cada 10 segundos y al recuperar
-el foco/conexión. No se incluyen canciones ni datos familiares en el repositorio.
+En **Admin → Transmisión → Música de TV**, seleccionar una canción, pulsar
+**Reproducir / Continuar** o **Pausar**, y ajustar **Volumen de TV** entre 0 y 100%.
+El volumen se confirma al soltar el deslizador o una tecla de ajuste. La consola
+controla todas las TV de la edición y no reproduce audio en el equipo del admin.
+Subir un MP3 o WAV por vez, hasta 20 MiB y 20 canciones por edición.
 
-En `/tv`, elegir canción y pulsar **Reproducir / Continuar**. **Pausar** conserva
-la posición. No hay botón Detener independiente. Cambiar de canción pausa la anterior;
-pulsar Reproducir inicia la nueva. El volumen controla música y señal opcional de
-salida; cero silencia ambos. La primera interacción con los controles habilita esa
-señal cuando el navegador lo permite. Pantalla completa permanece disponible.
-Los controles aparecen al mover el puntero o usar el teclado, también en bracket.
-No hay botón de sonido ni consulta manual de estado en la TV.
+La TV solo muestra **Pantalla completa**. El botón también intenta habilitar el
+reproductor y la señal de salida en la misma interacción. Si el navegador bloquea
+el audio, seleccionar y reproducir la canción desde admin y pulsar ese botón en
+la TV. Si ya está a pantalla completa, el botón alterna ese modo. No se garantiza
+que el navegador permita reproducción remota sin esa interacción: se respeta su
+política y se muestra un mensaje de bloqueo. Véase la documentación de
+[autoplay](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay).
 
-La música continúa entre escenas. Cada TV conserva su propia reproducción local;
-recargar, salir o cambiar de edición detiene el audio y exige nueva selección y
-clic para reproducir. No hay autoplay, reproducción remota desde admin, playlist
-automática ni cambios competitivos. En Admin, **Eliminar** retira la canción y su
-contenido de audio. La TV detiene una canción eliminada y limpia su selección al
-recibir la siguiente consulta de biblioteca (hasta 10 s con conexión). Un archivo
-con cabecera válida pero contenido dañado puede fallar al decodificar; la TV informa el error y
-permite reintentar o elegir otra canción. Ensayar los archivos reales en la TV.
+La pausa conserva la posición de cada TV y continuar la retoma. Al terminar el
+archivo, Reproducir lo inicia de nuevo. La selección de otra canción pausa la
+anterior y prepara la nueva. El volumen controla música y señal opcional de
+salida; cero silencia ambos. La música continúa entre escenas y al recargar o
+cerrar la consola. Recargar la TV mantiene la selección y el volumen compartidos,
+pero su posición local vuelve al inicio; si la orden vigente es reproducir,
+intenta iniciarla sujeto a los permisos del navegador. Salir de la TV o cambiar
+su edición libera el reproductor. No hay playlist automática.
+
+Las órdenes se consultan cada dos segundos, también en pestañas en segundo plano
+cuando el navegador permite sus temporizadores, y al recuperar foco/conexión.
+Son estado deseado, no una confirmación de altavoces ni sincronización exacta entre
+dispositivos. La posición local no se envía al servidor. Ante una pérdida de red,
+la TV mantiene el último audio hasta poder consultar la orden vigente. Las
+escrituras offline se bloquean. Eliminar la canción seleccionada limpia la orden
+y detiene las TV en su próxima consulta exitosa. Archivos con cabecera válida y
+contenido dañado muestran un error local; reintentar desde admin o elegir otro.
+No se incluyen canciones ni datos familiares en el repositorio.
+
+## Control remoto y actualización
+
+La decisión solicitada por el organizador se registra en
+[control de audio desde admin](../decisions/2026-12-24-admin-tv-audio.md).
+Aplicar la nueva migración **0007_wild_blue_marvel.sql** con
+`MIGRATION_DATABASE_URL` mediante `pnpm db:migrate`, reaplicar
+`scripts/runtime-grants.sql` y reconstruir servidor/SPA juntos. El readiness
+rechaza el esquema anterior; no aplicar resets ni modificar migraciones previas.
+
+- `GET /api/editions/:editionId/audio/playback`: `BroadcastAudioPlayback` con
+  selección, reproducción solicitada, volumen, versiones y timestamps.
+- `PUT /api/admin/editions/:editionId/audio/playback`: `BroadcastAudioInput`,
+  `expectedVersion` y orden `select`, `play`, `pause` o `volume`. Devuelve el
+  estado confirmado después del commit. Lectura autorizada por edición;
+  escritura solo admin, origen exacto y autorización revalidada bajo lock Edition.
+- `broadcast_audio_playback` conserva una fila por edición. Las FKs restringen
+  la selección a un archivo de esa edición. Seleccionar un archivo eliminado o
+  ajeno falla; eliminar el seleccionado lo limpia en la misma transacción.
+- `version` y `transportVersion` son BIGINT/strings canónicos. La segunda avanza
+  solo en selección/reproducción/pausa/eliminación; ajustar volumen o consultar
+  estado no reinicia ni reanuda la canción. Lecturas atrasadas se descartan.
+- Cada escritura exige la versión observada. Dos órdenes concurrentes con la
+  misma versión permiten un solo commit; una repetición atrasada devuelve 409
+  `STALE_COMMAND` y no altera una orden posterior. No hay retry automático.
+  Tras una respuesta incierta, la consola reconsulta el estado y avisa al admin;
+  no afirma que la orden falló ni vuelve a enviarla silenciosamente.
+
+El audio no modifica versiones competitivas, escenas, wallets ni resultados y no
+abre otra conexión SSE. La consulta periódica es independiente del transporte de
+competición; no implica una garantía de capacidad cloud.
 
 ## Persistencia y entrega
 
@@ -69,6 +111,34 @@ GET/HEAD/rangos; E2E con WAV sintético para subida por consola y reproducción,
 pausa, continuación, cambio, eliminación, volumen 0/1 y recarga en una sesión TV
 separada.
 Los WAV de prueba se generan en memoria. No se versionan canciones reales.
+
+### Control remoto: evidencia local (2026-12-24)
+
+- Build, lint, format:check y typecheck: correctos; 235 pruebas unitarias y 208
+  de integración completas correctas. Integración utilizó PostgreSQL local en
+  una base nueva y descartable terminada en `_test`, eliminada al terminar.
+- SQL y snapshot 0007 revisados: una tabla nueva, dos FKs explícitas; ninguna
+  tabla existente cambia. Lecturas autorizadas, CSRF, selección ajena/eliminada,
+  límites de volumen, concurrencia y versiones superiores a Number seguro cubiertos.
+- E2E real de audio correcto en Chromium y WebKit sobre HTTPS local, con sesiones
+  separadas de admin/familia y WAV silencioso creado en memoria. Comprueba subida
+  demorada 16 s, ausencia de reproducción en admin, único botón en TV, selección,
+  pausa/continuación, continuidad entre escenas, volumen 0/100, respuesta perdida
+  después del commit sin segunda escritura, bloqueo de play y recuperación con
+  Pantalla completa, finalización/reproducción, recargas y eliminación activa.
+- Las 22 regresiones de escenas TV (bracket, duelos, clasificación y continuidad
+  de presentaciones) pasan con fixtures sin backend adaptados al control remoto.
+- Consola verificada a 360, 390 y 430 px sin desbordamiento horizontal; capturas
+  nuevas en [Chromium](../evidence/tv-audio-remote/chromium/admin.png) y
+  [WebKit](../evidence/tv-audio-remote/webkit/admin.png), con
+  [móvil de 360 px](../evidence/tv-audio-remote/webkit/admin-360.png) y
+  [TV con solo Pantalla completa](../evidence/tv-audio-remote/chromium/tv.png).
+- No se desplegó ni se aplicó la migración a desarrollo/producción. Docker build,
+  ensayo de capacidad con la consulta adicional y TV/altavoces físicos no se
+  repitieron en este cambio; el gate cloud permanece separado.
+
+Los apartados fechados siguientes conservan evidencia histórica de la biblioteca
+y del reproductor local anterior, reemplazado por el control remoto descrito arriba.
 
 ### Evidencia local (2026-12-22)
 

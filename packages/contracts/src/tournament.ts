@@ -812,7 +812,7 @@ export type BroadcastRefs = z.infer<typeof BroadcastRefs>;
 export type BroadcastSnapshot = z.infer<typeof BroadcastSnapshot>;
 export type SceneEligibility = z.infer<typeof SceneEligibility>;
 
-// Edition-scoped, optional local TV soundtrack. Audio bytes never enter snapshots.
+// Edition-scoped TV soundtrack. Audio bytes never enter snapshots.
 export const MAX_BROADCAST_AUDIO_BYTES = 20 * 1024 * 1024;
 export const MAX_BROADCAST_TRACKS = 20;
 export const BroadcastTrack = z.object({
@@ -825,3 +825,29 @@ export type BroadcastTrack = z.infer<typeof BroadcastTrack>;
 export const BroadcastTracks = z
   .array(BroadcastTrack)
   .max(MAX_BROADCAST_TRACKS);
+
+export const BroadcastAudioPlayback = z.object({
+  version: StateVersion,
+  trackId: z.uuid().nullable(),
+  playing: z.boolean(),
+  volume: z.number().int().min(0).max(100),
+  transportVersion: StateVersion,
+  updatedAt: z.iso.datetime(),
+  serverTime: z.iso.datetime(),
+});
+export type BroadcastAudioPlayback = z.infer<typeof BroadcastAudioPlayback>;
+export const BroadcastAudioCommand = z.discriminatedUnion("command", [
+  z.object({ command: z.literal("select"), trackId: z.uuid().nullable() }),
+  z.object({ command: z.literal("play") }),
+  z.object({ command: z.literal("pause") }),
+  z.object({
+    command: z.literal("volume"),
+    volume: z.number().int().min(0).max(100),
+  }),
+]);
+export type BroadcastAudioCommand = z.infer<typeof BroadcastAudioCommand>;
+export const BroadcastAudioInput = z.intersection(
+  z.object({ expectedVersion: StateVersion }),
+  BroadcastAudioCommand,
+);
+export type BroadcastAudioInput = z.infer<typeof BroadcastAudioInput>;

@@ -1017,3 +1017,43 @@ export const broadcastTracks = pgTable(
     check("ck_broadcast_tracks_title", sql`length(trim(title)) > 0`),
   ],
 );
+
+export const broadcastAudioPlayback = pgTable(
+  "broadcast_audio_playback",
+  {
+    editionId: integer("edition_id").notNull(),
+    trackId: uuid("track_id"),
+    version: bigint("version", { mode: "bigint" }).notNull().default(sql`0`),
+    playing: boolean("playing").notNull().default(false),
+    volume: integer("volume").notNull().default(35),
+    transportVersion: bigint("transport_version", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_broadcast_audio_playback", columns: [t.editionId] }),
+    foreignKey({
+      name: "fk_broadcast_audio_playback_edition",
+      columns: [t.editionId],
+      foreignColumns: [editions.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "fk_broadcast_audio_playback_track",
+      columns: [t.editionId, t.trackId],
+      foreignColumns: [broadcastTracks.editionId, broadcastTracks.id],
+    }).onDelete("restrict"),
+    check("ck_broadcast_audio_playback_version", sql`version >= 0`),
+    check("ck_broadcast_audio_playback_volume", sql`volume BETWEEN 0 AND 100`),
+    check(
+      "ck_broadcast_audio_playback_transport_version",
+      sql`transport_version BETWEEN 0 AND version`,
+    ),
+    check(
+      "ck_broadcast_audio_playback_selection",
+      sql`track_id IS NOT NULL OR NOT playing`,
+    ),
+  ],
+);

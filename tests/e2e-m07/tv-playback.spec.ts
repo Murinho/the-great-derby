@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { BroadcastSnapshot } from "../../packages/contracts/src/tournament.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
@@ -103,9 +104,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
           },
         }),
       );
-      await page.route("**/api/editions/*/audio", (r) =>
-        r.fulfill({ json: [] }),
-      );
+      await mockTVAudio(page);
       await page.route("**/api/editions/1/broadcast", async (r) => {
         reads++;
         if (response) await response();
@@ -261,7 +260,7 @@ test("joining or reloading a result uses its current phase without restarting th
       },
     }),
   );
-  await page.route("**/api/editions/*/audio", (r) => r.fulfill({ json: [] }));
+  await mockTVAudio(page);
   await page.route("**/api/editions/1/broadcast", (r) =>
     r.fulfill({ json: snapshot }),
   );
@@ -329,9 +328,7 @@ for (const count of [13, 25]) {
           },
         }),
       );
-      await page.route("**/api/editions/*/audio", (r) =>
-        r.fulfill({ json: [] }),
-      );
+      await mockTVAudio(page);
       await page.route("**/api/editions/1/broadcast", (r) =>
         r.fulfill({ json: snapshot }),
       );

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockTVAudio } from "../fixtures/tv-audio.js";
 import { visualBroadcast } from "../fixtures/broadcast.js";
 import { raceResultFixture } from "../fixtures/race-result.js";
 
@@ -15,7 +16,7 @@ async function serveTable(page: Page, snapshot: () => Snapshot) {
       },
     }),
   );
-  await page.route("**/api/editions/*/audio", (r) => r.fulfill({ json: [] }));
+  await mockTVAudio(page);
   await page.route("**/api/editions/1/broadcast", (r) =>
     r.fulfill({ json: snapshot() }),
   );
