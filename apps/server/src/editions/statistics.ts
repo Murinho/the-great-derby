@@ -48,14 +48,18 @@ export async function statistics(c: pg.PoolClient, e: EditionRow) {
   const previous = last
     ? LeaderboardSnapshot.parse(last.leaderboard_before).ranking
     : initial;
+  // Every bettor uses the same effective history. Validate each persisted
+  // snapshot once per operation, retaining the same order and strict schemas.
+  const history = ranks.length
+    ? [
+        initial,
+        ...revisions.flatMap((r) => [
+          LeaderboardSnapshot.parse(r.leaderboard_before).ranking,
+          LeaderboardSnapshot.parse(r.leaderboard_after).ranking,
+        ]),
+      ]
+    : [];
   const leaderboard = ranks.map((row) => {
-    const history = [
-      initial,
-      ...revisions.flatMap((r) => [
-        LeaderboardSnapshot.parse(r.leaderboard_before).ranking,
-        LeaderboardSnapshot.parse(r.leaderboard_after).ranking,
-      ]),
-    ];
     const rankHistory = history.map(
       (snapshot) =>
         snapshot.find((r) => r.participantId === row.participantId)?.rank ??
