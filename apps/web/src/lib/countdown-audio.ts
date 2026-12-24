@@ -1,9 +1,27 @@
 import type { EditionSnapshot } from "@derby/contracts/tournament";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { EditionCommandController } from "./tournament.js";
 
+export const CountdownAudioContext = createContext<{
+  play: () => void;
+  stop: () => void;
+} | null>(null);
+
+export function useCountdownAudioControls() {
+  const controls = useContext(CountdownAudioContext);
+  if (!controls) throw new Error("Countdown audio requires the admin shell");
+  return controls;
+}
+
 export function useCountdownAudio(
-  state: EditionSnapshot,
+  state: EditionSnapshot | undefined,
   status: EditionCommandController["status"],
 ) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -31,6 +49,10 @@ export function useCountdownAudio(
   useEffect(() => {
     const local = playing.current;
     if (!local) return;
+    if (!state) {
+      stop();
+      return;
+    }
     const match = state.currentMatch;
     if (
       status === "rejected" ||
@@ -56,8 +78,8 @@ export function useCountdownAudio(
   }
   function play() {
     const audio = ref.current;
-    const match = state.currentMatch;
-    if (!audio || !match) return;
+    const match = state?.currentMatch;
+    if (!audio || !state || !match) return;
     // Never let a cold or stalled download produce a delayed start signal.
     if (audio.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA) {
       failed();

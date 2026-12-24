@@ -39,7 +39,7 @@ async function readyCountdown(page: Page, year: number) {
   await derby.navigate("Control de carrera");
   for (const name of ["Presentar", "Abrir apuestas", "Cerrar apuestas"])
     await page.getByRole("button", { name, exact: true }).click();
-  const audio = page.locator(".race-lifecycle audio");
+  const audio = page.locator(".admin-countdown-audio");
   await expect
     .poll(() => audio.evaluate((el: HTMLAudioElement) => el.readyState))
     .toBe(4);
@@ -183,7 +183,7 @@ async function fixture(page: Page, year: number, start = true) {
   return { A, snapshot, navigate, interactive, pauseDialog, finish };
 }
 
-test("countdown audio plays in the click before the request, cancels, restarts and never autoplays on reload", async ({
+test("countdown audio plays immediately, cancels, restarts, survives admin navigation and never autoplays on reload", async ({
   page,
 }) => {
   const derby = await readyCountdown(page, 2085);
@@ -245,6 +245,34 @@ test("countdown audio plays in the click before the request, cancels, restarts a
         ),
       )
       .toBe(true);
+    const playingElement = await audio.elementHandle();
+    const beforeNavigation = await audio.evaluate(
+      (el: HTMLAudioElement) => el.currentTime,
+    );
+    await derby.navigate("Transmisión");
+    await expect(page.locator(".race-lifecycle")).toHaveCount(0);
+    await expect(audio).toHaveCount(1);
+    expect(
+      await audio.evaluate((el, original) => el === original, playingElement),
+    ).toBe(true);
+    await expect
+      .poll(() =>
+        audio.evaluate(
+          (el: HTMLAudioElement, position) =>
+            !el.paused && el.currentTime > position,
+          beforeNavigation,
+        ),
+      )
+      .toBe(true);
+    await derby.navigate("Resumen");
+    await derby.navigate("Control de carrera");
+    expect(
+      await audio.evaluate((el, original) => el === original, playingElement),
+    ).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-countdown-plays",
+      "2",
+    );
     await expect
       .poll(() => audio.evaluate((el: HTMLAudioElement) => el.ended))
       .toBe(true);
@@ -260,6 +288,90 @@ test("countdown audio plays in the click before the request, cancels, restarts a
     await derby.finish();
   }
 });
+
+for (const [index, width] of [1440, 390].entries()) {
+  test(`countdown audio allows navigation and TV volume changes with a pending start response at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const derby = await readyCountdown(page, 2088 + index);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reply = page.waitForResponse((response) =>
+      response.url().endsWith("/start-attempt"),
+    );
+    let starts = 0;
+    await page.route("**/matches/*/start-attempt", async (route) => {
+      starts++;
+      const response = await route.fetch();
+      // Commit is real, but keep the HTTP reply pending throughout navigation.
+      await gate;
+      await route.fulfill({ response });
+    });
+    try {
+      await page
+        .getByRole("button", { name: "Iniciar cuenta regresiva", exact: true })
+        .click();
+      await expect(
+        page.getByText("Pendiente de confirmación…", { exact: true }),
+      ).toBeVisible();
+      for (const button of await page
+        .locator(".admin-sidebar nav button")
+        .all())
+        await expect(button).toBeEnabled({ timeout: 500 });
+      const audio = await derby.audio.elementHandle();
+      await derby.navigate("Transmisión");
+      await expect(derby.audio).toHaveJSProperty("paused", false);
+      expect(
+        await derby.audio.evaluate((el, original) => el === original, audio),
+      ).toBe(true);
+      const volume = page.getByLabel("Volumen de TV", { exact: true });
+      await expect(volume).toBeEnabled();
+      await volume.focus();
+      await page.keyboard.press("End");
+      await expect(volume).toHaveValue("100");
+      await expect
+        .poll(async () => {
+          const response = await page.request.get(
+            `${derby.A.replace("/admin", "")}/audio/playback`,
+          );
+          return (await response.json()).volume;
+        })
+        .toBe(100);
+      await expect(
+        page.getByText("Pendiente de confirmación…", { exact: true }),
+      ).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-countdown-plays",
+        "1",
+      );
+      expect(starts).toBe(1);
+      await derby.navigate("Ediciones");
+      await expect(
+        page
+          .getByRole("button", { name: "Seleccionar edición", exact: true })
+          .first(),
+      ).toBeDisabled();
+      await derby.navigate("Control de carrera");
+      await expect(
+        page.getByRole("button", { name: "Registrar resultado", exact: true }),
+      ).toBeDisabled();
+      release();
+      expect((await reply).status()).toBe(201);
+      await expect(
+        page.getByText(/Operación confirmada \(versión/),
+      ).toBeVisible();
+      await derby.navigate("Control de carrera");
+      await expect(page.locator(".race-clock")).toBeVisible();
+    } finally {
+      release();
+      await reply;
+      await derby.finish();
+    }
+  });
+}
 
 test("countdown audio stops on rejection and unknown response without replay on recovery", async ({
   page,
@@ -296,9 +408,11 @@ test("countdown audio stops on rejection and unknown response without replay on 
     await expect
       .poll(() => derby.audio.evaluate((el: HTMLAudioElement) => el.paused))
       .toBe(true);
+    await derby.navigate("Transmisión");
     await page
       .getByRole("button", { name: "Consultar comprobante", exact: true })
       .click();
+    await derby.navigate("Control de carrera");
     await expect(page.locator(".race-clock")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute(
       "data-countdown-plays",

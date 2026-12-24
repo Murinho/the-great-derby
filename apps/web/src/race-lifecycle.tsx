@@ -15,8 +15,7 @@ import type { EditionCommandController } from "./lib/tournament.js";
 import "./race-lifecycle.css";
 import { useServerNow } from "./lib/clock.js";
 import { coins } from "./lib/coins.js";
-import countdownAudioUrl from "./assets/mariokart-countdown.wav";
-import { useCountdownAudio } from "./lib/countdown-audio.js";
+import { useCountdownAudioControls } from "./lib/countdown-audio.js";
 
 type Match = NonNullable<EditionSnapshot["currentMatch"]>;
 const reasons: Record<string, string> = {
@@ -135,7 +134,7 @@ export function RaceLifecycle({
   const m = state.currentMatch;
   const now = useServerNow(state.serverTime);
   const settled = latestFinalizedRace(state);
-  const countdownAudio = useCountdownAudio(state, command.status);
+  const countdownAudio = useCountdownAudioControls();
   const [panel, setPanel] = useState<"result" | "retry" | null>(null),
     [kind, setKind] = useState<"physical" | "forfeit">("physical"),
     [winner, setWinner] = useState<number | null>(null),
@@ -188,15 +187,6 @@ export function RaceLifecycle({
     admin.allowedActions.some((x) => x.command === name && x.allowed);
   return (
     <div className="race-lifecycle">
-      {/* biome-ignore lint/a11y/useMediaCaption: RaceClock displays the equivalent 3-2-1 countdown; this cue contains no speech. */}
-      <audio
-        ref={countdownAudio.ref}
-        src={countdownAudioUrl}
-        preload="auto"
-        onError={countdownAudio.failed}
-        onWaiting={countdownAudio.interrupted}
-      />
-      {countdownAudio.error && <p role="status">{countdownAudio.error}</p>}
       {settled && !m && (
         <>
           <LatestRaceWinner state={state} />

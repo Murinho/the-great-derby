@@ -96,7 +96,13 @@ test("admin remotely controls TV audio, preserves playback across scenes and cle
     await expect(
       tv.locator("select, input[type=range], audio[controls]"),
     ).toHaveCount(0);
-    await expect(page.locator("audio")).toHaveCount(0);
+    await expect(page.locator("audio:not(.admin-countdown-audio)")).toHaveCount(
+      0,
+    );
+    await expect(page.locator(".admin-countdown-audio")).toHaveJSProperty(
+      "paused",
+      true,
+    );
     const audio = tv.locator("audio");
     const state = () =>
       audio.evaluate((a: HTMLAudioElement) => ({
