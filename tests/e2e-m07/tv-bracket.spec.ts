@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { VICTORY_LEADERBOARD_END_MS } from "../../apps/web/src/lib/presentation.js";
+import { victoryLeaderboardEndMs } from "../../apps/web/src/lib/presentation.js";
 import { bracketBroadcast } from "../fixtures/tv-bracket.js";
 
 for (const size of [
@@ -134,7 +134,9 @@ for (const size of [
           winner: match.result.profileA,
         };
         fixture.sceneStartedAt = new Date(
-          Date.parse(fixture.serverTime) - VICTORY_LEADERBOARD_END_MS - 1000,
+          Date.parse(fixture.serverTime) -
+            victoryLeaderboardEndMs(state.ranking.length) -
+            1000,
         ).toISOString();
         fixture.refs.matchId = match.id;
         fixture.refs.revisionId = match.result.revisionId;

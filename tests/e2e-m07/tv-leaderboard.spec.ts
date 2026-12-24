@@ -102,7 +102,7 @@ for (const width of [1280, 1920]) {
       expect(bounds.y + bounds.height).toBeLessThan(
         frame.y + frame.height - width * 0.05,
       );
-      await page.clock.runFor(10000);
+      await page.clock.runFor(8000);
     }
     expect(seen).toEqual(state.ranking.map((r) => r.displayName));
     await expect(table.locator(".tv-ranking-row strong").first()).toHaveText(

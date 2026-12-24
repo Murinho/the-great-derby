@@ -6,8 +6,13 @@ de clasificación → bracket, sin insertar el cuadro entre victoria y clasifica
 ## Causas y corrección
 
 `presentationPhase` insertaba explícitamente 1,5 s de bracket después de 2,5 s de
-victoria. Ahora mantiene victoria durante 4 s y pasa directamente a clasificación
-durante 15 s; luego muestra bracket. La final conserva su continuación a premiación.
+victoria. Mantiene victoria durante 4 s y pasa directamente a clasificación;
+por petición posterior del organizador, su duración ahora depende del número de
+páginas: ocho segundos por cada grupo de seis participantes, incluida la última
+página parcial. Con 25 participantes son cinco páginas y 40 s de clasificación,
+frente al límite anterior de 15 s que cortaba las páginas siguientes. Luego muestra
+bracket. La final conserva su continuación a premiación y su reloj comienza al
+terminar todas las páginas de clasificación.
 La prueba de fases falló con el comportamiento anterior y pasa con la secuencia nueva.
 
 Se identificaron además dos vías de reinicio en el cliente. Una nueva estimación

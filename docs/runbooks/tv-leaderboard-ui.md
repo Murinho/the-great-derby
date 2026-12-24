@@ -18,7 +18,10 @@ El título, masthead, fondo, márgenes y otras escenas conservan su composición
   de las celdas semánticas; conserva sus aserciones y secuencia.
 - `playwright.tv.config.ts`: incluye las nuevas pruebas en la suite local sin BD.
 
-Se mantienen seis participantes por página y rotación cada diez segundos. No hay
+Se mantienen seis participantes por página; por petición posterior del organizador,
+la rotación es cada ocho segundos. Después de victoria, la clasificación completa
+una pasada por todas las páginas antes de continuar al bracket o premiación.
+La última página parcial recibe los mismos ocho segundos. No hay
 bloques adicionales ni relleno para páginas incompletas. El pie se omite solo en
 TV, sin su separador ni espacio reservado. La vista previa de administración
 conserva su tabla y pie anteriores, conforme al alcance solicitado.
@@ -87,3 +90,25 @@ los movimientos/fotos y el importe exacto grande. No se ejecutaron integración 
 BD ni Docker: no hay cambios de persistencia, contratos o infraestructura. La
 validación usa fixtures locales de solo lectura y no accede al despliegue real.
 Queda comprobar legibilidad a distancia en la TV física; no se ha desplegado.
+
+## Regresión del ajuste a ocho segundos por página
+
+La paginación y el final de la clasificación comparten tamaño y duración de página.
+Los tests unitarios cubren 0, 1, 6, 7, 12, 13, 25 y 32 filas, ambos destinos finales
+y los límites de fase. Cuatro casos de navegador recorren 13 y 25 participantes
+antes de bracket/premiación; observan los cambios reales del DOM y comprueban
+8.000 ms entre páginas y desde la última página hasta la escena siguiente.
+También verifican el inicio de la paginación de premios. Se amplía la regresión de
+incorporación/recarga a las páginas tercera y quinta y se conservan replay,
+correcciones, ráfagas SSE, desconexión y reloj anterior, con movimiento normal/reducido.
+La prueba de continuidad mantiene un heartbeat durante la secuencia ampliada.
+
+- `pnpm build`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck`: correctos.
+- `pnpm test`: 235 pruebas correctas en 24 archivos.
+- `pnpm exec playwright test --config playwright.tv.config.ts`: 22 casos correctos
+  en Chromium.
+- `pnpm exec playwright test --config playwright.tv.config.ts tv-playback.spec.ts
+  tv-leaderboard.spec.ts --browser webkit`: 12 casos correctos.
+
+Integración de BD, Docker y TV física no se repiten para este ajuste de presentación;
+no hay cambios de servidor, persistencia o infraestructura. Sin despliegue.
