@@ -64,6 +64,19 @@ El audio no modifica versiones competitivas, escenas, wallets ni resultados y no
 abre otra conexión SSE. La consulta periódica es independiente del transporte de
 competición; no implica una garantía de capacidad cloud.
 
+Si aparece **«No se pudo actualizar el control de audio. Reintentando…»** y la
+biblioteca sigue cargando, comprobar los permisos del runtime sobre
+`broadcast_audio_playback`. Aplicar la migración con el propietario no concede
+permisos automáticamente al runtime. Reaplicar `scripts/runtime-grants.sql` con
+el migrador, como indica la actualización anterior; no recrear la tabla ni borrar
+canciones. La consola vuelve a consultar automáticamente.
+
+Corrección local del 2026-12-24: la tabla existía y el runtime carecía de SELECT,
+INSERT y UPDATE. Se concedieron únicamente esos permisos sobre esa tabla. La
+consola abierta confirmó selección, reproducción, pausa y cambio de volumen; se
+verificó su persistencia usando la conexión runtime. Sin cambios de código de la
+aplicación ni migraciones nuevas. No se modificó el entorno cloud.
+
 ## Persistencia y entrega
 
 Aplicar `pnpm db:migrate` con el migrador y reaplicar
