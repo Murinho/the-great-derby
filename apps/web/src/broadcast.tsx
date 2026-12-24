@@ -87,6 +87,7 @@ function TV({ id }: { id: number }) {
   return (
     <div className="tv-output">
       <BroadcastRenderer
+        leaderboardVariant="tv"
         snapshot={snapshot}
         stale={!query.fresh}
         // Ordinary state reconciliation keeps the rows mounted. A newer scene

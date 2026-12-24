@@ -149,7 +149,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         e.setAttribute("data-continuity", "retained");
       });
       await page.clock.runFor(1300);
-      await expect(page.locator(".tv-ranking-row > strong").first()).toHaveText(
+      await expect(page.locator(".tv-ranking-row strong").first()).toHaveText(
         "1",
       );
       await expect(page.locator(".tv-ranking-person b").first()).toHaveText(
@@ -185,7 +185,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.clock.runFor(500);
       await expect(frame).toHaveAttribute("data-scene", "leaderboard");
       await expect(page.locator('[data-continuity="retained"]')).toHaveCount(1);
-      await expect(page.locator(".tv-ranking-row > strong").first()).toHaveText(
+      await expect(page.locator(".tv-ranking-row strong").first()).toHaveText(
         "1",
       );
       await expect(page.locator(".tv-ranking-person b").first()).toHaveText(
